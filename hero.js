@@ -1000,6 +1000,23 @@ function critter(o) {
     for (const s of [-1, 1])
       add(sph(0.26, 12, 8), { c: '#ffd0e4', t: o.et, p: [s * 0.2, 0.3, -0.72], r: [0.5, s * 0.6, 0], s: [0.8, 0.2, 1.2] });
   }
+  if (o.spike)
+    for (let i = 0; i < 110; i++) {
+      // はりねずみの背中のとげ
+      const y = 1 - (i / 109) * 1.55,
+        q = Math.sqrt(1 - y * y),
+        w = i * 2.4,
+        x = Math.cos(w) * q,
+        z = Math.sin(w) * q;
+      if (z > 0.3 - Math.max(0, y) * 0.35) continue;
+      const u = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(V3(0, 1, 0), V3(x, y, z).normalize()));
+      add(new T.ConeGeometry(0.06, 0.26, 6), {
+        c: o.spike,
+        t: '#d9b894',
+        p: [x * 0.56, by + y * 0.48, z * 0.5],
+        r: [u.x, u.y, u.z],
+      });
+    }
   if (o.hat)
     add(cyl(0.5, 0.52, 0.04, 24), { c: o.hat, p: [0, by + 0.4, 0] }),
       add(sph(0.29, 18, 12), { c: o.hat, p: [0, by + 0.42, 0], s: [1, 0.8, 1] });

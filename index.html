@@ -85,12 +85,21 @@
 </aside>
 
 <section id="fish" hidden>
+  <div id="fmsg" role="status"></div>
   <div id="gauge"><i id="fz"></i><i id="ff"></i></div>
   <div id="catch"><i id="fp"></i></div>
   <button id="fishb">まつ…</button>
   <button id="fishx">やめる</button>
 </section>
-<section id="place2" hidden><button class="btn" id="put">おく</button><button class="btn sub" id="turn">まわす</button><button class="btn sub" id="nput">やめる</button></section>
+<section id="fcard" hidden>
+  <span id="fc1"></span>
+  <h2 id="fc2"></h2>
+  <div id="fc3"></div>
+  <canvas id="fcv" width="640" height="230"></canvas>
+  <p id="fc4"></p>
+  <button class="btn" id="fcok">やったね</button>
+</section>
+<section id="place2" hidden><button class="btn" id="put">おく</button><button class="btn sub" id="turn">まわす</button><button class="btn sub" id="highb">たかさ</button><button class="btn sub" id="tintb">いろ</button><button class="btn sub" id="nput">やめる</button></section>
 <section id="photo" hidden>
   <div class="pr" id="poses"></div>
   <div class="pr" id="faces"></div>
@@ -121,7 +130,10 @@ addEventListener('error', (e) => { if (e.target.tagName == 'SCRIPT') document.ge
 <script src="quests.js"></script>
 <script src="sound.js"></script>
 <script src="content.js"></script>
+<script src="fish.js"></script>
+<script src="decor.js"></script>
 <script src="play.js"></script>
+<script src="craft.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

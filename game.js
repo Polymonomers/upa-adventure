@@ -39,10 +39,11 @@ function clean(o) {
   f.pearls = int(o.pearls, 0, 999999, 0);
   f.time = num(o.time, 0, 1, f.time);
   f.boardN = int(o.boardN, 0, 99999, 0);
-  for (const k in ITEMS) if (obj(o.items)[k]) f.items[k] = 1;
+  for (const k in ITEMS) if (!ITEMS[k].mine && obj(o.items)[k]) f.items[k] = 1;
+  cleanMine(o, f, num, obj);
   for (const s in SLOTS) {
     const k = obj(o.eq)[s];
-    if (typeof k == 'string' && f.items[k] === 1 && ITEMS[k].s == s) f.eq[s] = k;
+    if (typeof k == 'string' && f.items[k] === 1 && slotOf(f, k) == s) f.eq[s] = k;
   }
   for (const k in ABIL) if (obj(o.abil)[k]) f.abil[k] = 1;
   for (const k of [...Object.keys(Qs), 'board']) {
@@ -65,13 +66,17 @@ function clean(o) {
   f.set = { q: ['high', 'mid', 'low'].includes(c.q) ? c.q : 'auto', vol: num(c.vol, 0, 1, 0.6), sens: num(c.sens, 0.4, 2, 1) };
   return f;
 }
-const adopt = (o) => (S = clean(o));
+const adopt = (o) => {
+  S = clean(o);
+  syncMine();
+};
 try {
   const l = JSON.parse(localStorage.getItem(KEY));
   if (valid(l)) adopt(l);
 } catch (e) {}
 // セーブコード: ほかの端末やブラウザへ引っこすための文字列
-const toCode = () => 'UPA1-' + btoa(JSON.stringify(S));
+const toCode = () =>
+  'UPA1-' + btoa(JSON.stringify(S).replace(/[\u0080-\uffff]/g, (c) => '\\u' + c.charCodeAt().toString(16).padStart(4, '0')));
 function fromCode(text) {
   const m = String(text)
     .replace(/\s+/g, '')
@@ -137,8 +142,10 @@ const Cloud = {
 function save(big) {
   if (!G.playing) return;
   S.t = Date.now();
-  if (P.room) S.pos = [HDOOR.x, height(HOME.x, HOME.z), HDOOR.z + 1.5];
-  else if (P.ride) S.pos = [P.ride.from.x, P.ride.from.y, P.ride.from.z];
+  if (P.room) {
+    const h = HOMES[P.room - 1];
+    S.pos = [h.x, height(h.x, h.z), h.z + 4.9];
+  } else if (P.ride) S.pos = [P.ride.from.x, P.ride.from.y, P.ride.from.z];
   else S.pos = [P.pos.x, P.pos.y, P.pos.z];
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
@@ -1409,6 +1416,16 @@ function talkTo(k) {
         ['またね', 0],
       ],
     );
+  if (d.craft)
+    return say(
+      d.n,
+      ['いらっしゃい！ しんじゅで、せかいに1つだけのものを作れるよ。', 'かいた絵を、服や家具にしてあげる。なにを作る？'],
+      [
+        ['ふくをつくる', () => openCraft('w')],
+        ['かぐをつくる', () => openCraft('f')],
+        ['またね', 0],
+      ],
+    );
   const nw = ids.find((i) => Qs[i].npc == k && canTake(i));
   if (nw)
     return say(d.n, Qs[nw].a, [
@@ -1538,7 +1555,7 @@ function findNear() {
 // ---- 動き ----
 function stepPlayer(dt, t) {
   if (P.ride) return stepRide(dt, t);
-  const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || ['wear', 'shop', 'pets', 'home'].includes(panel);
+  const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home';
   let ix = 0,
     iy = 0;
   if (!busy) {
@@ -1651,8 +1668,9 @@ function stepPlayer(dt, t) {
     nz = p.z + v.z * dt;
   const ed = hyp(nx, nz);
   if (P.room) {
-    nx = HOME.x + clamp(nx - HOME.x, -5.5, 5.5);
-    nz = HOME.z + clamp(nz - HOME.z, -4.5, 4.5);
+    const h = HOMES[P.room - 1];
+    nx = h.x + clamp(nx - h.x, -5.5, 5.5);
+    nz = h.z + clamp(nz - h.z, -4.5, 4.5);
   } else if (seaOpen()) {
     nx = clamp(nx, -940, 940);
     nz = clamp(nz, -940, 940);
@@ -1755,7 +1773,7 @@ function stepPlayer(dt, t) {
     bubble.scale.setScalar(1.45 + Math.sin(t * 5) * 0.04);
   }
   {
-    const w = panel == 'wear' || panel == 'shop' || panel == 'pets',
+    const w = dressing(),
       a = w ? Cam.yaw + 0.5 : P.yaw,
       r = w ? 2.6 : 1;
     lamp.position.set(p.x + Math.sin(a) * r, p.y + 1.9, p.z + Math.cos(a) * r);
@@ -1781,7 +1799,7 @@ function stepPlayer(dt, t) {
     }
   }
   ways.forEach((w, i) => {
-    if (!S.way[i] && (i != 11 || homeOpen()) && hyp(w.x - p.x, w.z - p.z) < 7 && Math.abs(w.y - p.y) < 8) {
+    if (!S.way[i] && ((i != 11 && i != 13) || homeOpen()) && hyp(w.x - p.x, w.z - p.z) < 7 && Math.abs(w.y - p.y) < 8) {
       S.way[i] = 1;
       Snd.play('got');
       toast('ワープの花「' + w.n + '」が ひらいた！ ちずから飛べるよ');
@@ -1795,7 +1813,7 @@ function stepNpcs(dt, t) {
     const n = npcs[k],
       g = n.g;
     const d = g.position.distanceTo(P.pos);
-    g.visible = d < 170 && !(d < 7 && ['wear', 'shop', 'pets'].includes(panel));
+    g.visible = d < 170 && !(d < 7 && dressing());
     if (!g.visible) {
       n.mk.visible = false;
       continue;
@@ -1852,7 +1870,7 @@ function markTex(ch, bg) {
 function stepCam(dt, snap) {
   Cam.idle += dt;
   const p = P.pos,
-    sh = panel == 'wear' || panel == 'shop' || panel == 'pets';
+    sh = dressing();
   if (!sh && G.playing && Cam.idle > 1.6 && hyp(P.vel.x, P.vel.z) > 3 && !(race && 0)) {
     const w = P.yaw + Math.PI,
       d = ((w - Cam.yaw + Math.PI * 5) % TAU) - Math.PI;
@@ -1876,11 +1894,13 @@ function stepCam(dt, snap) {
         ? 6
         : P.ride
           ? Math.max(11, Cam.dist)
-          : bs && !shoot
-            ? Math.max(11, Cam.dist)
-            : Cam.dist;
+          : P.fish?.st == 'land'
+            ? Math.max(5.2, P.fish.len * 1.7 + 3.2)
+            : bs && !shoot
+              ? Math.max(11, Cam.dist)
+              : Cam.dist;
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
-  _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : 1.35), p.z);
+  _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : 1.35), p.z);
   if (snap) Cam.at.copy(_v), (Cam.d = want);
   else {
     const k = 1 - Math.exp(-dt * 14);
@@ -1918,6 +1938,7 @@ function stepCam(dt, snap) {
     if (m) oy = H_ * 0.29;
     else ox = Math.min(460, w * 0.52) / 2;
   } else if (shoot) oy = H_ * 0.11;
+  else if (P.fish?.card) VW < VH * 1.15 ? (oy = H_ * 0.2) : (ox = Math.min(430, VW * 0.4) * 0.42);
   else if (!G.playing) oy = -H_ * 0.015;
   Cam.ox = lerp(Cam.ox, ox, snap ? 1 : 0.14);
   Cam.oy = lerp(Cam.oy, oy, snap ? 1 : 0.14);
@@ -2052,6 +2073,7 @@ function showAbil(k) {
 let panel = null,
   wslot = 'head',
   mapImg;
+const dressing = () => ['wear', 'shop', 'pets', 'craft'].includes(panel); // うぱを見せる画面
 function openPanel(t) {
   if (talk.on || !G.playing) return;
   panel = t;
@@ -2060,7 +2082,7 @@ function openPanel(t) {
   $('#hud').hidden = true;
   if (shoot || P.fish || placing || P.ride)
     return void ((panel = null), ($('#panel').hidden = true), ($('#hud').hidden = !!(shoot || P.ride)));
-  if (t == 'wear' || t == 'shop' || t == 'pets') {
+  if (dressing()) {
     for (const k in npcs) {
       const g = npcs[k].g.position;
       if (g.distanceTo(P.pos) < 7) P.yaw = Math.atan2(P.pos.x - g.x, P.pos.z - g.z);
@@ -2077,7 +2099,7 @@ function openPanel(t) {
 }
 function closePanel() {
   if (!panel) return;
-  if (panel == 'shop') wearAll();
+  if (panel == 'shop' || panel == 'craft') wearAll();
   panel = null;
   $('#panel').hidden = true;
   $('#hud').hidden = false;
@@ -2107,7 +2129,7 @@ function drawPanel() {
       `<div class="grid">${shop || wslot == 'skin' ? '' : `<button class="it" data-i="" aria-pressed="${!S.eq[wslot]}"><canvas width="8" height="8"></canvas>なし</button>`}${L.map(
         ([k, i]) => {
           const o = S.items[k];
-          return `<button class="it" data-i="${k}" ${(!shop && !o) || (shop && o) ? 'disabled' : ''} aria-pressed="${shop ? tryId == k : S.eq[i.s] == k}"><canvas data-t="${k}" width="160" height="160"></canvas>${!shop && !o ? '？？？' : i.n}${shop ? `<em>${o ? 'もっている' : 'しんじゅ' + i.price}</em>` : !o && i.price ? '<em>おみせ</em>' : ''}</button>`;
+          return `<button class="it" data-i="${k}" ${(!shop && !o) || (shop && o) ? 'disabled' : ''} aria-pressed="${shop ? tryId == k : S.eq[i.s] == k}"><canvas data-t="${k}" width="160" height="160"></canvas>${!shop && !o ? '？？？' : esc(i.n)}${shop ? `<em>${o ? 'もっている' : 'しんじゅ' + i.price}</em>` : !o && i.price ? '<em>おみせ</em>' : ''}</button>`;
         },
       ).join('')}</div>`;
     if (shop) for (const c of b.querySelectorAll('.it:disabled canvas')) c.style.filter = 'none';
@@ -2188,7 +2210,7 @@ function drawPanel() {
         drawPanel();
       };
   } else if (panel == 'map') {
-    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => (i == 2 && !st('song') ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? w.n : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
+    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => (i == 2 && !st('song') ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
     drawBig();
     for (const e of b.querySelectorAll('[data-v]'))
       e.onclick = () => {
@@ -2213,7 +2235,7 @@ function drawPanel() {
           ['右で2本指', 'ひろげてズーム'],
           ['黄色いボタン', '話す・しらべる'],
           ['うぱをタップ', 'おどる'],
-          ['つり', '「いま！」で押し、魚にあわせて長押し'],
+          ['つり', '「いま！」で押し、魚にあわせて長押し。「つかれてる」時がチャンス'],
         ]
       : [
           ['W A S D', '移動（やじるしキーでもOK）'],
@@ -2442,7 +2464,7 @@ function icons(g, X, s) {
     dot(p.x, p.z, n ? '#f0a020' : '#0b4f5c', s, n ? '!' : '');
   }
   dot(G.boardAt.x, G.boardAt.z, '#8a5a3c', s * 0.8);
-  if (homeOpen()) dot(HOME.x, HOME.z, '#8d6fd1', s);
+  if (homeOpen()) for (const [i, h] of HOMES.entries()) dot(h.x, h.z, ROOFS[S.homes[i].roof][1], s);
   for (const k in TAS) if (k != 'isle' || seaOpen()) dot(TAS[k].at.x, TAS[k].at.z, '#2aa7d8', s * 0.7);
   for (const id of active())
     live[id]?.objs.forEach((o, i) => {
@@ -2639,8 +2661,8 @@ function bindKeys() {
         return;
       }
       if (P.fish) {
-        if (c == 'Space' || c == 'KeyE') fishPress();
-        if (c == 'Escape') endFish();
+        if (c == 'Space' || c == 'KeyE' || (c == 'Enter' && P.fish.st == 'land')) e.preventDefault(), fishPress();
+        else if (c == 'Escape' && P.fish.st != 'land') endFish();
         K[c] = 1;
         return;
       }
@@ -2649,8 +2671,9 @@ function bindKeys() {
         if (c == 'Escape' || c == 'KeyP') closePhoto();
         return;
       }
-      if (placing && ['KeyE', 'KeyR', 'Escape'].includes(c)) {
-        if (c == 'KeyR') placing.r += Math.PI / 4;
+      if (placing && ['KeyE', 'KeyR', 'KeyC', 'Escape'].includes(c)) {
+        if (c == 'KeyR') FURN[placing.k].wall ? (placing.y = (placing.y + 1) % 3) : (placing.r += Math.PI / 4);
+        else if (c == 'KeyC') nextTint();
         else endPlace(c == 'KeyE');
         return;
       }
@@ -2804,6 +2827,9 @@ function bindButtons() {
     () => (P.pull = false),
   );
   $('#fishx').onclick = endFish;
+  $('#fcok').onclick = closeCard;
+  $('#tintb').onclick = nextTint;
+  $('#highb').onclick = () => placing && (placing.y = (placing.y + 1) % 3);
   $('#put').onclick = () => endPlace(1);
   $('#turn').onclick = () => placing && (placing.r += Math.PI / 4);
   $('#nput').onclick = () => endPlace(0);

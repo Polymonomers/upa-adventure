@@ -73,7 +73,9 @@ const HALF = 960,
 const VILLAGE = { x: 110, z: 215 },
   PEAK = { x: 60, z: -330 },
   LAKE = { x: 0, z: -10 },
-  HOME = { x: 168, z: 214 }, // マイホームの土地
+  HOME = { x: 168, z: 214 }, // マイホームの土地（1ばん）
+  SHOPW = { x: 82, z: 215 }, // クラフト屋さん
+  HOME2 = { x: 168, z: 171 }, // 2ばん。1ばんのすぐ北どなり
   ISLE = { x: 700, z: -600 }, // にじの島
   VOLC = { x: 748, z: -655 },
   ICE = { x: 618, z: -690 },
@@ -165,6 +167,7 @@ function rawHeight(x, z) {
   }
   let h = mainHeight(x, z);
   h = lerp(h, 6.4, sstep(30, 21, hyp(x - HOME.x, z - HOME.z)));
+  h = lerp(h, 7.4, sstep(30, 21, hyp(x - HOME2.x, z - HOME2.z)));
   return lerp(h, 11, sstep(38, 27, hyp(x - SAND.x, z - SAND.z)));
 }
 function isleHeight(x, z) {
@@ -1151,7 +1154,13 @@ function plant(scene) {
     const a = Math.floor((x + HALF) / SEC),
       b = Math.floor((z + HALF) / SEC),
       k = t + '|' + a + '|' + b;
-    if (hyp(x - HOME.x, z - HOME.z) < 24 || hyp(x - SAND.x, z - SAND.z) < 27) return void (r(), tint ?? r());
+    if (
+      hyp(x - HOME.x, z - HOME.z) < 24 ||
+      hyp(x - HOME2.x, z - HOME2.z) < 24 ||
+      hyp(x - SHOPW.x, z - SHOPW.z) < 6 ||
+      hyp(x - SAND.x, z - SAND.z) < 27
+    )
+      return void (r(), tint ?? r());
     (L[k] = L[k] || []).push([x, y, z, s, r() * TAU, tint ?? 0.86 + r() * 0.28]);
     const c = G[t].r;
     if (c) addCollider(x, z, c * s, y + (t.includes('rock') ? 0.7 * s : 1e9));
