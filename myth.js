@@ -593,9 +593,9 @@ function endMyth(msg) {
 const mythPlace = (k) => MYTH[k][1] == P.biome && okWhen(MYTH[k][2], MYTH[k][3], MYTH[k][4]);
 function stepMyth(dt, t) {
   if (!myth) {
-    if ((mythT -= dt) > 0) return;
+    if ((mythT -= dt * (fxOn('friend') ? 2.5 : 1)) > 0) return;
     mythT = 15;
-    if (P.room || P.ride || P.fish || bs || ta || race || placing || tidy || talk.on || panel || shoot) return;
+    if (P.room || P.ride || P.mt || P.fish || bs || ta || race || placing || tidy || talk.on || panel || shoot) return;
     const L = Object.keys(MYTH).filter(mythPlace);
     if (!L.length) return;
     // 会えない時間が長いほど、出やすくなる。もう会った子は少しめずらしい
@@ -635,7 +635,7 @@ function stepMyth(dt, t) {
   if (y.flee) {
     v = 12;
     y.a = y.fa;
-  } else if (y.st == 'wild' && d < 11 && (sp > 9 || P.vel.y > 4)) {
+  } else if (y.st == 'wild' && d < 11 && !fxOn('friend') && (sp > 9 || P.vel.y > 4)) {
     // 走ったりとんだりすると、おどろいてしまう
     y.scare++;
     y.calm = 0;
@@ -710,7 +710,11 @@ function meetMyth() {
   say(
     M[0],
     n
-      ? [`でんせつの「${M[0]}」と 友だちになった！`, `しんじゅ100と「${M[0]}の置物」をもらった！（置物は、おうちに1つずつ）`]
+      ? [
+          `でんせつの「${M[0]}」と 友だちになった！`,
+          `しんじゅ100と「${M[0]}の置物」をもらった！（置物は、おうちに1つずつ）`,
+          'これからは、よぶと 乗せてくれるよ！（「リュック」か、画面の「のる」ボタン）',
+        ]
       : [`${M[0]}は、あなたを おぼえていたみたい。しんじゅ30をくれた！`],
     () => {
       if (myth == y) Object.assign(y, { st: 'bye', bye: 0 });

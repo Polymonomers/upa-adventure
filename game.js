@@ -181,6 +181,8 @@ const P = {
     dance: 0,
     wet: 0,
     fall: 0,
+    mt: null, // 乗っている でんせつの生きもの
+    fx: {}, // 料理の効果: のこり秒数
   },
   K = {},
   In = { x: 0, y: 0, jump: 0, held: false, dash: false, dive: false };
@@ -372,6 +374,7 @@ const platforms = [],
 function ground(x, z, y) {
   let g = height(x, z);
   for (const p of platforms) {
+    if (p.off && !skyOn()) continue;
     if (p.r) {
       if (y > p.y - 1.3 && hyp(x - p.x, z - p.z) < p.r) g = Math.max(g, p.y);
     } else {
@@ -619,9 +622,9 @@ function buildPlaces() {
     m.renderOrder = 3;
     scene.add(m);
   }
-  WAYS.forEach(([n, x, z, sea], i) => {
+  WAYS.forEach(([n, x, z, sea, wy], i) => {
     const [X, Z] = sea ? [x, z] : landNear(x, z, 1.5, 120, 0.7),
-      y = height(X, Z),
+      y = wy ?? height(X, Z),
       m = addProp(
         [
           part(cyl(0.75, 0.95, 0.35, 8), { c: '#a9a4b3', t: '#d3cfda', p: [0, 0.15, 0] }),
@@ -642,7 +645,7 @@ function buildPlaces() {
         y,
         Z,
       );
-    ways.push({ n, x: X, y, z: Z, m });
+    ways.push({ n, x: X, y, z: Z, m, sky: !!wy });
   });
 }
 let PG;
@@ -1012,6 +1015,7 @@ const _m = new T.Matrix4(),
   _q = new T.Quaternion(),
   _e = new T.Euler(),
   _s1 = V3(1, 1, 1),
+  _s2 = V3(),
   _v = V3();
 function stepLife(t) {
   fish.visible = P.pos.y < 14;
@@ -1067,14 +1071,14 @@ const canTake = (id) => !st(id) && (Qs[id].need || []).every((k) => st(k) == 2) 
   who = (q) => q.end || q.npc, // ほうこくする相手
   total = (id) => {
     const q = Q(id);
-    return q.go ? 0 : q.deliver ? 1 : live[id]?.pts.length || q.pts().length;
+    return q.go ? 0 : q.deliver || q.chk ? 1 : live[id]?.pts.length || q.pts().length;
   },
-  count = (id) => S.q[id]?.got.length || 0,
+  count = (id) => (Qs[id]?.chk ? (st(id) == 2 || Qs[id].chk() ? 1 : 0) : S.q[id]?.got.length || 0),
   ready = (id) => st(id) == 1 && count(id) >= total(id);
 const active = () => Object.keys(S.q).filter((k) => S.q[k].st == 1 && Q(k));
 function spawnQuest(id) {
   const q = Q(id);
-  if (!q || q.deliver || q.go || live[id]) return;
+  if (!q || q.deliver || q.go || q.chk || live[id]) return;
   const L = (live[id] = { pts: q.pts(), objs: [] });
   if (q.boss) return spawnBoss(id, q, L);
   L.pts.forEach((p, i) => {
@@ -1175,6 +1179,7 @@ function start(id) {
   S.q[id] = { st: 1, got: [] };
   S.track = id;
   spawnQuest(id);
+  onStart(id);
   if (Q(id).race) startRace(id);
   Snd.play('got');
   hud();
@@ -1184,6 +1189,7 @@ let race = null;
 const startRace = (id) => {
   S.q[id].got = [];
   if (!live[id]) spawnQuest(id);
+  mountOff(1);
   race = { id, t: Q(id).race };
   toast('スタート！');
 };
@@ -1210,7 +1216,7 @@ function stepQuests(dt, t) {
           Snd.play('pearl');
           if (ready(id)) {
             race = null;
-            toast('ゴール！ コンに ほうこくしよう！');
+            toast('ゴール！ ' + NPCS[q.npc].n + 'に ほうこくしよう！');
             Snd.play('win');
             save(1);
           }
@@ -1219,7 +1225,7 @@ function stepQuests(dt, t) {
           race = null;
           S.q[id].got = [];
           Snd.play('no');
-          toast('時間ぎれ！ コンに話すと、もういちど挑戦できるよ');
+          toast('時間ぎれ！ ' + NPCS[q.npc].n + 'に話すと、もういちど挑戦できるよ');
         }
         hud();
       }
@@ -1249,7 +1255,7 @@ function stepQuests(dt, t) {
         o.rotation.y = t * 0.8;
       }
       const d = hyp(o.position.x - P.pos.x, o.position.y - P.pos.y - 0.6, o.position.z - P.pos.z);
-      if (d < 1.9 && !talk.on) gotObj(id, i);
+      if ((d < 1.9 || p2near(o.position.x, o.position.y - 0.6, o.position.z, 1.9)) && !talk.on) gotObj(id, i);
     });
   }
 }
@@ -1258,11 +1264,16 @@ function target() {
   if (P.room || P.ride) return null;
   const g = goal();
   if (!g || !seaOpen()) return g;
-  const at = (p) => (nearIsle(p.x, p.z, 330) ? 1 : hyp(p.x - CITY.x, p.z - CITY.z) < 220 ? 2 : 0),
+  const at = zone,
     a = at(P.pos);
+  // 雲の王国との行き来は、雲の船
+  if ((a == 3) != (at(g.p) == 3)) {
+    if (a == 3 || !a) return { ...g, p: npcs[a ? 'moku2' : 'moku'].g.position, y: 3, ferry: 'ひつじのモク' };
+    if (a == 1) return { ...g, p: npcs.maru2.g.position, y: 3.4, ferry: 'おおガメのマル' };
+  }
   if (a != 2 && at(g.p) != a) {
     const f = npcs[a ? 'maru2' : 'maru'].g.position;
-    if (f.distanceTo(P.pos) < g.p.distanceTo(P.pos)) return { ...g, p: f, y: 3.4, ferry: 1 };
+    if (f.distanceTo(P.pos) < g.p.distanceTo(P.pos)) return { ...g, p: f, y: 3.4, ferry: 'おおガメのマル' };
   }
   return g;
 }
@@ -1287,6 +1298,7 @@ function goal() {
   const q = Q(id),
     n = q.npc == 'board' ? { g: { position: G.boardAt } } : npcs[who(q)];
   if (ready(id) || (q.race && !race)) return { id, p: n.g.position, y: 2.6, back: 1 };
+  if (q.chk) return { id, p: q.at(), y: 2.6 };
   if (q.deliver) return { id, p: npcs[q.deliver].g.position, y: 2.6 };
   if (q.race) return { id, p: live[id].objs[count(id)].position, y: 0 };
   let b = null,
@@ -1377,6 +1389,7 @@ function talkTo(k) {
     d = NPCS[k];
   n.hop = 1;
   if (d.ferry) return ferry(k);
+  if (d.boat) return boatTalk(k);
   {
     const g = n.g.position,
       a = Math.atan2(g.x - P.pos.x, g.z - P.pos.z);
@@ -1404,7 +1417,7 @@ function talkTo(k) {
         ['スタート！', () => startRace(ac)],
         ['あとで', 0],
       ]);
-    if (q.go || q.boss) return say(d.n, [`「${q.goal}」、たのんだよ！`], hud);
+    if (q.go || q.boss || q.chk) return say(d.n, [`「${q.goal}」、たのんだよ！`], hud);
     return say(d.n, [`「${q.goal}」、まってるね。いまは ${count(ac)} / ${total(ac)} だよ。`], hud);
   }
   if (d.shop)
@@ -1517,6 +1530,7 @@ function findNear() {
     },
     D = (x, y, z) => hyp(x - P.pos.x, (y - P.pos.y) * 0.7, z - P.pos.z);
   for (const k in npcs) {
+    if (NPCS[k].show && !NPCS[k].show()) continue;
     const g = npcs[k].g.position;
     c(D(g.x, g.y, g.z), NPCS[k].n + 'と話す', () => talkTo(k));
   }
@@ -1554,13 +1568,13 @@ function findNear() {
 
 // ---- 動き ----
 function stepPlayer(dt, t) {
-  if (P.ride) return P.ride.gulp ? stepGulp(dt, t) : stepRide(dt, t);
+  if (P.ride) return stepRide(dt, t);
   const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home';
   let ix = 0,
     iy = 0;
   if (!busy) {
-    ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + In.x;
-    iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + In.y;
+    ix = (K.KeyD || (K.ArrowRight && !P2.on) ? 1 : 0) - (K.KeyA || (K.ArrowLeft && !P2.on) ? 1 : 0) + In.x + GP[0].x;
+    iy = (K.KeyW || (K.ArrowUp && !P2.on) ? 1 : 0) - (K.KeyS || (K.ArrowDown && !P2.on) ? 1 : 0) + In.y + GP[0].y;
   }
   const l = hyp(ix, iy);
   if (l > 1) {
@@ -1570,22 +1584,28 @@ function stepPlayer(dt, t) {
   const mag = Math.min(l, 1);
   const p = P.pos,
     v = P.vel,
-    dash = S.abil.dash && (K.ShiftLeft || K.ShiftRight || In.dash) && mag > 0.1,
+    dash = S.abil.dash && (K.ShiftLeft || (K.ShiftRight && !P2.on) || In.dash || GP[0].dash) && mag > 0.1,
     bio = P.biome,
-    cold = (bio == 'snow' || bio == 'icev') && !S.abil.warm,
-    hot = bio == 'volcano' && !S.abil.cool;
+    cold = (bio == 'snow' || bio == 'icev') && !S.abil.warm && !fxOn('warm'),
+    hot = bio == 'volcano' && !S.abil.cool && !fxOn('warm');
   if (cold && !P.cold) toast('さむくて うまく歩けない… からだを温める力が必要みたい');
   P.cold = cold;
   if (hot && !P.hot) toast('あつくて うまく歩けない… ひんやりする力が必要みたい');
   P.hot = hot;
-  const g0 = ground(p.x, p.z, p.y),
+  const g0 = footing(p.x, p.z, p.y),
     wasSwim = P.swim;
   P.swim = g0 < -0.85 && p.y < -0.35;
-  const hold = !busy && (K.Space || In.held);
+  const hold = !busy && (K.Space || In.held || GP[0].a);
   let sp = P.swim ? (dash ? 11.5 : 7) : P.glide ? 12.5 : dash ? 14.5 : 7.8;
   P.surf = !!(P.swim && dash && S.abil.surf && p.y > -1.1 && !K.KeyC && !In.dive);
   if (P.surf) sp = 22;
-  if (cold || hot) sp *= 0.32;
+  if (P.mt) sp = overWater() && p.y < 2 ? P.mt.d.w : P.mt.d.sp;
+  else {
+    if (cold || hot) sp *= 0.32;
+    if (P.swim && fxOn('swim')) sp *= 1.45;
+    if (P.glide && fxOn('glide')) sp *= 1.35;
+  }
+  if (fxOn('speed')) sp *= 1.25;
   const fx_ = -Math.sin(Cam.yaw),
     fz = -Math.cos(Cam.yaw),
     tx = (fx_ * iy - fz * ix) * sp,
@@ -1608,7 +1628,7 @@ function stepPlayer(dt, t) {
   In.jump -= dt;
   P.glide = false;
   if (P.swim) {
-    const dv = S.abil.dive && !busy && (K.KeyC || K.ControlLeft || In.dive);
+    const dv = S.abil.dive && !busy && (K.KeyC || K.ControlLeft || In.dive || GP[0].dive);
     if (!S.abil.dive && !busy && K.KeyC && !P.noDive) {
       P.noDive = 1;
       toast('まだ深くもぐれない。湖のケロが知っているかも');
@@ -1633,8 +1653,9 @@ function stepPlayer(dt, t) {
       puff(V3(p.x, 0, p.z), 14, ['#fff', '#bdf3ff'], { s: 2.5, vy: 4, g: 10 });
     }
   } else {
+    const ju = (P.mt?.d.j || 1) * (fxOn('jump') ? 1.2 : 1);
     if (want && P.air < 0.13 && P.jumps == 0) {
-      v.y = 9.8;
+      v.y = 9.8 * ju;
       P.jumps = 1;
       In.jump = 0;
       P.air = 0.2;
@@ -1642,20 +1663,25 @@ function stepPlayer(dt, t) {
       hero.sqv = 3.2;
       Snd.play('jump');
       puff(p, 7, ['#fff', '#e9e2cf'], { s: 1.6, vy: 0.8 });
-    } else if (want && S.abil.dbl && P.jumps < 2 && P.air > 0.13) {
-      v.y = 10;
-      P.jumps = 2;
+    } else if (want && S.abil.dbl && !P.mt?.d.fly && P.jumps < (S.abil.cjump ? 3 : 2) && P.air > 0.13) {
+      v.y = 10 * ju;
+      P.jumps = Math.max(P.jumps, 1) + 1;
+      if (P.jumps == 3) puff(p, 18, ['#ffffff', '#e6eeff'], { s: 2.6, vy: 0.2, y: 0.1, sz: 0.45, g: 0, l: 1 });
       In.jump = 0;
       hero.sqv = 3.5;
       Snd.play('dbl');
       puff(p, 14, ['#8be8ff', '#fff'], { s: 2.4, vy: 0.5, y: 0.2 });
     }
-    v.y -= (v.y > 0 && !hold ? 34 : 25) * dt;
+    v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * dt;
     if (S.abil.glide && hold && v.y < 0 && !P.ground && P.air > 0.2) {
       P.glide = true;
-      v.y = Math.max(v.y, -1.7);
+      v.y = Math.max(v.y, fxOn('glide') ? -1 : -1.7);
     }
     v.y = Math.max(v.y, -32);
+  }
+  if (P.mt?.d.fly && !P.ground && P.air > 0.12) {
+    v.y = hold ? lerp(v.y, 9, 1 - Math.exp(-dt * 4)) : Math.max(v.y, -3.4);
+    if (p.y > CEIL) v.y = Math.min(v.y, 0);
   }
   if (P.glide || (P.air > 0.1 && S.abil.glide && hold))
     for (const d of drafts)
@@ -1664,6 +1690,7 @@ function stepPlayer(dt, t) {
         P.glide = true;
         if (Math.random() < 0.3) puff(p, 1, ['#fff', '#bdf3ff'], { vy: 5, g: 0, y: -0.5 });
       }
+  if (P.mt) P.glide = false;
   let nx = p.x + v.x * dt,
     nz = p.z + v.z * dt;
   const ed = hyp(nx, nz);
@@ -1698,7 +1725,7 @@ function stepPlayer(dt, t) {
           nz = c.z + (dz / (d || 1)) * R;
         }
       }
-  const g1 = ground(nx, nz, p.y),
+  const g1 = footing(nx, nz, p.y),
     run = hyp(nx - p.x, nz - p.z);
   if (P.ground && g1 - g0 > run * 1.35 + 0.02 && g1 > g0 + 0.05 && g1 - g0 > 0.12) {
     nx = p.x;
@@ -1711,7 +1738,7 @@ function stepPlayer(dt, t) {
   }
   p.x = nx;
   p.z = nz;
-  const g = ground(nx, nz, p.y);
+  const g = footing(nx, nz, p.y);
   p.y += v.y * dt;
   const was = P.ground,
     minY = P.swim ? g + 0.12 : g;
@@ -1758,8 +1785,8 @@ function stepPlayer(dt, t) {
   U.hero.value.set(p.x, p.y, p.z);
   water.material.uniforms.rip.value = (P.swim && p.y > -1.2) || (g < 0 && p.y < 0.1) ? 1 : 0;
   hero.animate(dt, {
-    speed: P.surf ? 0 : P.swim ? hs / 9 : hs / 8.5,
-    air: !P.ground && !P.swim && P.air > 0.08,
+    speed: P.surf || P.mt ? 0 : P.swim ? hs / 9 : hs / 8.5,
+    air: !P.ground && !P.swim && P.air > 0.08 && !P.mt,
     swim: P.swim && !P.surf,
     glide: P.glide,
     dance: P.dance > 0,
@@ -1781,17 +1808,22 @@ function stepPlayer(dt, t) {
   }
   P.biome = P.room
     ? 'home'
-    : p.y > 60 && platforms.some((q) => q.r && p.y > q.y - 2 && hyp(p.x - q.x, p.z - q.z) < q.r + 6)
-      ? 'sky'
-      : biomeAt(p.x, p.z);
+    : p.y > 120 && skyOn() && nearCloud(p.x, p.z)
+      ? 'cloud'
+      : p.y > 60 && platforms.some((q) => q.r && p.y > q.y - 2 && hyp(p.x - q.x, p.z - q.z) < q.r + 6)
+        ? 'sky'
+        : biomeAt(p.x, p.z);
   for (const q of pearls) {
     if (q.off) {
       if ((q.off -= dt) <= 0) {
         q.off = 0;
       }
-    } else if (Math.abs(q.x - p.x) < 1.6 && Math.abs(q.z - p.z) < 1.6 && Math.abs(q.y - p.y - 0.6) < 1.7 && G.playing) {
+    } else if (
+      (Math.abs(q.x - p.x) < 1.6 && Math.abs(q.z - p.z) < 1.6 && Math.abs(q.y - p.y - 0.6) < 1.7 && G.playing) ||
+      p2near(q.x, q.y - 0.6, q.z, 1.7)
+    ) {
       q.off = 240;
-      S.pearls++;
+      S.pearls += fxOn('pearl') ? 2 : 1;
       Snd.play('pearl');
       puff(q, 7, ['#fff', '#ffc7de'], { s: 1.8, sz: 0.15 });
       showPearls();
@@ -1799,7 +1831,13 @@ function stepPlayer(dt, t) {
     }
   }
   ways.forEach((w, i) => {
-    if (!S.way[i] && ((i != 11 && i != 13) || homeOpen()) && hyp(w.x - p.x, w.z - p.z) < 7 && Math.abs(w.y - p.y) < 8) {
+    if (
+      !S.way[i] &&
+      (!w.sky || skyOn()) &&
+      ((i != 11 && i != 13) || homeOpen()) &&
+      hyp(w.x - p.x, w.z - p.z) < 7 &&
+      Math.abs(w.y - p.y) < 8
+    ) {
       S.way[i] = 1;
       Snd.play('got');
       toast('ワープの花「' + w.n + '」が ひらいた！ ちずから飛べるよ');
@@ -1813,7 +1851,7 @@ function stepNpcs(dt, t) {
     const n = npcs[k],
       g = n.g;
     const d = g.position.distanceTo(P.pos);
-    g.visible = d < 170 && !(d < 7 && dressing());
+    g.visible = d < 170 && !(d < 7 && dressing()) && (NPCS[k].show?.() ?? true);
     if (!g.visible) {
       n.mk.visible = false;
       continue;
@@ -1869,10 +1907,13 @@ function markTex(ch, bg) {
 // ---- カメラと光 ----
 function stepCam(dt, snap) {
   Cam.idle += dt;
-  const p = P.pos,
-    sh = dressing();
-  if (!sh && G.playing && Cam.idle > 1.6 && hyp(P.vel.x, P.vel.z) > 3 && !(race && 0)) {
-    const w = P.yaw + Math.PI,
+  const p = panel == 'duo' && P2.on ? P2.pos : P.pos,
+    sh = dressing(),
+    two = duoCam(),
+    vx = P.vel.x + (two ? P2.vel.x : 0),
+    vz = P.vel.z + (two ? P2.vel.z : 0);
+  if (!sh && G.playing && Cam.idle > 1.6 && hyp(vx, vz) > (two ? 9 : 3)) {
+    const w = (two ? Math.atan2(vx, vz) : P.yaw) + Math.PI,
       d = ((w - Cam.yaw + Math.PI * 5) % TAU) - Math.PI;
     if (Math.abs(d) < 2.4) Cam.yaw += d * dt * 0.9;
   }
@@ -1893,18 +1934,19 @@ function stepCam(dt, snap) {
       : talk.on
         ? 6
         : P.ride
-          ? P.ride.gulp
-            ? VW < VH
-              ? 27
-              : 19
-            : Math.max(11, Cam.dist)
+          ? Math.max(11, Cam.dist)
           : P.fish?.st == 'land'
             ? Math.max(5.2, P.fish.len * 1.7 + 3.2)
             : bs && !shoot
               ? Math.max(11, Cam.dist)
-              : Cam.dist;
+              : P.mt
+                ? Math.max(P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
+                : two
+                  ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
+                  : Cam.dist;
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
-  _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : 1.35), p.z);
+  _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? 2.3 : 1.35), p.z);
+  if (two) _v.lerp(_s2.set(P2.pos.x, P2.pos.y + 1.35, P2.pos.z), 0.5);
   if (snap) Cam.at.copy(_v), (Cam.d = want);
   else {
     const k = 1 - Math.exp(-dt * 14);
@@ -2030,13 +2072,16 @@ function hud() {
     e = $('#track');
   if (g?.id) {
     const q = Q(g.id);
-    e.innerHTML = `<b>${esc(q.n)}</b><span>${g.back ? (q.race && !ready(g.id) ? 'コンに話してレース開始' : q.go ? esc(q.goal) : esc(q.npc == 'board' ? 'けいじばん' : NPCS[who(q)].n) + 'に もどろう') : esc(q.goal)}</span>${g.ferry ? '<span>（まずは おおガメのマルのところへ）</span>' : ''}${q.deliver || q.go || q.boss ? '' : ` <span class="n">${count(g.id)} / ${total(g.id)}</span>`}`;
+    e.innerHTML = `<b>${esc(q.n)}</b><span>${g.back ? (q.race && !ready(g.id) ? esc(NPCS[q.npc].n) + 'に話してレース開始' : q.go ? esc(q.goal) : esc(q.npc == 'board' ? 'けいじばん' : NPCS[who(q)].n) + 'に もどろう') : esc(q.goal)}</span>${g.ferry ? `<span>（まずは ${g.ferry}のところへ）</span>` : ''}${q.deliver || q.go || q.boss || q.chk ? '' : ` <span class="n">${count(g.id)} / ${total(g.id)}</span>`}`;
   } else
     e.innerHTML = g?.next
       ? `<b>つぎの冒険</b><span>${esc(NPCS[Object.keys(npcs).find((k) => npcs[k] == g.next)].n)}に 会いにいこう</span>`
       : `<b>島をのんびり</b><span>けいじばんで おつかいを さがそう</span>`;
   $('#bd').hidden = !S.abil.dash;
   $('#bl').hidden = !S.abil.light;
+  $('#mtb').hidden = !friends().length;
+  $('#mtb').classList.toggle('on', !!P.mt);
+  $('#mtb').setAttribute('aria-label', P.mt ? 'おりる' : 'のる');
   measure();
 }
 // 目的地のしるしが、すみの表示やボタンと重ならないように、場所を測っておく
@@ -2077,7 +2122,7 @@ function showAbil(k) {
 let panel = null,
   wslot = 'head',
   mapImg;
-const dressing = () => ['wear', 'shop', 'pets', 'craft'].includes(panel); // うぱを見せる画面
+const dressing = () => ['wear', 'shop', 'pets', 'craft', 'duo'].includes(panel); // うぱを見せる画面
 function openPanel(t) {
   if (talk.on || !G.playing) return;
   panel = t;
@@ -2087,10 +2132,12 @@ function openPanel(t) {
   if (shoot || P.fish || placing || P.ride)
     return void ((panel = null), ($('#panel').hidden = true), ($('#hud').hidden = !!(shoot || P.ride)));
   if (dressing()) {
+    mountOff();
     for (const k in npcs) {
       const g = npcs[k].g.position;
       if (g.distanceTo(P.pos) < 7) P.yaw = Math.atan2(P.pos.x - g.x, P.pos.z - g.z);
     }
+    if (t == 'duo') P2.yaw = P.yaw;
     Cam.zoom = P.yaw + 0.25 || 0.001;
   }
   for (const b of document.querySelectorAll('#tabs [data-tab]')) {
@@ -2214,7 +2261,7 @@ function drawPanel() {
         drawPanel();
       };
   } else if (panel == 'map') {
-    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => (i == 2 && !st('song') ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
+    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
     drawBig();
     for (const e of b.querySelectorAll('[data-v]'))
       e.onclick = () => {
@@ -2253,6 +2300,7 @@ function drawPanel() {
           ['G', 'おどる'],
           ['B  M  Q', 'きせかえ・ちず・タスク'],
           ['N  P', 'ずかん・しゃしん'],
+          ['I  R', 'リュック・でんせつの なかまに のる'],
           ['つり', 'E でひっかけ、Space を押したりはなしたり'],
         ]
     )
@@ -2352,12 +2400,14 @@ function warp(i) {
   closePanel();
   P.room = 0;
   P.pos.set(w.x + 1.8, w.y + 1, w.z + 1.8);
+  P.sky = 0;
   P.vel.set(0, 0, 0);
   P.ground = false;
   stepCam(0, 1);
   cullSectors(P.pos, ql.far);
   showPearls();
   petSnap();
+  if (P2.on) p2snap();
   puff(P.pos, 40, ['#ff8fb5', '#ffe27a', '#fff'], { s: 4 });
   Snd.play('dbl');
   toast(w.n);
@@ -2384,7 +2434,7 @@ function stepThumb() {
   const c = thumbQ.shift();
   if (!c) return;
   if (!thumbs) openThumbs();
-  if (c.dataset.x || c.dataset.u) return moreThumb(c);
+  if (c.dataset.x || c.dataset.u || c.dataset.y) return moreThumb(c);
   const k = c.dataset.t;
   if (!thumbC[k]) {
     const { r, s, h, c: q } = thumbs,
@@ -2458,8 +2508,9 @@ function icons(g, X, s) {
       g.fillText(tx, a, b + r * 0.08);
     }
   };
-  ways.forEach((w, i) => dot(w.x, w.z, S.way[i] ? '#ff6f91' : '#8a9aa0', s * 0.8));
+  ways.forEach((w, i) => (!w.sky || skyOn()) && dot(w.x, w.z, S.way[i] ? '#ff6f91' : '#8a9aa0', s * 0.8));
   for (const k in npcs) {
+    if (NPCS[k].show && !NPCS[k].show()) continue;
     const p = npcs[k].g.position,
       n =
         npcs[k].mk.visible ||
@@ -2503,6 +2554,7 @@ function drawMini() {
   g.fillRect(0, 0, w, w);
   g.imageSmoothingEnabled = true;
   g.drawImage(mapImg, (-HALF - P.pos.x + R) * k, (-HALF - P.pos.z + R) * k, M * f, M * f);
+  cloudIcons(g, (x, z) => [(x - P.pos.x + R) * k, (z - P.pos.z + R) * k], k);
   icons(g, (x, z) => [(x - P.pos.x + R) * k, (z - P.pos.z + R) * k], 11);
   const v = target();
   if (v) {
@@ -2529,9 +2581,10 @@ const VIEWS = [
   ['にじの島', 700, -595, 265],
   ['みなもの都', CITY.x, CITY.z, 170],
   ['ぜんたい', 85, -150, 870],
+  ['雲の王国', CLOUD.x + 5, CLOUD.z - 45, 130],
 ];
 let mapI = null;
-const mapV = () => VIEWS[seaOpen() ? (mapI ?? (nearIsle(P.pos.x, P.pos.z, 330) ? 1 : 0)) : 0];
+const mapV = () => VIEWS[seaOpen() ? (mapI ?? (zone(P.pos) == 3 && skyOn() ? 4 : nearIsle(P.pos.x, P.pos.z, 330) ? 1 : 0)) : 0];
 function drawBig() {
   const c = $('#big');
   if (!c) return;
@@ -2560,6 +2613,16 @@ function drawBig() {
     ['こおりの谷', 590, -725],
     ['みどりの入り江', 700, -455],
     ...(st('song') ? [['みなもの都', CITY.x, CITY.z - 60]] : []),
+    ...(skyOn()
+      ? all
+        ? [['雲の王国', CLOUD.x, CLOUD.z + 90]]
+        : [
+            ['ほしの原', CLOUD.x + 52, CLOUD.z - 84],
+            ['にじの森', CLOUD.x - 52, CLOUD.z - 78],
+            ['でんせつの庭', CLOUD.x + 64, CLOUD.z - 22],
+            ['かざぐるまの丘', CLOUD.x - 72, CLOUD.z - 24],
+          ]
+      : []),
   ]) {
     if (all && x > 400 && z < -400 && n != 'にじの島') continue;
     const [a, b] = X(x, z);
@@ -2568,6 +2631,7 @@ function drawBig() {
     g.fillStyle = '#fff';
     g.fillText(n, a, b);
   }
+  cloudIcons(g, X, k);
   icons(g, X, all ? 9 : 12);
   arrow(g, ...X(P.pos.x, P.pos.z), Math.PI - P.yaw, 20);
 }
@@ -2612,6 +2676,8 @@ function resetInput() {
   In.held = In.dive = false;
   pinch = 0;
   dropStick();
+  dropStick2();
+  P2.In.held = P2.In.dive = false;
 }
 function bindInput() {
   bindKeys();
@@ -2688,12 +2754,17 @@ function bindKeys() {
         else endPlace(c == 'KeyE');
         return;
       }
+      if (P2.on && p2key(c)) {
+        K[c] = 1;
+        return;
+      }
       if (c == 'KeyP') return openPhoto();
+      if (c == 'KeyR') return mountKey();
       if (c == 'Space') In.jump = 0.14;
       if (c == 'KeyE' && near && !panel) near.f();
       if (c == 'KeyF') light();
       if (c == 'KeyG') P.dance = P.dance > 0 ? 0 : 6;
-      const t = { KeyB: 'wear', KeyM: 'map', KeyQ: 'task', KeyN: 'book' }[c];
+      const t = { KeyB: 'wear', KeyM: 'map', KeyQ: 'task', KeyN: 'book', KeyI: 'bag' }[c];
       if (t) panel == t ? closePanel() : openPanel(t);
       if (c == 'Escape') panel ? closePanel() : openPanel('set');
     }
@@ -2718,7 +2789,13 @@ function bindCanvas() {
       finger = e.pointerType != 'mouse';
     pt[e.pointerId] = { x, y, x0: x, y0: y, t: performance.now() };
     if (finger) setTouch(true);
-    if (finger && !stick && !panel && !shoot && !P.fish && x < VW * 0.45 && y > VH * 0.35) {
+    if (P2.on && finger && !stick2 && !panel && !shoot && x > VW * 0.5 && x < VW * 0.78 && y > VH * 0.45) {
+      const e2 = $('#stick2'),
+        r = e2.offsetWidth / 2;
+      stick2 = { id: e.pointerId, x, y, r };
+      Object.assign(e2.style, { left: x - r + 'px', top: y - r + 'px', bottom: 'auto' });
+    }
+    if (finger && !stick && !panel && !shoot && !P.fish && x < VW * (P2.on ? 0.3 : 0.45) && y > VH * (P2.on ? 0.45 : 0.35)) {
       const r = pad.offsetWidth / 2;
       stick = { id: e.pointerId, x, y, r };
       Object.assign(pad.style, { left: x - r + 'px', top: y - r + 'px', bottom: 'auto' });
@@ -2732,20 +2809,23 @@ function bindCanvas() {
       dy = e.clientY - q.y;
     q.x = e.clientX;
     q.y = e.clientY;
-    if (stick?.id == e.pointerId) {
-      let a = (q.x - stick.x) / (stick.r * 0.72),
-        b = (q.y - stick.y) / (stick.r * 0.72);
+    const two = stick2?.id == e.pointerId,
+      sk = two ? stick2 : stick;
+    if (sk?.id == e.pointerId) {
+      let a = (q.x - sk.x) / (sk.r * 0.72),
+        b = (q.y - sk.y) / (sk.r * 0.72);
       const l = hyp(a, b);
       if (l > 1) {
         a /= l;
         b /= l;
       }
-      In.x = l < 0.15 ? 0 : a;
-      In.y = l < 0.15 ? 0 : -b;
-      knob.style.transform = `translate(${a * stick.r * 0.62}px,${b * stick.r * 0.62}px)`;
+      const I = two ? P2.In : In;
+      I.x = l < 0.15 ? 0 : a;
+      I.y = l < 0.15 ? 0 : -b;
+      (two ? $('#stick2 i') : knob).style.transform = `translate(${a * sk.r * 0.62}px,${b * sk.r * 0.62}px)`;
       return;
     }
-    const fr = Object.keys(pt).filter((k) => k != stick?.id);
+    const fr = Object.keys(pt).filter((k) => k != stick?.id && k != stick2?.id);
     if (fr.length > 1) {
       const [a, b] = fr.map((k) => pt[k]),
         d = hyp(a.x - b.x, a.y - b.y);
@@ -2764,6 +2844,7 @@ function bindCanvas() {
     delete pt[e.pointerId];
     pinch = 0;
     if (stick?.id == e.pointerId) dropStick();
+    if (stick2?.id == e.pointerId) dropStick2();
     if (q && e.type == 'pointerup' && performance.now() - q.t < 350 && hyp(q.x - q.x0, q.y - q.y0) < 12) tap(q.x, q.y);
   };
   canvas.addEventListener('pointerup', up);
@@ -2825,9 +2906,12 @@ function bindButtons() {
     () => (In.dive = true),
     () => (In.dive = false),
   );
+  bindDuo(hold);
+  $('#mtb').onclick = mountKey;
   $('#bd').onclick = () => {
     In.dash = !In.dash;
     $('#bd').classList.toggle('on', In.dash);
+    $('#d1d').classList.toggle('on', In.dash);
   };
   $('#bl').onclick = () => light();
   hold(
@@ -3049,6 +3133,7 @@ async function boot() {
   grass = makeGrass(scene, 26000, 38);
   buildPlaces();
   buildChests();
+  buildSky();
   buildPearls();
   buildParticles();
   buildLife();
@@ -3062,13 +3147,14 @@ async function boot() {
     const n = NPCS[k],
       g = critter(n.look),
       [x, z] = n.pos;
-    g.position.set(x, height(x, z), z);
-    const yaw = k == 'tanu' ? -2.3 : Math.atan2(103 - x, 243 - z);
+    g.position.set(x, n.y ?? height(x, z), z);
+    const yaw = k == 'tanu' ? -2.3 : n.show ? 0 : Math.atan2(103 - x, 243 - z);
     g.rotation.y = yaw;
     const mk = new T.Sprite(MK.n);
     mk.scale.setScalar(0.85);
     scene.add(g, mk);
-    addCollider(x, z, 0.5);
+    if (n.y) addCollider(x, z, 0.5, n.y + 2, n.y - 1);
+    else addCollider(x, z, 0.5);
     npcs[k] = { g, mk, yaw, o: x };
   }
   hero = new Axolotl();

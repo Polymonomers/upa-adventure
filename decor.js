@@ -1969,6 +1969,7 @@ function endPlace(ok) {
     if (p.up) f.y = +p.up.toFixed(2);
     if (p.w) f.w = p.w;
     if (p.v) f.v = p.v;
+    if (p.old?.c) Object.assign(f, { c: p.old.c, t: p.old.t }, p.old.u ? { u: 1 } : {}); // はたけの苗も いっしょにうごかす
     home.items.push(f);
     Snd.play('got');
   } else if (p.old) {

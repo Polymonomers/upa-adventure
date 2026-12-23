@@ -28,6 +28,7 @@ const freshMore = () => ({
   season: null,
   daily: '',
   bookN: 0,
+  ...freshNew(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -91,6 +92,7 @@ function cleanMore(o, f, num, obj) {
   if (typeof o.daily == 'string' && /^[\d-]{0,10}$/.test(o.daily)) f.daily = o.daily;
   f.bookN = Math.round(num(o.bookN, 0, 9, 0));
   if (f.board && obj(o.board).day) f.board.day = 1;
+  cleanNew(o, f, num, obj);
 }
 
 // ---- 建物 ----
@@ -277,6 +279,7 @@ function buildMore() {
   scene.add(turtle);
   buildHome();
   buildCraftShop();
+  buildPot();
   buildRod();
   buildRain();
 }
@@ -420,6 +423,7 @@ function drawHome() {
   });
   if (P.room) dressRoom(P.room - 1);
   roomSee();
+  drawFarm(1);
 }
 const roomSee = () => {
   for (const m of furnM)
@@ -427,6 +431,7 @@ const roomSee = () => {
 };
 function enterRoom(inn, n = curHome()) {
   const H = HOMES[n];
+  mountOff(1);
   P.room = inn ? n + 1 : 0;
   roomM.position.set(H.x, roomY, H.z);
   P.pos.set(H.x, inn ? roomY + 0.1 : oy(n, 0) + 0.2, H.z + (inn ? 3 : 4.6));
@@ -454,6 +459,7 @@ function ferry(from) {
   say('おおガメのマル', ['やあ、小さな王さま。ぼくのせなかに のっていく？'], o);
 }
 function ride(to) {
+  mountOff(1);
   const a = V3(P.pos.x, 0, P.pos.z),
     n = to && npcs[to].g.position,
     b = to ? V3(n.x + 2, 0, n.z + 2) : V3(CITY.x + 20, 0, CITY.z + 30),
@@ -470,6 +476,7 @@ function ride(to) {
   Snd.play('splash');
 }
 function stepRide(dt, t) {
+  if (P.ride.sky) return stepBoat(dt, t);
   const r = P.ride,
     sp = 34 + (r.len > 500 ? 40 : 0);
   r.t = Math.min(1, r.t + (dt * sp * Math.min(1, 0.3 + r.t * 9, 0.3 + (1 - r.t) * 9)) / r.len);
@@ -646,6 +653,7 @@ function sing() {
 function stepBoss(id, q, L, dt, t) {
   const m = L.objs[0],
     c = L.pts[0],
+    hh = (x, z) => (q.boss == 'goro' ? c[1] : height(x, z)),
     calm = S.q[id]?.got.includes(0),
     water = q.boss == 'namazu',
     R = BR[q.boss];
@@ -685,6 +693,7 @@ function stepBoss(id, q, L, dt, t) {
     return;
   }
   if (bs.id != id) return;
+  if (P.mt) mountOff();
   if (d > R + 24 || Math.abs(P.pos.y - c[1]) > 40) return endBoss();
   if (talk.on || panel) return;
   bs.im -= dt;
@@ -696,12 +705,15 @@ function stepBoss(id, q, L, dt, t) {
         x = c[0] + Math.cos(a) * r,
         z = c[2] + Math.sin(a) * r,
         o = orbMesh();
-      place(o, x, water ? 0.4 : height(x, z) + 0.9, z);
+      place(o, x, water ? 0.4 : hh(x, z) + 0.9, z);
       bs.orbs.push({ m: o });
     }
   bs.orbs = bs.orbs.filter((o) => {
     o.m.rotation.y = t * 2;
-    if (hyp(o.m.position.x - P.pos.x, o.m.position.z - P.pos.z) < 2 && Math.abs(o.m.position.y - P.pos.y) < 2.6) {
+    if (
+      (hyp(o.m.position.x - P.pos.x, o.m.position.z - P.pos.z) < 2 && Math.abs(o.m.position.y - P.pos.y) < 2.6) ||
+      p2near(o.m.position.x, o.m.position.y - 0.7, o.m.position.z, 2.2)
+    ) {
       bs.carry++;
       scene.remove(o.m);
       puff(o.m.position, 14, ['#8fe6ff', '#fff'], { s: 3 });
@@ -716,24 +728,31 @@ function stepBoss(id, q, L, dt, t) {
     bs.cd = 3.5 - bs.calm * 0.55;
     bs.n = (bs.n || 0) + 1;
     const ring = () => {
-      const r = new T.Mesh(ringG, M_(water ? '#e6fbff' : q.boss == 'suna' ? '#ffcf7a' : '#ff8a3c', { e: 0.8 }));
+      const r = new T.Mesh(
+        ringG,
+        M_(water ? '#e6fbff' : q.boss == 'suna' ? '#ffcf7a' : q.boss == 'goro' ? '#ffe45c' : '#ff8a3c', { e: 0.8 }),
+      );
       place(r, c[0], water ? 0.1 : c[1] + 0.35, c[2]);
       bs.rings.push({ m: r, r: 2 });
     };
     ring();
     if (water ? bs.calm : bs.calm > 1) setTimeout(() => bs && ring(), 550);
     Snd.note(110, 0, 0.5, 0.14, 'triangle', 55);
-    if (q.boss == 'homura')
+    if (q.boss == 'homura' || q.boss == 'goro')
       for (let i = 0; i < 2 + bs.calm; i++) {
         const a = Math.random() * TAU,
           r = i ? 3 + Math.random() * 7 : 0,
           x = P.pos.x + Math.cos(a) * r,
           z = P.pos.z + Math.sin(a) * r,
-          y = height(x, z),
-          w = new T.Mesh(ringG, M_('#ff3b2a', { e: 1 }));
+          y = hh(x, z),
+          el = q.boss == 'goro',
+          w = new T.Mesh(ringG, M_(el ? '#ffd21f' : '#ff3b2a', { e: 1 }));
         place(w, x, y + 0.25, z);
         w.scale.setScalar(2.4);
-        const f = new T.Mesh(sph(0.75, 14, 10), M_('#ffb04a', { e: 1.6, ec: '#ff5a1a' }));
+        const f = new T.Mesh(
+          el ? cone(0.55, 5, 4) : sph(0.75, 14, 10),
+          el ? M_('#fff27a', { e: 1.8, ec: '#ffd21f' }) : M_('#ffb04a', { e: 1.6, ec: '#ff5a1a' }),
+        );
         f.position.y = 30;
         w.add(f);
         f.scale.setScalar(1 / 2.4);
@@ -950,6 +969,7 @@ function buildRain() {
   AMB.volcano = ['#ff7a2a', '#ffd84d', 1, [0.3, 1.6, 0.2], 0.1, 0.5, 1.2, 0.6, 0];
   AMB.icev = AMB.snow;
   AMB.city = ['#c9fff4', '#ffd6f0', 0.8, [0.1, 0.5, 0.1], 0.13, 0.5, 0.6, 0.45, 0];
+  AMB.cloud = ['#ffffff', '#ffe9b8', 0.9, [0.5, 0.25, 0.2], 0.13, 0.7, 1, 0.5, 0];
   AMB.none = ['#fff', '#fff', 0, [0, 0, 0], 0.01, 0, 0, 0, 0];
 }
 function ambKind() {
@@ -960,6 +980,7 @@ function ambKind() {
   if (b == 'city' && cam.position.y < 0) return 'city';
   if (cam.position.y < 0) return 'under';
   const warm = b == 'volcano' || b == 'desert' || b == 'jungle';
+  if (b == 'cloud') return 'cloud';
   if (wet() && b != 'volcano') return (s == 3 && !warm) || b == 'snow' || b == 'icev' ? 'snow' : 'rain';
   if (s == 3 && ['meadow', 'forest', 'lake', 'beach', 'marsh'].includes(b) && weather() == 1) return 'snow';
   if (n && s != 3 && ['meadow', 'forest', 'lake'].includes(b)) return 'night';
@@ -1127,6 +1148,7 @@ function meetBaby(k) {
 let ta = null;
 const taM = [];
 function startTA(k) {
+  mountOff(1);
   endTA();
   ta = { k, i: 0, t: 0, pts: TAS[k][4]() };
   ta.pts.forEach((p, i) => {
@@ -1536,9 +1558,10 @@ const thumbX = {};
 function moreThumb(c) {
   const x = c.dataset.x,
     u = c.dataset.u,
-    k = x || 'u_' + u;
+    y = c.dataset.y,
+    k = y ? 'y_' + y : x || 'u_' + u;
   if (!thumbX[k]) {
-    const L = x ? (FISH[x] ? fishGeo(x) : critGeo(x)) : FURN[u][3](),
+    const L = y ? (y[0] == 'd' ? dishGeo : cropIcon)(y.slice(2)) : x ? (FISH[x] ? fishGeo(x) : critGeo(x)) : FURN[u][3](),
       g = merge(L),
       m = new T.Mesh(g, propMat);
     g.computeBoundingSphere();
@@ -1658,6 +1681,8 @@ function moreNear(c, D) {
           Snd.play('bell');
           toast('すやすや……');
         });
+      if (f.k == 'hatake') c(d - 0.4, farmLabel(f), () => farmUse(f));
+      if (f.k == 'nabe') c(d - 0.4, 'りょうりする', () => openPanel('cook'));
       if (f.k == 'teru')
         c(d, '天気をかえる（いま ' + WX[weather()] + '）', () => {
           G.wx = (weather() + 1) % 3;
@@ -1665,6 +1690,9 @@ function moreNear(c, D) {
           toast('天気が「' + WX[G.wx] + '」にかわるよ');
         });
     }
+  if (G.pot && !P.room) c(D(G.pot.x, G.pot.y, G.pot.z) - 0.4, 'みんなの おなべで りょうりする', () => openPanel('cook'));
+  if (bottle) c(D(bottle.position.x, bottle.position.y, bottle.position.z), 'びんを ひろう', pickBottle);
+  if (S.tre.c && !P.room && P.ground && !P.swim && !bs && treDist() < 16) c(3.3, 'ほってみる', dig);
   if (G.season) c(D(G.season.x, G.season.y, G.season.z), 'きせつのオルゴール', seasonBox);
   for (const k in TAS)
     if (TAS[k].at && !ta && (k != 'isle' || seaOpen()))
@@ -1690,7 +1718,8 @@ function moreNear(c, D) {
         scene.remove(m.m);
         critM.splice(i, 1);
       });
-  if (S.abil.rod && P.ground && !P.room && !bs && waterAhead()) c(3.38, 'つりをする', castRod);
+  if (S.abil.rod && P.ground && !P.room && !bs && P.pos.y < 40 && P.biome != 'sky' && waterAhead())
+    c(3.38, 'つりをする', castRod);
 }
 function askTA(k) {
   const [n, g, s, b] = TAS[k],
@@ -1767,13 +1796,19 @@ function stepMore(dt, t) {
   stepPhoto(t);
   stepPlace();
   stepTidy(dt, t);
-  stepShark(dt, t);
+  stepMount(dt, t);
+  if (P.mt) seat(hero.g);
+  stepDuo(dt, t);
+  stepFarm(dt);
+  stepTreasure(dt, t);
+  stepSky(dt, t);
   if (bs && !(live[bs.id] && st(bs.id) == 1)) endBoss();
   if (fire > 0) {
     fire -= dt;
     if (Math.random() < dt * 2.6) {
       const a = Math.random() * TAU,
-        p = V3(VILLAGE.x + Math.cos(a) * 45, 40 + Math.random() * 22, VILLAGE.z - 30 + Math.sin(a) * 45),
+        [bx, by, bz] = G.fireAt || [VILLAGE.x, 40, VILLAGE.z - 30],
+        p = V3(bx + Math.cos(a) * 45, by + Math.random() * 22, bz + Math.sin(a) * 45),
         h = [
           ['#ff6d8f', '#ffd3df'],
           ['#ffd84d', '#fff6c9'],
@@ -1794,12 +1829,14 @@ function applyMore() {
   endPlace(0);
   endTidy();
   if (shoot) closePhoto();
-  if (P.ride?.gulp) endGulp();
-  gulpOut = 0;
-  if (gulpF) gulpF.g.visible = false;
   P.ride = null;
   P.room = 0;
-  turtle.visible = false;
+  turtle.visible = boat.visible = false;
+  mountOff(1);
+  dropBottle();
+  P.fx = {};
+  P.sky = 0;
+  if (P2.on) wearP2(), p2snap();
   cr = null;
   syncMine(1);
   wearAll();
@@ -1814,7 +1851,10 @@ function onReward(id) {
     drawHome();
     toast('おうちが 2けん できた！ ちずから飛んでいけるよ');
   }
-  if (id == 'matsuri') {
+  if (id == 'skycall') S.way[SKYWAY] = 1;
+  if (id == 'cook') for (const k in CROPS) if (k != 'hoshi') S.bag[k] = Math.min(99, have(k) + 2);
+  if (id == 'matsuri' || id == 'skyfest') {
+    G.fireAt = id == 'skyfest' ? [CLOUD.x, CLOUD.y + 26, CLOUD.z - 30] : null;
     fire = 75;
     S.time = 0.68;
     G.wx = 0;

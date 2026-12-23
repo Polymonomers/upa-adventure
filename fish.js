@@ -162,6 +162,7 @@ const fmsg = (t, c = '') => {
 function castRod(e, pick, u) {
   const w = waterAhead();
   if (!w) return;
+  mountOff(1);
   const h = hookOf(pick || drawLots(fishPlaces(...w)), u),
     n = (Math.random() * (h.leg ? 3.4 : 2.6)) | 0, // つつくだけで、まだかかっていない回数
     t0 = 1.6 + Math.random() * 1.6;
@@ -535,6 +536,7 @@ function prize(f) {
     rk = sizeRank(f.u),
     pay = f.leg ? 120 : Math.round(f.dif * 3 * (1 + rk * 0.35)),
     nw = register(f.k, f.cm);
+  S.bag.sakana = Math.min(99, have('sakana') + (f.cm > 60 ? 2 : 1));
   S.pearls += pay;
   let text = `しんじゅ +${pay + (nw ? 5 : 0)}`;
   if (f.leg && nw) {
