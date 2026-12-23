@@ -320,6 +320,7 @@ class Axolotl {
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.8 + Math.random() * 3;
     for (const e of this.eyes) e.scale.y = this.blink < 0 || (a.dance && Math.sin(t * 3.5) > 0.5) ? 0.12 : 1;
+    this.pose?.(t);
     for (const l of Object.values(this.worn)) for (const m of l) m.userData.anim?.(t, a);
   }
 }
@@ -359,7 +360,7 @@ const stripe = (cols, y0, y1, off, f) => {
     c = new Float32Array(p.count * 3),
     cs = cols.map(C);
   for (let i = 0; i < p.count; i++) {
-    const k = cs[Math.floor(((p.getY(i) - y0) / (y1 - y0)) * 5.99) % cs.length];
+    const k = cs[Math.max(0, Math.floor(((p.getY(i) - y0) / (y1 - y0)) * 5.99)) % cs.length]; // いちばん下は、丸めの誤差でわずかにマイナスになる
     c.set([k.r, k.g, k.b], i * 3);
   }
   g.setAttribute('color', new T.BufferAttribute(c, 3));
@@ -672,7 +673,7 @@ const ITEMS = {
     build: (f) => {
       f(
         'torso',
-        stripe(['#c7374f', '#fff4e6', '#c7374f', '#2f6b5a', '#fff4e6'], 0.24, 0.77, 0.03),
+        stripe(['#c7374f', '#fff4e6', '#c7374f', '#2f6b5a', '#fff4e6'], 0.24, 0.77, 0.055),
         ring(0.24, 0.055, '#c7374f', 0.75, { r: 1 }),
       );
       for (const a of ['armL', 'armR']) f(a, sleeve('#c7374f', 0.14, 0.105));
@@ -958,6 +959,16 @@ function critter(o) {
       add(sph(0.085, 12, 8), { c: '#2a1a2b', p: [s * 0.2, by + 0.06, 0.425], s: [1, 1, 0.5] });
       add(sph(0.3, 12, 8), { c: o.et, p: [s * 0.34, 0.48, -0.02], s: [0.35, 0.95, 0.8] });
     }
+    if (o.ear == 'gill')
+      for (let i = 0; i < 3; i++) {
+        const a = [0.95, 0.35, -0.25][i];
+        add(new T.CapsuleGeometry(0.075, 0.36, 3, 8), {
+          c: o.et,
+          t: '#ffd0dc',
+          p: [s * (0.62 + Math.cos(a) * 0.12), by + 0.12 + Math.sin(a) * 0.26, -0.1],
+          r: [0, 0, s * (a - Math.PI / 2)],
+        });
+      }
     if (o.ear == 'crab') {
       add(cyl(0.02, 0.02, 0.25, 6), { c, p: [s * 0.2, by + 0.5, 0.1] });
       add(sph(0.08), { c: '#2a1a2b', p: [s * 0.2, by + 0.65, 0.1] });
@@ -977,6 +988,17 @@ function critter(o) {
     add(sph(0.42, 20, 14), { c: '#4d8a5a', t: '#7fbf6a', p: [0, 0.52, -0.18], s: [1, 1, 0.75] });
     add(tor(0.4, 0.05), { c: '#e6d39a', p: [0, 0.52, -0.12] });
     add(cone(0.1, 0.3, 8), { c: '#fff', p: [0, by - 0.4, 0.43], r: [Math.PI, 0, 0], s: [1.4, 1, 0.6] });
+  }
+  if (o.hair) {
+    add(sph(0.53, 24, 16), { c: o.hair, t: o.hair2, p: [0, by + 0.09, -0.09], s: [1.1, 0.95, 0.98] });
+    for (const s of [-1, 1])
+      add(new T.CapsuleGeometry(0.15, 0.6, 4, 10), { c: o.hair, t: o.hair2, p: [s * 0.45, by - 0.34, -0.06] });
+    add(sph(0.09), { c: '#ffe27a', p: [0.34, by + 0.42, 0.26] });
+  }
+  if (o.tail == 'fish') {
+    add(sph(0.3, 18, 12), { c: o.et, p: [0, 0.18, -0.12], s: [0.95, 0.8, 1.5] });
+    for (const s of [-1, 1])
+      add(sph(0.26, 12, 8), { c: '#ffd0e4', t: o.et, p: [s * 0.2, 0.3, -0.72], r: [0.5, s * 0.6, 0], s: [0.8, 0.2, 1.2] });
   }
   if (o.hat)
     add(cyl(0.5, 0.52, 0.04, 24), { c: o.hat, p: [0, by + 0.4, 0] }),

@@ -36,6 +36,7 @@
 <!-- 遊んでいるときの表示 -->
 <div id="hud" hidden>
   <div id="frost"></div>
+  <div id="heat"></div>
   <div id="lt">
     <div id="pearl"><i></i><span id="pn">0</span></div>
     <button id="track" aria-label="タスクをひらく"></button>
@@ -47,10 +48,13 @@
       <button data-tab="wear" aria-label="きせかえ" title="きせかえ (B)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 3 2 7l2.5 4L7 9.6V21h10V9.6l2.5 1.4L22 7l-6-4c-.6 1.8-2 3-4 3S8.6 4.8 8 3Z"/></svg></button>
       <button data-tab="map" aria-label="ちず" title="ちず (M)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 5 6-2v16l-6 2zM9.5 3l5 2v16l-5-2zM16 5l6-2v16l-6 2z"/></svg></button>
       <button data-tab="task" aria-label="タスク" title="タスク (Q)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 1.5 1.5L7.5 4M3 13l1.5 1.5 3-3.5M12 6h9M12 13h9M12 20h9M4 20h2"/></svg></button>
+      <button data-tab="book" aria-label="ずかん" title="ずかん (N)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 5c3-1.500 6.500-1.500 9 .5v14.500c-2.500-2-6-2-9-.5zM22 5c-3-1.500-6.500-1.500-9 .5v14.500c2.500-2 6-2 9-.5z"/></svg></button>
+      <button id="photob" aria-label="しゃしん" title="しゃしん (P)"><svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9 4 7.500 6.500H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.500a2 2 0 0 0-2-2h-3.500L15 4zm3 5a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zm0 2.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z"/></svg></button>
       <button data-tab="set" aria-label="せってい" title="せってい (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 6h9M18 6h3M3 12h3M12 12h9M3 18h10M19 18h2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
     </div>
   </div>
   <div id="mark" hidden><svg viewBox="0 0 24 24"><path d="M12 23 4 11a8 8 0 1 1 16 0z" fill="#ffe066" stroke="#0b4f5c" stroke-width="2"/><circle cx="12" cy="9" r="3" fill="#ff6f91"/></svg><span></span></div>
+  <div id="boss" hidden></div>
   <div id="timer" class="pop" hidden></div>
   <button id="prompt" hidden><kbd>E</kbd><span></span></button>
   <div id="stick" class="t"><i></i></div>
@@ -66,14 +70,33 @@
 
 <aside id="panel" hidden>
   <div id="tabs" role="tablist">
-    <button role="tab" data-tab="wear">きせかえ</button>
-    <button role="tab" data-tab="task">タスク</button>
-    <button role="tab" data-tab="map">ちず</button>
-    <button role="tab" data-tab="set">せってい</button>
+    <div>
+      <button role="tab" data-tab="wear">きせかえ</button>
+      <button role="tab" data-tab="pets">なかま</button>
+      <button role="tab" data-tab="task">タスク</button>
+      <button role="tab" data-tab="map">ちず</button>
+      <button role="tab" data-tab="book">ずかん</button>
+      <button role="tab" data-tab="album">アルバム</button>
+      <button role="tab" data-tab="set">せってい</button>
+    </div>
     <button id="x" aria-label="とじる">×</button>
   </div>
   <div id="pb"></div>
 </aside>
+
+<section id="fish" hidden>
+  <div id="gauge"><i id="fz"></i><i id="ff"></i></div>
+  <div id="catch"><i id="fp"></i></div>
+  <button id="fishb">まつ…</button>
+  <button id="fishx">やめる</button>
+</section>
+<section id="place2" hidden><button class="btn" id="put">おく</button><button class="btn sub" id="turn">まわす</button><button class="btn sub" id="nput">やめる</button></section>
+<section id="photo" hidden>
+  <div class="pr" id="poses"></div>
+  <div class="pr" id="faces"></div>
+  <div class="sh"><button class="btn sub" id="px">もどる</button><button id="snap" aria-label="写真をとる"><i></i></button><span></span></div>
+</section>
+<div id="flash"></div>
 
 <div id="toast" aria-live="polite"></div>
 
@@ -97,6 +120,8 @@ addEventListener('error', (e) => { if (e.target.tagName == 'SCRIPT') document.ge
 <script src="hero.js"></script>
 <script src="quests.js"></script>
 <script src="sound.js"></script>
+<script src="content.js"></script>
+<script src="play.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

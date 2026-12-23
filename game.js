@@ -19,6 +19,7 @@ const KEY = 'upa-adventure-v1',
     board: null,
     boardN: 0,
     set: { q: 'auto', vol: 0.6, sens: 1 },
+    ...freshMore(),
   });
 let S = fresh();
 const valid = (o) => o && o.v === 1 && o.items && o.q;
@@ -57,8 +58,9 @@ function clean(o) {
   f.chest = flags(o.chest);
   f.way = { 0: 1, ...flags(o.way) };
   if (Array.isArray(o.pos) && o.pos.length == 3 && o.pos.every((v) => typeof v == 'number' && isFinite(v)))
-    f.pos = [clamp(o.pos[0], -610, 610), clamp(o.pos[1], -20, 250), clamp(o.pos[2], -610, 610)];
+    f.pos = [clamp(o.pos[0], -950, 950), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
   if (Object.keys(f.q).includes(o.track)) f.track = o.track;
+  cleanMore(o, f, num, obj);
   const c = obj(o.set);
   f.set = { q: ['high', 'mid', 'low'].includes(c.q) ? c.q : 'auto', vol: num(c.vol, 0, 1, 0.6), sens: num(c.sens, 0.4, 2, 1) };
   return f;
@@ -135,7 +137,9 @@ const Cloud = {
 function save(big) {
   if (!G.playing) return;
   S.t = Date.now();
-  S.pos = [P.pos.x, P.pos.y, P.pos.z];
+  if (P.room) S.pos = [HDOOR.x, height(HOME.x, HOME.z), HDOOR.z + 1.5];
+  else if (P.ride) S.pos = [P.ride.from.x, P.ride.from.y, P.ride.from.z];
+  else S.pos = [P.pos.x, P.pos.y, P.pos.z];
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
   } catch (e) {}
@@ -587,6 +591,13 @@ function buildPlaces() {
     [0, -10, 26],
   ])
     dr(x, Math.max(0, height(x, z)), z, Math.max(0, height(x, z)) + h, 3);
+  dr(VOLC.x, height(VOLC.x, VOLC.z + 23), VOLC.z + 23, 106, 2.4);
+  for (const [x, z] of [
+    [640, -540],
+    [690, -470],
+    [600, -600],
+  ])
+    dr(x, Math.max(0, height(x, z)), z, Math.max(0, height(x, z)) + 28, 3);
   const dm = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -601,8 +612,8 @@ function buildPlaces() {
     m.renderOrder = 3;
     scene.add(m);
   }
-  WAYS.forEach(([n, x, z], i) => {
-    const [X, Z] = landNear(x, z, 1.5, 120, 0.7),
+  WAYS.forEach(([n, x, z, sea], i) => {
+    const [X, Z] = sea ? [x, z] : landNear(x, z, 1.5, 120, 0.7),
       y = height(X, Z),
       m = addProp(
         [
@@ -676,6 +687,26 @@ function buildChests() {
     [30, 130],
   ])
     L.push([...landNear(x + r() * 20, z + r() * 20, 1.6, 95, 0.55), 0]);
+  // 第2章のぶん。前からあるものの番号が変わらないように、うしろに足す
+  for (const [x, z] of [
+    [560, -540],
+    [640, -470],
+    [720, -470],
+    [800, -520],
+    [850, -640],
+    [780, -760],
+    [660, -760],
+    [560, -700],
+    [700, -610],
+  ])
+    L.push([...landNear(x, z, 1.6, 95, 0.6), 0]);
+  for (const [x, z] of [
+    [46, 20],
+    [-50, -34],
+    [12, -72],
+    [-88, 24],
+  ])
+    L.push([CITY.x + x, CITY.z + z, 0]);
   const [a, b] = chestGeo();
   L.forEach(([x, z, it, y], i) => {
     y ??= height(x, z);
@@ -731,6 +762,20 @@ function buildPearls() {
       add(X, height(X, Z) + 0.8, Z);
     }
   }
+  const r2 = rng(202);
+  for (let c = 0; c < 34; c++) {
+    const [ox, oz, R] = c < 24 ? [ISLE.x, ISLE.z, 215] : [CITY.x, CITY.z, 110],
+      a = r2() * TAU,
+      d = R * Math.sqrt(r2()),
+      x = ox + Math.cos(a) * d,
+      z = oz + Math.sin(a) * d;
+    if (c < 24 && height(x, z) < 1) continue;
+    for (let k = 0; k < 5; k++) {
+      const X = x + Math.cos(k * 1.257) * 3,
+        Z = z + Math.sin(k * 1.257) * 3;
+      add(X, height(X, Z) + 0.8, Z);
+    }
+  }
   for (const d of drafts) for (let k = 1; k < 4; k++) add(d.x, lerp(d.y, d.top, k / 3.4) + 1, d.z);
   for (const [x, y, z, R] of SKY)
     for (let k = 0; k < 5; k++) add(x + Math.cos(k * 1.257) * R * 0.7, y + 0.8, z + Math.sin(k * 1.257) * R * 0.7);
@@ -743,7 +788,7 @@ function buildPearls() {
 
 // ---- 粒 ----
 let fx, amb;
-const FXN = 260,
+const FXN = 520,
   fxl = Array.from({ length: FXN }, () => ({ l: 0 }));
 let fxi = 0;
 function buildParticles() {
@@ -795,11 +840,12 @@ function buildParticles() {
         sway: { value: 1 },
         dens: { value: 1 },
         oval: { value: 0 },
+        line: { value: 0 },
       },
       vertexShader:
         'attribute float sd;uniform float t,h,size,tw,sway,dens;uniform vec3 c,vel;varying float a,s;void main(){s=sd;vec3 B=vec3(38.,18.,38.);vec3 o=position*B+vel*t*(.6+sd*.8);o.xz+=sway*vec2(sin(t*.9+sd*40.),cos(t*.7+sd*55.));o.y+=sway*.3*sin(t*1.3+sd*70.);vec3 w=mod(o-c+B*.5,B)-B*.5+c;vec4 p=viewMatrix*vec4(w,1.);float d=-p.z;a=smoothstep(.6,2.,d)*smoothstep(20.,13.,length(w.xz-c.xz))*step(sd,dens)*mix(1.,pow(.5+.5*sin(t*2.2+sd*90.),2.),tw);gl_PointSize=size*(.6+sd*.8)*h/max(d,.1);gl_Position=projectionMatrix*p;}',
       fragmentShader:
-        'uniform vec3 col,col2;uniform float al,oval,t;varying float a,s;void main(){vec2 p=gl_PointCoord-.5;float an=s*50.+t*(s+.4)*1.5;p=mat2(cos(an),-sin(an),sin(an),cos(an))*p;p.y*=1.+oval*(.8+.7*sin(t*2.+s*30.));float v=smoothstep(.5,mix(.1,.4,oval),length(p));gl_FragColor=vec4(mix(col,col2,s),v*a*al);}',
+        'uniform vec3 col,col2;uniform float al,oval,t,line;varying float a,s;void main(){vec2 p=gl_PointCoord-.5;if(line>.5){float r=smoothstep(.022,.006,abs(p.x+p.y*.07))*smoothstep(.5,.1,abs(p.y));gl_FragColor=vec4(col,r*a*al);return;}float an=s*50.+t*(s+.4)*1.5;p=mat2(cos(an),-sin(an),sin(an),cos(an))*p;p.y*=1.+oval*(.8+.7*sin(t*2.+s*30.));float v=smoothstep(.5,mix(.1,.4,oval),length(p));gl_FragColor=vec4(mix(col,col2,s),v*a*al);}',
     }),
   );
   amb.frustumCulled = false;
@@ -874,6 +920,7 @@ function stepAmb(dt, k) {
       u.sway.value = a[6];
       u.dens.value = a[7];
       u.oval.value = a[8];
+      u.line.value = a[9] || 0;
       u.al.value = 0;
     }
   } else u.al.value = Math.min(amb.T, u.al.value + dt);
@@ -1009,18 +1056,20 @@ const boardDef = () => {
 };
 const Q = (id) => (id == 'board' ? boardDef() : Qs[id]),
   st = (id) => S.q[id]?.st || 0;
-const canTake = (id) => !st(id) && (Qs[id].need || []).every((k) => st(k) == 2),
+const canTake = (id) => !st(id) && (Qs[id].need || []).every((k) => st(k) == 2) && (Qs[id].season ?? season()) == season(),
+  who = (q) => q.end || q.npc, // ほうこくする相手
   total = (id) => {
     const q = Q(id);
-    return q.deliver ? 1 : live[id]?.pts.length || q.pts().length;
+    return q.go ? 0 : q.deliver ? 1 : live[id]?.pts.length || q.pts().length;
   },
   count = (id) => S.q[id]?.got.length || 0,
   ready = (id) => st(id) == 1 && count(id) >= total(id);
 const active = () => Object.keys(S.q).filter((k) => S.q[k].st == 1 && Q(k));
 function spawnQuest(id) {
   const q = Q(id);
-  if (!q || q.deliver || live[id]) return;
+  if (!q || q.deliver || q.go || live[id]) return;
   const L = (live[id] = { pts: q.pts(), objs: [] });
+  if (q.boss) return spawnBoss(id, q, L);
   L.pts.forEach((p, i) => {
     if (q.race) {
       const m = mesh(tor(2.1, 0.16, 12, 40), M_('#ffd34d', { e: 0.7 }), p);
@@ -1062,8 +1111,9 @@ const beamG = new T.CylinderGeometry(0.16, 0.3, 5, 12, 1, true).translate(0, 2, 
     fragmentShader: 'varying float y;void main(){gl_FragColor=vec4(1.,.93,.55,(1.-y)*.4);}',
   });
 function clearQuest(id) {
-  for (const o of live[id]?.objs || []) if (o && !Q(id)?.act) scene.remove(o);
-  if (!Q(id)?.act) delete live[id];
+  if (Q(id)?.act || Q(id)?.boss) return;
+  for (const o of live[id]?.objs || []) if (o) scene.remove(o);
+  delete live[id];
 }
 function gotObj(id, i) {
   const q = Q(id),
@@ -1074,12 +1124,12 @@ function gotObj(id, i) {
     n = count(id),
     t = total(id);
   puff(o.position, 16, ['#ffe27a', '#fff', '#ff9cc0'], { s: 3, sz: 0.22 });
-  if (!q.act) {
+  if (!q.act && !q.boss) {
     scene.remove(o);
     live[id].objs[i] = null;
   }
   Snd.play(q.o == 'bell' ? 'bell' : 'got');
-  toast(n >= t ? (q.npc == 'board' ? 'けいじばんへ もどろう！' : NPCS[q.npc].n + 'に ほうこくしよう！') : `${q.n}　${n} / ${t}`);
+  toast(n >= t ? (q.npc == 'board' ? 'けいじばんへ もどろう！' : NPCS[who(q)].n + 'に ほうこくしよう！') : `${q.n}　${n} / ${t}`);
   S.track = id;
   hud();
   save(1);
@@ -1087,6 +1137,7 @@ function gotObj(id, i) {
 function reward(id) {
   const q = Q(id);
   clearQuest(id);
+  if (id == 'board' && S.board.day) S.daily = today();
   if (id == 'board') {
     delete S.q.board;
     S.board = null;
@@ -1104,6 +1155,7 @@ function reward(id) {
     setTimeout(() => showAbil(q.abil), 700);
   }
   if (id == 'stones') toast('島に虹がかかった！');
+  onReward(id);
   hud();
   save(1);
 }
@@ -1132,6 +1184,10 @@ function stepQuests(dt, t) {
   for (const id in live) {
     const q = Q(id),
       L = live[id];
+    if (q.boss) {
+      stepBoss(id, q, L, dt, t);
+      continue;
+    }
     if (q.race) {
       L.objs.forEach((o, i) => {
         const n = count(id);
@@ -1190,7 +1246,20 @@ function stepQuests(dt, t) {
     });
   }
 }
+// 海をはさんだ向こうへ行くときは、おおガメのマルを案内する
 function target() {
+  if (P.room || P.ride) return null;
+  const g = goal();
+  if (!g || !seaOpen()) return g;
+  const at = (p) => (nearIsle(p.x, p.z, 330) ? 1 : hyp(p.x - CITY.x, p.z - CITY.z) < 220 ? 2 : 0),
+    a = at(P.pos);
+  if (a != 2 && at(g.p) != a) {
+    const f = npcs[a ? 'maru2' : 'maru'].g.position;
+    if (f.distanceTo(P.pos) < g.p.distanceTo(P.pos)) return { ...g, p: f, y: 3.4, ferry: 1 };
+  }
+  return g;
+}
+function goal() {
   // いま向かう場所
   let id = S.track;
   if (!id || st(id) != 1) id = active()[0];
@@ -1209,7 +1278,7 @@ function target() {
     return b ? { p: b.g.position, y: 2.6, next: b } : { p: G.boardAt, y: 3, board: 1 };
   }
   const q = Q(id),
-    n = q.npc == 'board' ? { g: { position: G.boardAt } } : npcs[q.npc];
+    n = q.npc == 'board' ? { g: { position: G.boardAt } } : npcs[who(q)];
   if (ready(id) || (q.race && !race)) return { id, p: n.g.position, y: 2.6, back: 1 };
   if (q.deliver) return { id, p: npcs[q.deliver].g.position, y: 2.6 };
   if (q.race) return { id, p: live[id].objs[count(id)].position, y: 0 };
@@ -1223,7 +1292,7 @@ function target() {
       b = o;
     }
   });
-  return b && { id, p: b.position, y: q.act ? 3 : 1 };
+  return b && { id, p: b.position, y: q.boss ? 7 : q.act ? 3 : 1 };
 }
 
 // ---- 会話 ----
@@ -1300,6 +1369,7 @@ function talkTo(k) {
   const n = npcs[k],
     d = NPCS[k];
   n.hop = 1;
+  if (d.ferry) return ferry(k);
   {
     const g = n.g.position,
       a = Math.atan2(g.x - P.pos.x, g.z - P.pos.z);
@@ -1316,7 +1386,7 @@ function talkTo(k) {
       hud();
       save(1);
     });
-  const rd = ids.find((i) => Qs[i].npc == k && ready(i));
+  const rd = ids.find((i) => who(Qs[i]) == k && ready(i));
   if (rd) return say(d.n, Qs[rd].b, () => reward(rd));
   const ac = ids.find((i) => Qs[i].npc == k && st(i) == 1);
   if (ac) {
@@ -1327,6 +1397,7 @@ function talkTo(k) {
         ['スタート！', () => startRace(ac)],
         ['あとで', 0],
       ]);
+    if (q.go || q.boss) return say(d.n, [`「${q.goal}」、たのんだよ！`], hud);
     return say(d.n, [`「${q.goal}」、まってるね。いまは ${count(ac)} / ${total(ac)} だよ。`], hud);
   }
   if (d.shop)
@@ -1344,9 +1415,10 @@ function talkTo(k) {
       ['まかせて！', () => start(nw)],
       ['あとで', 0],
     ]);
-  const lock = ids.find((i) => Qs[i].npc == k && !st(i));
-  if (lock) {
-    const w = Qs[lock].need.find((x) => st(x) != 2);
+  const open = (x) => st(x) == 1 || canTake(x),
+    lock = ids.find((i) => Qs[i].npc == k && !st(i) && Qs[i].need?.some((x) => open(x) && Qs[x].npc != k));
+  if (lock && Math.random() < 0.6) {
+    const w = Qs[lock].need.find((x) => open(x) && Qs[x].npc != k);
     return say(d.n, [`いつか、おねがいしたいことがあるんだ。まずは ${NPCS[Qs[w].npc].n}を手つだってあげて。`]);
   }
   say(d.n, [d.idle[(Math.random() * d.idle.length) | 0]], k == 'kon' ? [['じゃあね', 0]] : null);
@@ -1383,10 +1455,23 @@ function useBoard() {
       .filter((i) => i < 5 || S.abil.warm)
       .sort(() => r() - 0.5)
       .slice(0, 3);
+  const day = [];
+  if (S.daily != today()) {
+    const s = [...today()].reduce((a, c) => (a * 31 + c.charCodeAt()) % 99991, 7),
+      k = s % (S.abil.warm ? 6 : 5);
+    day.push([
+      `きょうだけ：${BOARD[k][0]}（8こ・しんじゅ100）`,
+      () => {
+        S.board = { k, n: 8, pay: 100, seed: s, day: 1 };
+        start('board');
+      },
+    ]);
+  }
   say(
     n,
     ['島のみんなからの おつかいです。どれをひきうける？（なんどでも挑戦できます）'],
     [
+      ...day,
       ...ks.map((k, i) => {
         const c = 5 + i * 2,
           pay = c * 4 + i * 5;
@@ -1446,12 +1531,14 @@ function findNear() {
           });
       });
   }
+  moreNear(c, D);
   return b;
 }
 
 // ---- 動き ----
 function stepPlayer(dt, t) {
-  const busy = talk.on || !G.playing || !$('#get').hidden || panel == 'wear' || panel == 'shop';
+  if (P.ride) return stepRide(dt, t);
+  const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || ['wear', 'shop', 'pets', 'home'].includes(panel);
   let ix = 0,
     iy = 0;
   if (!busy) {
@@ -1468,22 +1555,30 @@ function stepPlayer(dt, t) {
     v = P.vel,
     dash = S.abil.dash && (K.ShiftLeft || K.ShiftRight || In.dash) && mag > 0.1,
     bio = P.biome,
-    cold = bio == 'snow' && !S.abil.warm;
+    cold = (bio == 'snow' || bio == 'icev') && !S.abil.warm,
+    hot = bio == 'volcano' && !S.abil.cool;
   if (cold && !P.cold) toast('さむくて うまく歩けない… からだを温める力が必要みたい');
   P.cold = cold;
+  if (hot && !P.hot) toast('あつくて うまく歩けない… ひんやりする力が必要みたい');
+  P.hot = hot;
   const g0 = ground(p.x, p.z, p.y),
     wasSwim = P.swim;
   P.swim = g0 < -0.85 && p.y < -0.35;
   const hold = !busy && (K.Space || In.held);
   let sp = P.swim ? (dash ? 11.5 : 7) : P.glide ? 12.5 : dash ? 14.5 : 7.8;
-  if (cold) sp *= 0.32;
+  P.surf = !!(P.swim && dash && S.abil.surf && p.y > -1.1 && !K.KeyC && !In.dive);
+  if (P.surf) sp = 22;
+  if (cold || hot) sp *= 0.32;
   const fx_ = -Math.sin(Cam.yaw),
     fz = -Math.cos(Cam.yaw),
     tx = (fx_ * iy - fz * ix) * sp,
     tz = (fz * iy + fx_ * ix) * sp,
     k = 1 - Math.exp(-dt * (P.ground ? 13 : P.swim ? 5 : 4.5));
-  v.x = lerp(v.x, tx, k);
-  v.z = lerp(v.z, tz, k);
+  P.stun = Math.max(0, (P.stun || 0) - dt); // ぬしにはねとばされた直後は、そのまま飛ばされる
+  if (!P.stun) {
+    v.x = lerp(v.x, tx, k);
+    v.z = lerp(v.z, tz, k);
+  }
   if (mag > 0.05) {
     P.dance = 0;
     const w = Math.atan2(tx, tz);
@@ -1555,7 +1650,13 @@ function stepPlayer(dt, t) {
   let nx = p.x + v.x * dt,
     nz = p.z + v.z * dt;
   const ed = hyp(nx, nz);
-  if (ed > 610) {
+  if (P.room) {
+    nx = HOME.x + clamp(nx - HOME.x, -5.5, 5.5);
+    nz = HOME.z + clamp(nz - HOME.z, -4.5, 4.5);
+  } else if (seaOpen()) {
+    nx = clamp(nx, -940, 940);
+    nz = clamp(nz, -940, 940);
+  } else if (ed > 610) {
     nx *= 610 / ed;
     nz *= 610 / ed;
   }
@@ -1568,7 +1669,13 @@ function stepPlayer(dt, t) {
           dz = nz - c.z,
           d = hyp(dx, dz),
           R = c.r + 0.38;
-        if (d < R && p.y < c.top && p.y > height(c.x, c.z) - 3 && (c.top < 1e8 || p.y < height(c.x, c.z) + 9)) {
+        if (
+          d < R &&
+          p.y < c.top &&
+          p.y > (c.bot ?? -1e9) &&
+          p.y > height(c.x, c.z) - 3 &&
+          (c.top < 1e8 || p.y < height(c.x, c.z) + 9)
+        ) {
           nx = c.x + (dx / (d || 1)) * R;
           nz = c.z + (dz / (d || 1)) * R;
         }
@@ -1627,13 +1734,15 @@ function stepPlayer(dt, t) {
     puff(V3(p.x, 0.02, p.z), 1, ['#fff'], { s: 1, vy: 1.4, g: 6, sz: 0.14 });
   P.dance = Math.max(0, P.dance - dt);
   hero.g.position.copy(p);
+  if (P.surf) hero.g.position.y += 0.72;
+  board.visible = P.surf;
   hero.g.rotation.y = P.yaw;
   U.hero.value.set(p.x, p.y, p.z);
   water.material.uniforms.rip.value = (P.swim && p.y > -1.2) || (g < 0 && p.y < 0.1) ? 1 : 0;
   hero.animate(dt, {
-    speed: P.swim ? hs / 9 : hs / 8.5,
+    speed: P.surf ? 0 : P.swim ? hs / 9 : hs / 8.5,
     air: !P.ground && !P.swim && P.air > 0.08,
-    swim: P.swim,
+    swim: P.swim && !P.surf,
     glide: P.glide,
     dance: P.dance > 0,
     vy: v.y,
@@ -1646,14 +1755,17 @@ function stepPlayer(dt, t) {
     bubble.scale.setScalar(1.45 + Math.sin(t * 5) * 0.04);
   }
   {
-    const w = panel == 'wear' || panel == 'shop',
+    const w = panel == 'wear' || panel == 'shop' || panel == 'pets',
       a = w ? Cam.yaw + 0.5 : P.yaw,
       r = w ? 2.6 : 1;
     lamp.position.set(p.x + Math.sin(a) * r, p.y + 1.9, p.z + Math.cos(a) * r);
     lamp.intensity = lerp(lamp.intensity, w ? 2 : P.light ? 15 : 0, 0.1);
   }
-  P.biome =
-    p.y > 60 && platforms.some((q) => q.r && p.y > q.y - 2 && hyp(p.x - q.x, p.z - q.z) < q.r + 6) ? 'sky' : biomeAt(p.x, p.z);
+  P.biome = P.room
+    ? 'home'
+    : p.y > 60 && platforms.some((q) => q.r && p.y > q.y - 2 && hyp(p.x - q.x, p.z - q.z) < q.r + 6)
+      ? 'sky'
+      : biomeAt(p.x, p.z);
   for (const q of pearls) {
     if (q.off) {
       if ((q.off -= dt) <= 0) {
@@ -1669,7 +1781,7 @@ function stepPlayer(dt, t) {
     }
   }
   ways.forEach((w, i) => {
-    if (!S.way[i] && hyp(w.x - p.x, w.z - p.z) < 7 && Math.abs(w.y - p.y) < 8) {
+    if (!S.way[i] && (i != 11 || homeOpen()) && hyp(w.x - p.x, w.z - p.z) < 7 && Math.abs(w.y - p.y) < 8) {
       S.way[i] = 1;
       Snd.play('got');
       toast('ワープの花「' + w.n + '」が ひらいた！ ちずから飛べるよ');
@@ -1677,13 +1789,13 @@ function stepPlayer(dt, t) {
     }
   });
 }
-let bubble, lamp;
+let bubble, lamp, board;
 function stepNpcs(dt, t) {
   for (const k in npcs) {
     const n = npcs[k],
       g = n.g;
     const d = g.position.distanceTo(P.pos);
-    g.visible = d < 170 && !(d < 7 && (panel == 'wear' || panel == 'shop'));
+    g.visible = d < 170 && !(d < 7 && ['wear', 'shop', 'pets'].includes(panel));
     if (!g.visible) {
       n.mk.visible = false;
       continue;
@@ -1695,11 +1807,15 @@ function stepNpcs(dt, t) {
     const b = Math.sin(t * 2.3 + n.o) * 0.022;
     g.children[0].scale.set(1 - b, 1 + b, 1 - b);
     g.children[0].rotation.z = Math.sin(t * 1.1 + n.o) * 0.035;
-    const rd = Object.keys(Qs).some((i) => (Qs[i].npc == k && ready(i)) || (Qs[i].deliver == k && st(i) == 1 && !count(i))),
+    const rd = Object.keys(Qs).some((i) => (who(Qs[i]) == k && ready(i)) || (Qs[i].deliver == k && st(i) == 1 && !count(i))),
       nw = Object.keys(Qs).some((i) => Qs[i].npc == k && canTake(i));
     n.mk.visible = rd || nw;
     n.mk.material = rd ? MK.q : MK.n;
-    n.mk.position.set(g.position.x, g.position.y + 2.75 + Math.sin(t * 3) * 0.1, g.position.z);
+    n.mk.position.set(
+      g.position.x,
+      g.position.y + 2.75 * (NPCS[k].look.sc > 1.5 ? 1.5 : 1) + Math.sin(t * 3) * 0.1,
+      g.position.z,
+    );
   }
   for (const h of chests) {
     h.open = lerp(h.open, S.chest[h.i] ? 1 : 0, Math.min(1, dt * 6));
@@ -1736,7 +1852,7 @@ function markTex(ch, bg) {
 function stepCam(dt, snap) {
   Cam.idle += dt;
   const p = P.pos,
-    sh = panel == 'wear' || panel == 'shop';
+    sh = panel == 'wear' || panel == 'shop' || panel == 'pets';
   if (!sh && G.playing && Cam.idle > 1.6 && hyp(P.vel.x, P.vel.z) > 3 && !(race && 0)) {
     const w = P.yaw + Math.PI,
       d = ((w - Cam.yaw + Math.PI * 5) % TAU) - Math.PI;
@@ -1752,7 +1868,17 @@ function stepCam(dt, snap) {
     Cam.pitch = lerp(Cam.pitch, 0.12, Math.min(1, dt * 5));
     if (Math.abs(d) < 0.02) Cam.zoom = 0;
   }
-  const want = sh ? 4.1 : !G.playing ? 5.2 : talk.on ? 6 : Cam.dist;
+  const want = sh
+    ? 4.1
+    : !G.playing
+      ? 5.2
+      : talk.on
+        ? 6
+        : P.ride
+          ? Math.max(11, Cam.dist)
+          : bs && !shoot
+            ? Math.max(11, Cam.dist)
+            : Cam.dist;
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
   _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : 1.35), p.z);
   if (snap) Cam.at.copy(_v), (Cam.d = want);
@@ -1791,7 +1917,8 @@ function stepCam(dt, snap) {
   if (panel) {
     if (m) oy = H_ * 0.29;
     else ox = Math.min(460, w * 0.52) / 2;
-  } else if (!G.playing) oy = -H_ * 0.015;
+  } else if (shoot) oy = H_ * 0.11;
+  else if (!G.playing) oy = -H_ * 0.015;
   Cam.ox = lerp(Cam.ox, ox, snap ? 1 : 0.14);
   Cam.oy = lerp(Cam.oy, oy, snap ? 1 : 0.14);
   if (Math.abs(Cam.ox) + Math.abs(Cam.oy) > 0.5) cam.setViewOffset(w, H_, Cam.ox, Cam.oy, w, H_);
@@ -1878,7 +2005,7 @@ function hud() {
     e = $('#track');
   if (g?.id) {
     const q = Q(g.id);
-    e.innerHTML = `<b>${esc(q.n)}</b><span>${g.back ? (q.race && !ready(g.id) ? 'コンに話してレース開始' : esc(q.npc == 'board' ? 'けいじばん' : NPCS[q.npc].n) + 'に もどろう') : esc(q.goal)}</span>${q.deliver ? '' : ` <span class="n">${count(g.id)} / ${total(g.id)}</span>`}`;
+    e.innerHTML = `<b>${esc(q.n)}</b><span>${g.back ? (q.race && !ready(g.id) ? 'コンに話してレース開始' : q.go ? esc(q.goal) : esc(q.npc == 'board' ? 'けいじばん' : NPCS[who(q)].n) + 'に もどろう') : esc(q.goal)}</span>${g.ferry ? '<span>（まずは おおガメのマルのところへ）</span>' : ''}${q.deliver || q.go || q.boss ? '' : ` <span class="n">${count(g.id)} / ${total(g.id)}</span>`}`;
   } else
     e.innerHTML = g?.next
       ? `<b>つぎの冒険</b><span>${esc(NPCS[Object.keys(npcs).find((k) => npcs[k] == g.next)].n)}に 会いにいこう</span>`
@@ -1928,16 +2055,22 @@ let panel = null,
 function openPanel(t) {
   if (talk.on || !G.playing) return;
   panel = t;
+  mapI = null;
   $('#panel').hidden = false;
   $('#hud').hidden = true;
-  if (t == 'wear' || t == 'shop') {
+  if (shoot || P.fish || placing || P.ride)
+    return void ((panel = null), ($('#panel').hidden = true), ($('#hud').hidden = !!(shoot || P.ride)));
+  if (t == 'wear' || t == 'shop' || t == 'pets') {
     for (const k in npcs) {
       const g = npcs[k].g.position;
       if (g.distanceTo(P.pos) < 7) P.yaw = Math.atan2(P.pos.x - g.x, P.pos.z - g.z);
     }
     Cam.zoom = P.yaw + 0.25 || 0.001;
   }
-  for (const b of document.querySelectorAll('#tabs [data-tab]')) b.setAttribute('aria-selected', b.dataset.tab == t);
+  for (const b of document.querySelectorAll('#tabs [data-tab]')) {
+    b.setAttribute('aria-selected', b.dataset.tab == t);
+    if (b.dataset.tab == t) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.clientWidth / 2 + b.offsetWidth / 2;
+  }
   $('#pb').scrollTop = 0;
   drawPanel();
   Snd.play('ui');
@@ -1958,6 +2091,8 @@ function wearAll() {
 let tryId = null;
 function drawPanel() {
   const b = $('#pb');
+  thumbQ = [];
+  if (MORE[panel]) return MORE[panel](b);
   if (panel == 'wear' || panel == 'shop') {
     const shop = panel == 'shop',
       L = Object.entries(ITEMS).filter(([k, i]) => (shop ? i.price : i.s == wslot)),
@@ -2032,7 +2167,7 @@ function drawPanel() {
           const q = Q(k),
             n = count(k),
             t = total(k);
-          return `<button class="q ${S.track == k ? 'on' : ''}" data-k="${k}"><b>${esc(q.n)}</b><small>${esc(q.goal)}（${n} / ${t}）${S.track == k ? '・案内中' : ''}</small><div class="m"><i style="width:${(n / t) * 100}%"></i></div></button>`;
+          return `<button class="q ${S.track == k ? 'on' : ''}" data-k="${k}"><b>${esc(q.n)}</b><small>${esc(q.goal)}${q.go ? '' : `（${n} / ${t}）`}${S.track == k ? '・案内中' : ''}</small><div class="m"><i style="width:${t ? (n / t) * 100 : 50}%"></i></div></button>`;
         })
         .join('') || '<p>いまはありません。下のなかまに話しかけてみよう。</p>'
     }${ca.length ? '<h2>おねがいがありそうな なかま</h2>' + ca.map((k) => `<div class="q"><b>${NPCS[Qs[k].npc].n}</b><small>${Qs[k].n}</small></div>`).join('') : ''}<h2>おぼえた能力</h2>${Object.entries(
@@ -2053,14 +2188,20 @@ function drawPanel() {
         drawPanel();
       };
   } else if (panel == 'map') {
-    b.innerHTML = `<h2>島のちず</h2><canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? w.n : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
+    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => (i == 2 && !st('song') ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? w.n : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
     drawBig();
+    for (const e of b.querySelectorAll('[data-v]'))
+      e.onclick = () => {
+        mapI = +e.dataset.v;
+        Snd.play('ui');
+        redraw();
+      };
     for (const e of b.querySelectorAll('[data-w]')) e.onclick = () => warp(+e.dataset.w);
     $('#big').onclick = (e) => {
       const r = e.target.getBoundingClientRect(),
-        x = ((e.clientX - r.left) / r.width - 0.5) * 1160,
-        z = ((e.clientY - r.top) / r.height - 0.5) * 1160;
-      const i = ways.findIndex((w, i) => S.way[i] && hyp(w.x - x, w.z - z) < 45);
+        x = ((e.clientX - r.left) / r.width - 0.5) * 2 * mapV()[3] + mapV()[1],
+        z = ((e.clientY - r.top) / r.height - 0.5) * 2 * mapV()[3] + mapV()[2];
+      const i = ways.findIndex((w, i) => S.way[i] && hyp(w.x - x, w.z - z) < mapV()[3] * 0.075);
       if (i >= 0) warp(i);
     };
   } else {
@@ -2072,6 +2213,7 @@ function drawPanel() {
           ['右で2本指', 'ひろげてズーム'],
           ['黄色いボタン', '話す・しらべる'],
           ['うぱをタップ', 'おどる'],
+          ['つり', '「いま！」で押し、魚にあわせて長押し'],
         ]
       : [
           ['W A S D', '移動（やじるしキーでもOK）'],
@@ -2084,6 +2226,8 @@ function drawPanel() {
           ['F', 'エラを光らせる'],
           ['G', 'おどる'],
           ['B  M  Q', 'きせかえ・ちず・タスク'],
+          ['N  P', 'ずかん・しゃしん'],
+          ['つり', 'E でひっかけ、Space を押したりはなしたり'],
         ]
     )
       .map(([a, c]) => `<kbd>${a}</kbd><span>${c}</span>`)
@@ -2178,13 +2322,16 @@ function bindCode() {
 }
 function warp(i) {
   const w = ways[i];
+  if (P.fish || P.ride) return;
   closePanel();
+  P.room = 0;
   P.pos.set(w.x + 1.8, w.y + 1, w.z + 1.8);
   P.vel.set(0, 0, 0);
   P.ground = false;
   stepCam(0, 1);
   cullSectors(P.pos, ql.far);
   showPearls();
+  petSnap();
   puff(P.pos, 40, ['#ff8fb5', '#ffe27a', '#fff'], { s: 4 });
   Snd.play('dbl');
   toast(w.n);
@@ -2196,22 +2343,24 @@ function autoQ() {
 // アイテムの見本を1つずつ描く
 let thumbQ = [];
 const thumbC = {};
+function openThumbs() {
+  const r = new T.WebGLRenderer({ antialias: true, alpha: true });
+  r.setSize(160, 160);
+  const s = new T.Scene(),
+    h = new Axolotl();
+  s.add(h.g, new T.HemisphereLight('#ffffff', '#ffd9d0', 2.4));
+  const l = new T.DirectionalLight('#fff6e6', 2.6);
+  l.position.set(2, 3, 3);
+  s.add(l);
+  thumbs = { r, s, h, c: new T.PerspectiveCamera(28, 1, 0.1, 60) };
+}
 function stepThumb() {
   const c = thumbQ.shift();
   if (!c) return;
+  if (!thumbs) openThumbs();
+  if (c.dataset.x || c.dataset.u) return moreThumb(c);
   const k = c.dataset.t;
   if (!thumbC[k]) {
-    if (!thumbs) {
-      const r = new T.WebGLRenderer({ antialias: true, alpha: true });
-      r.setSize(160, 160);
-      const s = new T.Scene(),
-        h = new Axolotl();
-      s.add(h.g, new T.HemisphereLight('#ffffff', '#ffd9d0', 2.4));
-      const l = new T.DirectionalLight('#fff6e6', 2.6);
-      l.position.set(2, 3, 3);
-      s.add(l);
-      thumbs = { r, s, h, c: new T.PerspectiveCamera(28, 1, 0.1, 20) };
-    }
     const { r, s, h, c: q } = thumbs,
       i = ITEMS[k];
     for (const z in SLOTS) h.equip(z, z == 'skin' ? 'pink' : null);
@@ -2286,10 +2435,15 @@ function icons(g, X, s) {
   ways.forEach((w, i) => dot(w.x, w.z, S.way[i] ? '#ff6f91' : '#8a9aa0', s * 0.8));
   for (const k in npcs) {
     const p = npcs[k].g.position,
-      n = npcs[k].mk.visible || Object.keys(Qs).some((i) => Qs[i].npc == k && (canTake(i) || ready(i)));
+      n =
+        npcs[k].mk.visible ||
+        Object.keys(Qs).some((i) => Qs[i].npc == k && canTake(i)) ||
+        Object.keys(Qs).some((i) => who(Qs[i]) == k && ready(i));
     dot(p.x, p.z, n ? '#f0a020' : '#0b4f5c', s, n ? '!' : '');
   }
   dot(G.boardAt.x, G.boardAt.z, '#8a5a3c', s * 0.8);
+  if (homeOpen()) dot(HOME.x, HOME.z, '#8d6fd1', s);
+  for (const k in TAS) if (k != 'isle' || seaOpen()) dot(TAS[k].at.x, TAS[k].at.z, '#2aa7d8', s * 0.7);
   for (const id of active())
     live[id]?.objs.forEach((o, i) => {
       if (o && !S.q[id].got.includes(i) && !Qs[id]?.race) dot(o.position.x, o.position.z, '#ffd34d', s * 0.75);
@@ -2343,15 +2497,27 @@ function drawMini() {
   }
   arrow(g, w / 2, w / 2, Math.PI - P.yaw, 17);
 }
+// ちずの見える範囲: [名前, 中心x, 中心z, はば]
+const VIEWS = [
+  ['さくらの島', 0, 0, 580],
+  ['にじの島', 700, -595, 265],
+  ['みなもの都', CITY.x, CITY.z, 170],
+  ['ぜんたい', 85, -150, 870],
+];
+let mapI = null;
+const mapV = () => VIEWS[seaOpen() ? (mapI ?? (nearIsle(P.pos.x, P.pos.z, 330) ? 1 : 0)) : 0];
 function drawBig() {
   const c = $('#big');
   if (!c) return;
   const g = c.getContext('2d'),
-    k = 800 / 1160,
-    o = -(HALF - 580) * k;
-  g.drawImage(mapImg, o, o, 1280 * k, 1280 * k);
-  const X = (x, z) => [(x + 580) * k, (z + 580) * k];
-  g.font = '900 25px "Zen Maru Gothic",sans-serif';
+    [, mx, mz, R] = mapV(),
+    k = 400 / R,
+    all = R > 600;
+  g.fillStyle = '#125c80';
+  g.fillRect(0, 0, 800, 800);
+  g.drawImage(mapImg, (-HALF - mx + R) * k, (-HALF - mz + R) * k, M * CELL * k, M * CELL * k);
+  const X = (x, z) => [(x - mx + R) * k, (z - mz + R) * k];
+  g.font = (all ? '900 21px' : '900 25px') + ' "Zen Maru Gothic",sans-serif';
   g.textAlign = 'center';
   g.lineWidth = 7;
   g.lineJoin = 'round';
@@ -2363,14 +2529,20 @@ function drawBig() {
     ['ほたる湿地', -270, 330],
     ['しろがね山', 40, -390],
     ['なぎさ', 400, 330],
+    ...(all ? [['にじの島', 700, -835]] : []),
+    ['ほむら火山', 760, -670],
+    ['こおりの谷', 590, -725],
+    ['みどりの入り江', 700, -455],
+    ...(st('song') ? [['みなもの都', CITY.x, CITY.z - 60]] : []),
   ]) {
+    if (all && x > 400 && z < -400 && n != 'にじの島') continue;
     const [a, b] = X(x, z);
     g.strokeStyle = '#0b4f5c';
     g.strokeText(n, a, b);
     g.fillStyle = '#fff';
     g.fillText(n, a, b);
   }
-  icons(g, X, 12);
+  icons(g, X, all ? 9 : 12);
   arrow(g, ...X(P.pos.x, P.pos.z), Math.PI - P.yaw, 20);
 }
 function stepMark() {
@@ -2466,11 +2638,28 @@ function bindKeys() {
         K[c] = 1;
         return;
       }
+      if (P.fish) {
+        if (c == 'Space' || c == 'KeyE') fishPress();
+        if (c == 'Escape') endFish();
+        K[c] = 1;
+        return;
+      }
+      if (shoot) {
+        if (c == 'Space' || c == 'Enter') e.preventDefault(), snap();
+        if (c == 'Escape' || c == 'KeyP') closePhoto();
+        return;
+      }
+      if (placing && ['KeyE', 'KeyR', 'Escape'].includes(c)) {
+        if (c == 'KeyR') placing.r += Math.PI / 4;
+        else endPlace(c == 'KeyE');
+        return;
+      }
+      if (c == 'KeyP') return openPhoto();
       if (c == 'Space') In.jump = 0.14;
       if (c == 'KeyE' && near && !panel) near.f();
       if (c == 'KeyF') light();
       if (c == 'KeyG') P.dance = P.dance > 0 ? 0 : 6;
-      const t = { KeyB: 'wear', KeyM: 'map', KeyQ: 'task' }[c];
+      const t = { KeyB: 'wear', KeyM: 'map', KeyQ: 'task', KeyN: 'book' }[c];
       if (t) panel == t ? closePanel() : openPanel(t);
       if (c == 'Escape') panel ? closePanel() : openPanel('set');
     }
@@ -2495,7 +2684,7 @@ function bindCanvas() {
       finger = e.pointerType != 'mouse';
     pt[e.pointerId] = { x, y, x0: x, y0: y, t: performance.now() };
     if (finger) setTouch(true);
-    if (finger && !stick && !panel && x < VW * 0.45 && y > VH * 0.35) {
+    if (finger && !stick && !panel && !shoot && !P.fish && x < VW * 0.45 && y > VH * 0.35) {
       const r = pad.offsetWidth / 2;
       stick = { id: e.pointerId, x, y, r };
       Object.assign(pad.style, { left: x - r + 'px', top: y - r + 'px', bottom: 'auto' });
@@ -2526,7 +2715,7 @@ function bindCanvas() {
     if (fr.length > 1) {
       const [a, b] = fr.map((k) => pt[k]),
         d = hyp(a.x - b.x, a.y - b.y);
-      if (pinch) Cam.dist = clamp((Cam.dist * pinch) / d, 3.5, 16);
+      if (pinch) Cam.dist = clamp((Cam.dist * pinch) / d, shoot ? 2 : 3.5, 16);
       pinch = d;
       return;
     }
@@ -2549,7 +2738,7 @@ function bindCanvas() {
     'wheel',
     (e) => {
       e.preventDefault();
-      Cam.dist = clamp(Cam.dist * (1 + Math.sign(e.deltaY) * 0.1), 3.5, 16);
+      Cam.dist = clamp(Cam.dist * (1 + Math.sign(e.deltaY) * 0.1), shoot ? 2 : 3.5, 16);
     },
     { passive: false },
   );
@@ -2557,7 +2746,7 @@ function bindCanvas() {
 }
 // 画面をかるくたたいたとき: 会話中なら先へすすみ、うぱにさわったらおどる
 function tap(x, y) {
-  if (!G.playing || panel) return;
+  if (!G.playing || panel || shoot || P.fish) return;
   if (talk.on) {
     if (!talk.choice) talk.next?.();
     return;
@@ -2606,6 +2795,21 @@ function bindButtons() {
     $('#bd').classList.toggle('on', In.dash);
   };
   $('#bl').onclick = () => light();
+  hold(
+    '#fishb',
+    () => {
+      P.pull = true;
+      fishPress();
+    },
+    () => (P.pull = false),
+  );
+  $('#fishx').onclick = endFish;
+  $('#put').onclick = () => endPlace(1);
+  $('#turn').onclick = () => placing && (placing.r += Math.PI / 4);
+  $('#nput').onclick = () => endPlace(0);
+  $('#snap').onclick = snap;
+  $('#px').onclick = closePhoto;
+  $('#photob').onclick = openPhoto;
   $('#prompt').onclick = () => near?.f();
   $('#track').onclick = () => openPanel('task');
   for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => openPanel(b.dataset.tab);
@@ -2613,7 +2817,7 @@ function bindButtons() {
   // Safariは、ほかの指が画面にさわっているとclickを出さない。スティックで走りながらでもボタンを押せるように、
   // 指をはなした場所で自分でclickを出す（パネルの中は、スクロールと区別するためSafariにまかせる）
   const down = {};
-  for (const q of ['#hud', '#talk', '#get']) {
+  for (const q of ['#hud', '#talk', '#get', '#place2', '#fish']) {
     const area = $(q);
     area.addEventListener('pointerdown', (e) => {
       if (e.pointerType != 'mouse') down[e.pointerId] = { b: e.target.closest('button,#talk'), x: e.clientX, y: e.clientY };
@@ -2625,7 +2829,7 @@ function bindButtons() {
     });
     area.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  for (const q of ['#view', '#hud', '#talk', '#get'])
+  for (const q of ['#view', '#hud', '#talk', '#get', '#place2', '#fish'])
     $(q).addEventListener('touchstart', (e) => e.cancelable && e.preventDefault(), { passive: false });
 }
 function light() {
@@ -2673,35 +2877,29 @@ function step(dt, draw = true) {
   stepPlayer(dt, t);
   stepCam(dt);
   stepLight(dt);
+  stepMore(dt, t);
   stepNpcs(dt, t);
   if (G.playing) stepQuests(dt, t);
   stepLife(t);
   stepFx(dt);
-  stepAmb(
-    dt,
-    cam.position.y < 0
-      ? 'under'
-      : U.night.value > 0.6 && ['meadow', 'forest', 'lake'].includes(P.biome)
-        ? 'night'
-        : P.biome == 'sea'
-          ? 'beach'
-          : P.biome,
-  );
+  stepAmb(dt, ambKind());
   if (tick % 10 == 1) cullSectors(cam.position, ql.far);
   if (tick % 30 == 2) showPearls();
   talk.cool = Math.max(0, (talk.cool || 0) - dt);
   if (tick % 6 == 0 && G.playing) {
-    near = !talk.on && !panel && !talk.cool ? findNear() : null;
+    near = !talk.on && !panel && !talk.cool && !P.fish && !P.ride && !shoot && !placing ? findNear() : null;
     const p = $('#prompt');
     p.hidden = !near;
     if (near) p.lastChild.textContent = near.t;
     if (!panel) drawMini();
-    $('#place').textContent = BIOME_NAME[P.biome];
+    $('#place').textContent = P.room ? 'おうちのなか' : BIOME_NAME[P.biome];
+    $('#heat').style.opacity = P.hot ? 1 : 0;
     $('#bc').hidden = !(P.swim && S.abil.dive);
     $('#frost').style.opacity = P.cold ? 1 : 0;
     const r = $('#timer');
-    r.hidden = !race;
+    r.hidden = !race && !ta;
     if (race) r.textContent = Math.ceil(race.t);
+    else if (ta) r.textContent = ta.t.toFixed(1);
     if (Snd.sea)
       Snd.sea.gain.setTargetAtTime(
         P.biome == 'sea' || P.biome == 'beach' ? 0.22 : P.biome == 'lake' ? 0.1 : 0.03,
@@ -2738,7 +2936,7 @@ G.applySave = () => {
   }
   race = null;
   P.light = false;
-  for (const id in Qs) if (st(id) == 1 || (Qs[id].act && st(id) == 2)) spawnQuest(id);
+  for (const id in Qs) if (st(id) == 1 || ((Qs[id].act || Qs[id].boss) && st(id) == 2)) spawnQuest(id);
   if (S.board && S.q.board) spawnQuest('board');
   wearAll();
   if (!G.playing) {
@@ -2754,6 +2952,7 @@ G.applySave = () => {
   }
   Cam.yaw = P.yaw + Math.PI;
   Snd.set(S.set.vol);
+  applyMore();
   hud();
 };
 async function boot() {
@@ -2793,7 +2992,7 @@ async function boot() {
   makeMats();
   for (const k in NPCS) {
     const n = NPCS[k],
-      [x, z] = landNear(...n.at);
+      [x, z] = n.u ? n.at : n.ferry ? landNear(...n.at, 1.1, 3.5) : landNear(...n.at);
     n.pos = [x, z];
     KEEP.push({ x, z, r: 6 });
   }
@@ -2846,6 +3045,16 @@ async function boot() {
   bubble.renderOrder = 6;
   bubble.visible = false;
   scene.add(bubble);
+  board = new T.Mesh(
+    merge([
+      part(sph(0.75, 24, 12), { c: '#ff8fb5', t: '#fff0f5', s: [0.72, 0.1, 1.75] }),
+      part(sph(0.5, 18, 8), { c: '#ffe066', p: [0, 0.05, 0], s: [0.3, 0.08, 2.2] }),
+    ]),
+    propMat,
+  );
+  board.visible = false;
+  hero.g.add(board);
+  buildMore();
   lamp = new T.PointLight('#ffd0dc', 0, 24, 1.4);
   scene.add(lamp);
   makeMap();
@@ -2911,6 +3120,7 @@ async function boot() {
     }
     save();
   };
+  Album.open();
   Cloud.init();
   last = performance.now();
   requestAnimationFrame(frame);

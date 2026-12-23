@@ -79,6 +79,11 @@ kbd { font: 900 15px/1 inherit; font-family: inherit; background: var(--deep); c
 #mark { left: 0; top: 0; text-align: center; font-weight: 900; font-size: 14px; color: #fff; text-shadow: 0 0 4px #06343d, 0 0 4px #06343d, 0 0 2px #06343d; }
 #mark svg { width: 30px; height: 30px; margin: auto; }
 #timer { left: 50%; top: calc(14px + var(--st)); transform: translateX(-50%); font-size: 34px; color: #fff; -webkit-text-stroke: 7px var(--deep); paint-order: stroke fill; }
+#heat { inset: 0; box-shadow: inset 0 0 120px 40px #ff7a3c; opacity: 0; transition: opacity .6s; }
+#boss { left: 50%; top: calc(14px + var(--st)); transform: translateX(-50%); background: var(--deep); color: #fff; border-radius: 18px; padding: 8px 18px; text-align: center; font-weight: 700; line-height: 1.4; }
+#boss b { display: block; font-weight: 900; color: var(--lemon); }
+#boss span { font-size: 14px; margin: 0 7px; white-space: nowrap; }
+#hud.busy #pad, #hud.busy #stick, #hud.busy #menu, #hud.busy #prompt { visibility: hidden; }
 #frost { inset: 0; box-shadow: inset 0 0 120px 40px #dff3ff; opacity: 0; transition: opacity .6s; }
 
 /* タッチ操作のスティックとボタン。ボタンの位置は、能力がふえても動かない */
@@ -114,9 +119,11 @@ body:not(.touch) .t { display: none !important; }
 /* 右からひらくパネル */
 #panel { position: fixed; right: 0; top: 0; bottom: 0; width: min(460px, 52vw); padding: var(--st) var(--sr) 0 0; background: var(--paper); z-index: 5; display: flex; flex-direction: column; border-radius: 32px 0 0 32px; }
 #tabs { display: flex; gap: 4px; padding: 14px 14px 8px; align-items: center; }
-#tabs button { flex: 1; min-height: 44px; border-radius: 16px; font-weight: 900; font-size: 15px; }
+#tabs div { position: relative; flex: 1; display: flex; gap: 2px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+#tabs div::-webkit-scrollbar { display: none; }
+#tabs button { flex: none; padding: 0 12px; min-height: 44px; border-radius: 16px; font-weight: 900; font-size: 15px; white-space: nowrap; }
 #tabs button[aria-selected=true] { background: var(--deep); color: #fff; }
-#tabs #x { flex: 0 0 44px; background: var(--mist); font-size: 22px; line-height: 1; }
+#tabs #x { flex: 0 0 44px; padding: 0; background: var(--mist); font-size: 22px; line-height: 1; }
 #pb { flex: 1; overflow-y: auto; padding: 6px 18px calc(24px + var(--sb)); touch-action: pan-y; overscroll-behavior: contain; }
 #pb h2 { font-size: 22px; margin: 14px 0 8px; }
 #pb h2:first-child { margin-top: 4px; }
@@ -145,6 +152,46 @@ input[type=range] { accent-color: var(--deep); width: 55%; height: 44px; }
 textarea { display: block; width: 100%; height: 96px; margin-bottom: 10px; padding: 10px 12px; font: 16px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--ink); background: #fff; border: 2px solid #b3d6d1; border-radius: 14px; resize: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
 #codemsg { margin: 0 0 12px; font-weight: 700; color: #b8335a; }
 
+.it b { font-weight: 900; }
+.it small { font-size: 11.5px; line-height: 1.35; }
+.bk.no canvas { filter: brightness(.2) opacity(.4); }
+.mini { min-height: 40px; padding: 4px 10px; border-radius: 14px; background: #fff; font-weight: 900; font-size: 12.5px; width: 100%; }
+.q .mini { width: auto; }
+.pl { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; background: radial-gradient(circle at 35% 30%, #fff, #ffe3ee 45%, #d6b8ea); box-shadow: 0 0 0 1px #c79fbd; }
+.mini.buy { background: var(--lemon); }
+.mini:disabled { background: #d5dfdd; color: #5f7276; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; }
+.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 14px; }
+.pics img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block; }
+.big { width: 100%; border-radius: 18px; display: block; margin: 14px 0 10px; }
+
+/* つり、家具をおく、写真 */
+#fish { position: fixed; z-index: 4; right: calc(26px + var(--sr)); bottom: calc(26px + var(--sb)); display: grid; grid-template-columns: auto auto 132px; gap: 10px; align-items: end; }
+#gauge { position: relative; width: 44px; height: 240px; border-radius: 22px; background: #0b4f5ccc; border: 4px solid #fff; overflow: hidden; }
+#fz { position: absolute; left: 0; right: 0; background: #8be86f; border-radius: 14px; }
+#ff { position: absolute; left: 50%; width: 26px; height: 18px; margin: 0 0 -9px -13px; border-radius: 50%; background: var(--pink); border: 3px solid #fff; }
+#catch { position: relative; width: 18px; height: 240px; border-radius: 9px; background: #0b4f5ccc; border: 3px solid #fff; overflow: hidden; }
+#fp { position: absolute; left: 0; right: 0; bottom: 0; background: var(--lemon); }
+#fish:not([data-st=reel]) #gauge, #fish:not([data-st=reel]) #catch { visibility: hidden; }
+#fishb { width: 132px; height: 132px; border-radius: 50%; background: var(--deep); color: #fff; border: 4px solid #fff; font-weight: 900; font-size: 20px; }
+#fish[data-st=bite] #fishb { background: var(--pink); font-size: 30px; animation: pop .2s; }
+#fish[data-st=reel] #fishb { background: var(--pink); }
+#fishb.press { transform: scale(.94); }
+#fishx { position: absolute; right: 0; bottom: 146px; background: var(--paper); border-radius: 20px; min-height: 44px; padding: 0 18px; font-weight: 900; }
+#place2 { position: fixed; z-index: 4; left: 50%; bottom: calc(40px + var(--sb)); transform: translateX(-50%); display: flex; gap: 10px; }
+#place2 .btn { padding: 8px 18px; white-space: nowrap; }
+#photo { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; padding: 8px calc(12px + var(--sr)) calc(16px + var(--sb)) calc(12px + var(--sl)); display: grid; gap: 8px; justify-items: center; }
+#photo .pr { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+#photo .pr button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--paper); font-weight: 700; font-size: 14px; white-space: nowrap; }
+#photo .pr button[aria-pressed=true] { background: var(--lemon); font-weight: 900; }
+#photo .sh { display: grid; grid-template-columns: 110px 76px 110px; align-items: center; gap: 14px; }
+#photo .sh .btn { padding: 0; }
+#snap { width: 76px; height: 76px; border-radius: 50%; background: #fff; border: 5px solid var(--deep); display: grid; place-items: center; }
+#snap i { width: 50px; height: 50px; border-radius: 50%; background: var(--pink); }
+#flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 8; }
+#flash.go { animation: flash .45s; }
+@keyframes flash { from { opacity: .95; } to { opacity: 0; } }
+
 /* iPadなどの大きなタッチ画面: 両手で持ったときの親指の位置に大きめのボタンを置く */
 @media (min-width: 700px) and (min-height: 560px) {
   #stick { --s: 156px; left: calc(40px + var(--sl)); bottom: calc(46px + var(--sb)); }
@@ -155,6 +202,7 @@ textarea { display: block; width: 100%; height: 96px; margin-bottom: 10px; paddi
   .touch #menu { grid-template-columns: repeat(2, 58px); }
   .touch #menu button { width: 58px; height: 58px; }
 }
+@media (max-width: 900px) and (min-width: 601px) and (min-height: 481px) { #boss { left: 56%; } }
 /* スマホのたて向き、iPadの細い分割表示 */
 @media (max-width: 600px) {
   #lt { left: calc(10px + var(--sl)); top: calc(10px + var(--st)); width: min(230px, calc(100vw - 142px)); }
@@ -162,9 +210,12 @@ textarea { display: block; width: 100%; height: 96px; margin-bottom: 10px; paddi
   #mini { width: 100px; height: 100px; }
   #menu { grid-template-columns: repeat(2, 46px); }
   #menu button { width: 46px; height: 46px; }
+  #boss { left: calc(10px + var(--sl)); top: calc(150px + var(--st)); transform: none; padding: 6px 14px; }
+  #timer { top: calc(150px + var(--st)); left: 35%; }
+  .touch #place2 { bottom: calc(196px + var(--sb)); }
   #track { padding: 8px 12px; font-size: 14px; }
   #track span { font-size: 13px; }
-  #toast { top: calc(min(272px, 42%) + var(--st)); }
+  #toast { top: calc(min(316px, 47%) + var(--st)); }
   #panel { width: 100%; top: auto; height: 58%; padding: 0; border-radius: 28px 28px 0 0; }
   #pb { padding-inline: 14px; }
   #talk { padding: 24px 18px 14px; }
@@ -175,11 +226,19 @@ textarea { display: block; width: 100%; height: 96px; margin-bottom: 10px; paddi
 /* スマホのよこ向き: 右上の表示とジャンプボタンが重ならないように低くする */
 @media (max-height: 480px) {
   #mini { width: 84px; height: 84px; }
-  #menu, .touch #menu { grid-template-columns: repeat(4, 42px); gap: 6px; }
-  #menu button, .touch #menu button { width: 42px; height: 42px; border-radius: 14px; }
+  #menu, .touch #menu { grid-template-columns: repeat(6, 40px); gap: 5px; }
+  #menu button, .touch #menu button { width: 40px; height: 40px; border-radius: 14px; }
   #title p { margin-top: 12px; }
   #talk { min-height: 0; bottom: calc(10px + var(--sb)); }
   #talk p { min-height: 1.6em; }
+  #boss { padding: 3px 14px; font-size: 14px; }
+  #gauge, #catch { height: 170px; }
+  #fishb { width: 104px; height: 104px; }
+  #fish { grid-template-columns: auto auto 104px; }
+  #fishx { bottom: 114px; }
+  #photo { gap: 4px; padding-bottom: calc(6px + var(--sb)); }
+  #snap { width: 56px; height: 56px; }
+  #snap i { width: 34px; height: 34px; }
   .touch #prompt { bottom: calc(24px + var(--sb)); right: calc(212px + var(--sr)); }
 }
 @media (prefers-reduced-motion: reduce) {

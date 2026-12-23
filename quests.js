@@ -438,7 +438,7 @@ function objModel(k) {
       ),
     snowf: () => [0, 1, 2].map((i) => part(box(0.07, 0.75, 0.07), { c: '#bfeaff', k: 1.6, r: [0, 0, i * 1.047] })),
   };
-  const m = new T.Mesh(merge(P[k]()), M_('#ffffff', { v: 1, r: 0.4, e: 0.28 }));
+  const m = new T.Mesh(merge((P[k] || MOREOBJ[k])()), M_('#ffffff', { v: 1, r: 0.4, e: 0.28 }));
   m.castShadow = true;
   return m;
 }

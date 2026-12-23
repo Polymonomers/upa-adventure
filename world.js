@@ -66,13 +66,20 @@ const fbm = (x, y, o = 4) => {
   return s;
 };
 
-const HALF = 640,
-  N = 400,
+const HALF = 960,
+  N = 600,
   CELL = (HALF * 2) / N,
   M = N + 1;
 const VILLAGE = { x: 110, z: 215 },
   PEAK = { x: 60, z: -330 },
-  LAKE = { x: 0, z: -10 };
+  LAKE = { x: 0, z: -10 },
+  HOME = { x: 168, z: 214 }, // マイホームの土地
+  ISLE = { x: 700, z: -600 }, // にじの島
+  VOLC = { x: 748, z: -655 },
+  ICE = { x: 618, z: -690 },
+  CITY = { x: -640, z: -560 }, // みなもの都（海底）
+  SAND = { x: 385, z: 14 }; // 砂あらしの精の広場
+const nearIsle = (x, z, r = 330) => hyp(x - ISLE.x, z - ISLE.z) < r;
 const riverX = (z) => -40 + 28 * Math.sin(z / 45);
 const BRIDGE = { x: riverX(170), z: 170 };
 const PATHS = [
@@ -126,17 +133,55 @@ function pathDist(x, z) {
     }
   return d + noise(x / 14, z / 14) * 2;
 }
+const NOW = { snow: 0, forest: 0, desert: 0, marsh: 0, volc: 0, ice: 0 };
 function weights(x, z) {
   // バイオームの強さ
+  if (hyp(x, z) > 720) {
+    if (!nearIsle(x, z)) return NOW;
+    const w = 26 * fbm(x / 70, z / 70, 3);
+    return {
+      ...NOW,
+      volc: sstep(122, 92, hyp(x - VOLC.x, z - VOLC.z) + w),
+      ice: sstep(92, 66, hyp(x - ICE.x, z - ICE.z) + w),
+    };
+  }
   const w = 45 * fbm(x / 120, z / 120, 3);
   return {
     snow: sstep(245, 165, hyp(x - PEAK.x, z - PEAK.z) + w),
     forest: sstep(250, 190, hyp(x + 340, z + 70) + w),
     desert: sstep(235, 175, hyp(x - 360, z - 10) + w),
     marsh: sstep(180, 130, hyp(x + 270, z - 290) + w),
+    volc: 0,
+    ice: 0,
   };
 }
 function rawHeight(x, z) {
+  const r = hyp(x, z);
+  if (r > 720) {
+    if (nearIsle(x, z)) return isleHeight(x, z);
+    const cd = hyp(x - CITY.x, z - CITY.z),
+      sea = -21 + noise(x / 60, z / 60) * 3;
+    return cd < 230 ? lerp(sea, -40 + noise(x / 26, z / 26) * 1.6 * sstep(20, 50, cd), sstep(220, 120, cd)) : sea;
+  }
+  let h = mainHeight(x, z);
+  h = lerp(h, 6.4, sstep(30, 21, hyp(x - HOME.x, z - HOME.z)));
+  return lerp(h, 11, sstep(38, 27, hyp(x - SAND.x, z - SAND.z)));
+}
+function isleHeight(x, z) {
+  const b = weights(x, z),
+    d = hyp(x - ISLE.x, z - ISLE.z) + fbm(x / 80, z / 80 + 7, 4) * 70,
+    m = sstep(238, 168, d);
+  let h = 6 + fbm(x / 60, z / 60 + 3, 4) * 11;
+  const c = Math.abs((x - ICE.x) * 0.45 + (z - ICE.z) * 0.89 + Math.sin(x / 17) * 9);
+  h += b.ice * 15;
+  h = lerp(h, 3.6, sstep(17, 9, c) * b.ice); // こおりの谷
+  const v = hyp(x - VOLC.x, z - VOLC.z);
+  h += Math.exp(-((v / 78) ** 2)) * (78 + noise(x / 15, z / 15) * 7 * sstep(30, 60, v));
+  h = lerp(h, 71, sstep(34, 24, v)); // 火口の広場
+  h = Math.max(h, 1.7 * m);
+  return lerp(-21 + noise(x / 60, z / 60) * 3 * (1 - m), h, m);
+}
+function mainHeight(x, z) {
   const b = weights(x, z),
     r = hyp(x, z) + fbm(x / 150 + 5, z / 150, 4) * 95,
     m = sstep(560, 455, r);
@@ -167,7 +212,8 @@ function rawHeight(x, z) {
 const H = new Float32Array(M * M),
   COL = new Float32Array(M * M * 3),
   GRASS = new Float32Array(M * M),
-  FLOWER = new Float32Array(M * M);
+  FLOWER = new Float32Array(M * M),
+  LAVA = new Float32Array(M * M);
 function height(x, z) {
   // メッシュの三角形と一致する高さ
   const gx = clamp((x + HALF) / CELL, 0, N - 0.001),
@@ -191,7 +237,8 @@ const sampleG = (A, x, z) => A[clamp(Math.round((z + HALF) / CELL), 0, N) * M + 
 function biomeAt(x, z) {
   const h = height(x, z),
     b = weights(x, z);
-  if (h < -0.6) return hyp(x, z) < 170 ? 'lake' : 'sea';
+  if (nearIsle(x, z)) return h < -0.6 ? 'sea' : b.volc > 0.5 ? 'volcano' : b.ice > 0.5 ? 'icev' : 'jungle';
+  if (h < -0.6) return hyp(x, z) < 170 ? 'lake' : hyp(x - CITY.x, z - CITY.z) < 170 ? 'city' : 'sea';
   if (b.snow > 0.5 || h > 52) return 'snow';
   if (b.desert > 0.5) return 'desert';
   if (b.marsh > 0.5) return 'marsh';
@@ -209,6 +256,11 @@ const BIOME_NAME = {
   beach: 'なぎさ',
   meadow: 'さくら草原',
   sky: 'そらの小島',
+  jungle: 'みどりの入り江',
+  volcano: 'ほむら火山',
+  icev: 'こおりの谷',
+  city: 'みなもの都',
+  home: 'おうち',
 };
 
 function buildHeights() {
@@ -231,6 +283,13 @@ function buildHeights() {
       p: '#dcc08c',
       u1: '#e0d6a0',
       u2: '#4f8f8c',
+      j1: '#5fb84a',
+      j2: '#2f8f55',
+      b1: '#5a4d55',
+      b2: '#38303c',
+      i1: '#d6efff',
+      i2: '#8fc6ee',
+      cy: '#7fb9b4',
     }).map(([k, v]) => [k, C(v)]),
   );
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) H[j * M + i] = rawHeight(i * CELL - HALF, j * CELL - HALF);
@@ -244,6 +303,13 @@ function buildHeights() {
         b = weights(x, z),
         n = fbm(x / 38, z / 38, 3),
         n2 = noise(x / 9, z / 9);
+      if (h < -8 && hyp(x, z) > 620) {
+        // 深い海の底は色だけ
+        c.copy(pal.u1).lerp(pal.u2, clamp(0.85 + n * 0.5));
+        if (hyp(x - CITY.x, z - CITY.z) < 200) c.lerp(pal.cy, 0.6);
+        COL.set([c.r, c.g, c.b], k * 3);
+        continue;
+      }
       const sl = hyp(H[k + (i < N ? 1 : 0)] - H[k - (i ? 1 : 0)], H[k + (j < N ? M : 0)] - H[k - (j ? M : 0)]) / (2 * CELL);
       c.copy(pal.g1)
         .lerp(pal.g2, clamp(0.4 + n * 1.3))
@@ -257,16 +323,33 @@ function buildHeights() {
       c.lerp(f, b.marsh);
       f.copy(pal.d1).lerp(pal.d2, clamp(0.35 + n));
       c.lerp(f, b.desert);
+      const isle = nearIsle(x, z);
+      if (isle) {
+        c.copy(pal.j1).lerp(pal.j2, clamp(0.45 + n * 1.5));
+        c.lerp(f.copy(pal.i1).lerp(pal.i2, clamp(0.3 + n2)), b.ice);
+        c.lerp(f.copy(pal.b1).lerp(pal.b2, clamp(0.5 + n * 1.4)), b.volc);
+        const v = hyp(x - VOLC.x, z - VOLC.z);
+        // 山はだを流れる溶岩と、火口の広場をかこむ溶岩の輪
+        const an = Math.atan2(z - VOLC.z, x - VOLC.x),
+          run = Math.abs(Math.sin(an * 3.5 + noise(x / 30, z / 30) * 2.2)) * v;
+        LAVA[k] =
+          b.volc *
+          Math.max(
+            sstep(5.5, 2.5, run) * sstep(34, 40, v) * sstep(104, 84, v),
+            sstep(24.5, 26.5, v) * sstep(33.5, 31, v) * sstep(0.16, 0.3, Math.abs(Math.sin(an * 1.5))),
+          );
+        if (v < 26) c.lerp(f.set(Math.sin(v * 1.1) > 0.2 ? '#7d6468' : '#93777a'), 0.75 * sstep(26, 23, v));
+      }
       const beach = sstep(3.1, 1.7, h + n) * (hyp(x, z) > 170 ? 1 : 0.75) * (1 - b.marsh * 0.8);
       c.lerp(pal.s, beach);
       const pd = b.marsh > 0.9 ? 9 : pathDist(x, z),
         plaza = sstep(17, 12, hyp(x - VILLAGE.x, z - VILLAGE.z) + n2 * 1.5),
         path = Math.max(sstep(3.6, 1.8, pd) * (h > 0.6 ? 1 : 0), plaza);
       c.lerp(pal.p, path * 0.9);
-      const snow = clamp(sstep(20, 40, h + n * 14) * sstep(0.1, 0.5, b.snow) + sstep(50, 60, h));
+      const snow = isle ? 0 : clamp(sstep(20, 40, h + n * 14) * sstep(0.1, 0.5, b.snow) + sstep(50, 60, h));
       f.copy(pal.w).lerp(pal.w2, clamp(0.2 + n));
       c.lerp(f, snow);
-      const rock = sstep(0.75, 1.05, sl + n2 * 0.12) * (1 - b.desert * 0.8);
+      const rock = sstep(0.75, 1.05, sl + n2 * 0.12) * (1 - b.desert * 0.8) * (1 - Math.max(b.volc, b.ice));
       f.copy(pal.r).lerp(pal.r2, clamp(0.4 + n2));
       c.lerp(f, rock);
       if (h < 0) {
@@ -275,7 +358,16 @@ function buildHeights() {
       }
       COL.set([c.r, c.g, c.b], k * 3);
       GRASS[k] =
-        h > 1 ? clamp((1 - b.desert * 1.3) * (1 - snow * 1.5) * (1 - beach * 1.4) * (1 - path * 1.6) * (1 - rock * 1.5)) : 0;
+        h > 1
+          ? clamp(
+              (1 - b.desert * 1.3) *
+                (1 - snow * 1.5) *
+                (1 - beach * 1.4) *
+                (1 - path * 1.6) *
+                (1 - rock * 1.5) *
+                (1 - Math.max(b.volc, b.ice) * 1.4),
+            )
+          : 0;
       FLOWER[k] = GRASS[k] * clamp((1 - b.forest * 0.75) * sstep(-0.1, 0.35, noise(x / 24 + 40, z / 24)));
     }
 }
@@ -292,6 +384,8 @@ const U = {
   dusk: { value: 0 },
   rainbow: { value: 0 },
   fogD: { value: 0.0022 },
+  season: { value: V3() }, // 夏・秋・冬の強さ（春は0）
+  cloud: { value: 0 },
   data: { value: null },
   colMap: { value: null },
 };
@@ -304,7 +398,11 @@ const GLSL_DATA = `uniform highp sampler2D uData;uniform sampler2D uCol;uniform 
 vec4 dataAt(vec2 w){return texture2D(uData,((w+${HALF}.)/${CELL}+.5)/${M}.);}
 float hAt(vec2 w){vec2 g=clamp((w+${HALF}.)/${CELL},0.,${N}.-.001);ivec2 i=ivec2(g);vec2 f=g-vec2(i);float a=texelFetch(uData,i,0).r,b=texelFetch(uData,i+ivec2(1,0),0).r,c=texelFetch(uData,i+ivec2(0,1),0).r,d=texelFetch(uData,i+ivec2(1,1),0).r;
 return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}`;
+// 季節の色。g: 草や葉の量
+const GLSL_SEASON = `uniform vec3 uSeason;vec3 seasonal(vec3 c,float g){float l=dot(c,vec3(.3,.6,.1));float pk=smoothstep(.0,.12,c.r-c.g);
+c=mix(c,mix(c*vec3(.84,1.03,.74),vec3(.36,.66,.2)*(.12+l*1.25),pk),uSeason.x*g);c=mix(c,mix(vec3(1.5,.72,.2),vec3(1.5,.42,.2),pk)*(.05+l*.95),uSeason.y*g*.68);return mix(c,vec3(.93,.97,1.06)*(.66+l*.7),uSeason.z*g*.86);}`;
 const bindU = (s) => {
+  s.uniforms.uSeason = U.season;
   s.uniforms.uTime = U.time;
   s.uniforms.uHero = U.hero;
   s.uniforms.uData = U.data;
@@ -322,7 +420,7 @@ function makeTerrain(scene) {
     d[k * 4] = hf(H[k]);
     d[k * 4 + 1] = hf(GRASS[k]);
     d[k * 4 + 2] = hf(FLOWER[k]);
-    d[k * 4 + 3] = hf(1);
+    d[k * 4 + 3] = hf(LAVA[k]);
     for (let q = 0; q < 3; q++) c8[k * 4 + q] = 255 * Math.sqrt(clamp(COL[k * 3 + q]));
     c8[k * 4 + 3] = 255;
   }
@@ -348,10 +446,15 @@ function makeTerrain(scene) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uTime;' + GLSL_NOISE)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vW;' + GLSL_DATA + GLSL_NOISE + GLSL_SEASON)
+      .replace(
+        '#include <emissivemap_fragment>',
+        'if(vW.x>400.&&vW.z<-300.){float lv=dataAt(vW.xz).a;totalEmissiveRadiance+=lv*vec3(2.6,.55,.07)*(.65+.7*vn(vW.xz*.7+uTime*.25));}',
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+    if(vW.y>0.&&(vW.x<450.||vW.z>-330.))diffuseColor.rgb=seasonal(diffuseColor.rgb,clamp(dataAt(vW.xz).g*1.5,uSeason.z*.45,1.));
     float n1=vn(vW.xz*1.7),n2=vn(vW.xz*.35);diffuseColor.rgb*=.86+.16*n1+.14*n2;
     if(vW.y<0.){float c=caus(vW.xz*.45,uTime);diffuseColor.rgb*=1.+c*.9*smoothstep(0.,-1.2,vW.y)*smoothstep(-22.,-4.,vW.y);}
     diffuseColor.rgb*=1.-.28*smoothstep(.55,.0,abs(vW.y-.12));`,
@@ -393,10 +496,13 @@ function makeTerrain(scene) {
       const me = new T.Mesh(G, mat);
       me.receiveShadow = true;
       me.matrixAutoUpdate = false;
+      me.userData = { x: (a + 0.5) * Q * CELL - HALF, z: (b + 0.5) * Q * CELL - HALF };
       g.add(me);
     }
   scene.add(g);
+  terrainG = g;
 }
+let terrainG;
 
 function makeSky(scene) {
   const m = new T.Mesh(
@@ -405,16 +511,26 @@ function makeSky(scene) {
       side: T.BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: { t: U.time, sun: U.sunDir, sc: U.sunCol, zen: U.zen, hor: U.hor, night: U.night, dusk: U.dusk, rb: U.rainbow },
+      uniforms: {
+        t: U.time,
+        sun: U.sunDir,
+        sc: U.sunCol,
+        zen: U.zen,
+        hor: U.hor,
+        night: U.night,
+        dusk: U.dusk,
+        rb: U.rainbow,
+        cl: U.cloud,
+      },
       vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 d;uniform float t,night,dusk,rb;uniform vec3 sun,sc,zen,hor;${GLSL_NOISE}
+      fragmentShader: `varying vec3 d;uniform float t,night,dusk,rb,cl;uniform vec3 sun,sc,zen,hor;${GLSL_NOISE}
     void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,zen,pow(smoothstep(0.,.75,y),.62));
     float s=max(dot(v,sun),0.);c+=sc*(pow(s,6.)*.12+pow(s,60.)*.35)*(1.-night)+sc*smoothstep(.9992,.9996,s)*6.*(1.-night);
     c=mix(c,vec3(1.,.52,.38),dusk*pow(max(dot(normalize(vec3(v.x,0.,v.z)),normalize(vec3(sun.x,0.,sun.z))),0.),3.)*smoothstep(.45,0.,y)*.75);
     float m=max(dot(v,-sun),0.);c+=night*vec3(.75,.85,1.)*(smoothstep(.9985,.999,m)*1.6+pow(m,90.)*.25);
     if(night>.02&&v.y>0.){vec2 q=v.xz/(1.+v.y)*150.;vec2 i=floor(q);float h=h21(i);vec2 f=fract(q)-.5-(vec2(h21(i+3.),h21(i+7.))-.5)*.6;c+=night*step(.93,h)*smoothstep(.13,.0,length(f))*(1.3+sin(t*2.+h*90.))*smoothstep(.02,.25,v.y);
       vec2 a=v.xz/(v.y+.25);float r=smoothstep(.45,.0,abs(a.y+.9+sin(a.x*1.7+t*.08)*.35))*vn(vec2(a.x*9.+t*.25,1.));c+=night*r*mix(vec3(.1,.9,.55),vec3(.55,.3,.95),vn(a*2.))*.32;}
-    if(v.y>.01){vec2 p=v.xz/(v.y+.12)*1.15+t*.006;float n=fb(p+fb(p*1.7)*.5);float k=smoothstep(.47,.72,n)*smoothstep(.01,.2,v.y);float l=smoothstep(.45,.85,fb(p+normalize(sun.xz+.001)*.12));
+    if(v.y>.01){vec2 p=v.xz/(v.y+.12)*1.15+t*.006;float n=fb(p+fb(p*1.7)*.5);float k=smoothstep(.47-cl*.3,.72-cl*.22,n)*smoothstep(.01,.2,v.y);float l=smoothstep(.45,.85,fb(p+normalize(sun.xz+.001)*.12));
       vec3 w=mix(vec3(1.02,1.03,1.06),vec3(.72,.79,.92),l);w=mix(w,mix(vec3(1.15,.72,.62),vec3(.6,.5,.75),l),dusk);w=mix(w,vec3(.12,.17,.32),night);c=mix(c,w,k*.9);}
     if(rb>0.){float a=acos(clamp(dot(v,normalize(vec3(-sun.x,-.18,-sun.z))),-1.,1.));float x=(a-.70)/.075;if(x>0.&&x<1.)c+=rb*.4*(1.-night)*sin(x*3.14)*clamp(abs(fract((1.-x)*.8+vec3(0.,.666,.333))*6.-3.)-1.,0.,1.);}
     gl_FragColor=vec4(c,1.);}`,
@@ -484,15 +600,15 @@ function makeGrass(scene, count, R) {
     mat.onBeforeCompile = (s) => {
       bindU(s);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 inst;varying vec3 vC;' + GLSL_DATA)
+        .replace('#include <common>', '#include <common>\nattribute vec4 inst;varying vec3 vC;' + GLSL_DATA + GLSL_SEASON)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);')
         .replace(
           '#include <begin_vertex>',
-          `vec2 o=mod(inst.xy-uHero.xz,${2 * R}.)-${R}.;vec2 wp=uHero.xz+o;vec4 dd=dataAt(wp);float keep=${flower ? 'step(inst.z*.9+.08,dd.b)' : 'smoothstep(.25,.75,dd.g-inst.z*.3)'};
+          `vec2 o=mod(inst.xy-uHero.xz,${2 * R}.)-${R}.;vec2 wp=uHero.xz+o;vec4 dd=dataAt(wp);float keep=${flower ? 'step(inst.z*.9+.08,dd.b*(1.-uSeason.z*.9))' : 'smoothstep(.25,.75,dd.g-inst.z*.3)'};
         float dist=length(o);float sc=keep*smoothstep(${R}.,${(R * 0.72) | 0}.,dist)*(${flower ? '.75+inst.w*.6' : '.65+inst.w*.8'});float an=inst.w*47.;vec3 p=position;p.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*p.xz;p*=sc;
         float hy=p.y;float w=sin(uTime*1.7+wp.x*.22+wp.y*.17)*.5+sin(uTime*3.1+wp.x*.7)*.2;p.xz+=vec2(.45,.25)*w*hy*hy${flower ? '*.6' : ''};
         vec2 away=o/max(dist,.01);float push=smoothstep(1.3,.2,dist)*step(abs(uHero.y-hAt(wp)),1.5);p.xz+=away*push*hy*1.1;p.y*=1.-push*.6;
-        vec3 transformed=vec3(wp.x+p.x,hAt(wp)+p.y-.03+(sc<.02?-5.:0.),wp.y+p.z);vec3 base=pow(texture2D(uCol,((wp+${HALF}.)/${CELL}+.5)/${M}.).rgb,vec3(2.));
+        vec3 transformed=vec3(wp.x+p.x,hAt(wp)+p.y-.03+(sc<.02?-5.:0.),wp.y+p.z);vec3 base=pow(texture2D(uCol,((wp+${HALF}.)/${CELL}+.5)/${M}.).rgb,vec3(2.));if(wp.x<450.||wp.y>-330.)base=seasonal(base,1.);
         vC=${flower ? `position.y>.3?(inst.w<.3?vec3(1.,.5,.68):inst.w<.55?vec3(1.,.86,.3):inst.w<.8?vec3(1.,.98,.95):vec3(.62,.55,1.))*color:base*.9` : 'base*mix(.7,1.16,position.y/.62)+vec3(.05,.04,.01)*inst.z*position.y'};`,
         );
       s.fragmentShader = s.fragmentShader
@@ -586,7 +702,7 @@ function part(geo, o = {}) {
     col.set([lerp(a.r, b.r, t) * k, lerp(a.g, b.g, t) * k, lerp(a.b, b.b, t) * k], i * 3);
   }
   g.setAttribute('color', new T.BufferAttribute(col, 3));
-  const uv = new Float32Array(n * 2).fill(0.02);
+  const uv = new Float32Array(n * 2).fill(o.uvk ?? 0.02); // 0.04: 針葉、0.055: 葉（季節で色が変わる）
   if (!o.uv) g.setAttribute('uv', new T.BufferAttribute(uv, 2));
   const s = o.s ?? 1,
     m = new T.Matrix4().compose(
@@ -666,7 +782,9 @@ function leaves(cx, cy, cz, rad, n, c0, c1, size, flat = 0.8, lite = false) {
     g.setAttribute('normal', new T.Float32BufferAttribute(no, 3));
     out.push(g);
   }
-  out.push(part(lite ? sph(rad * 0.74, 6, 4) : sph(rad * 0.74, 8, 6), { c: c0, t: c1, p: [cx, cy, cz], s: [1, flat, 1] }));
+  out.push(
+    part(lite ? sph(rad * 0.74, 6, 4) : sph(rad * 0.74, 8, 6), { uvk: 0.055, c: c0, t: c1, p: [cx, cy, cz], s: [1, flat, 1] }),
+  );
   return out;
 }
 function leafTexture() {
@@ -700,16 +818,28 @@ function makeMats() {
     const m = new T.MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.4, side: T.DoubleSide, vertexColors: true });
     m.onBeforeCompile = (s) => {
       bindU(s);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;varying float vMain;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+    vMain=1.;
     #ifdef USE_INSTANCING
-    {float k=max(position.y-1.,0.)*.03;float q=instanceMatrix[3].x*.13+instanceMatrix[3].z*.09;transformed.x+=k*sin(uTime*1.3+q);transformed.z+=k*.7*sin(uTime*1.7+q);if(uv.x>.03){transformed+=.05*sin(uTime*2.6+position*3.+q);}}
+    if(instanceMatrix[3].x>450.&&instanceMatrix[3].z<-330.)vMain=0.;
+    {float k=max(position.y-1.,0.)*.03;float q=instanceMatrix[3].x*.13+instanceMatrix[3].z*.09;transformed.x+=k*sin(uTime*1.3+q);transformed.z+=k*.7*sin(uTime*1.7+q);if(uv.x>.06){transformed+=.05*sin(uTime*2.6+position*3.+q);}}
     #endif`,
-      );
+        );
       s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vMain;' + GLSL_SEASON)
+        .replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\nif(vMapUv.x>.035&&vMain>.5){vec3 sc=seasonal(diffuseColor.rgb,1.);diffuseColor.rgb=mix(diffuseColor.rgb,sc,mix(uSeason.z*.7,1.,lf));}',
+        )
         .replace('#include <normal_fragment_begin>', SOFT_NORMAL)
-        .replace('#include <map_fragment>', 'vec4 tx=texture2D(map,vMapUv);diffuseColor*=vec4(tx.rgb/max(tx.a,.05),tx.a);');
+        .replace(
+          '#include <map_fragment>',
+          'vec4 tx=texture2D(map,vMapUv);diffuseColor*=vec4(tx.rgb/max(tx.a,.05),tx.a);float lf=step(.047,vMapUv.x);',
+        );
       if (glow)
         s.fragmentShader = s.fragmentShader
           .replace('#include <common>', '#include <common>\nuniform float uGlow;')
@@ -732,7 +862,7 @@ const coneT = (r, h, y, c, t, n = 18) => {
     }
   }
   g.computeVertexNormals();
-  return part(g, { c, t, p: [0, y, 0] });
+  return part(g, { c, t, p: [0, y, 0], uvk: 0.04 });
 };
 const bend = (g, k) => {
   const p = g.attributes.position;
@@ -781,6 +911,44 @@ function propGeos() {
     g.computeVertexNormals();
     return part(g, { c: '#2f9a55', t: '#8ed052', p: [1.05, 5.2, 0], r: [0, (i / 9) * TAU, 0] });
   };
+  const fern = () => {
+    const L = [];
+    for (let i = 0; i < 9; i++) {
+      const g = new T.PlaneGeometry(0.5, 1.7, 2, 5).translate(0, 0.85, 0),
+        p = g.attributes.position;
+      for (let q = 0; q < p.count; q++) {
+        const y = p.getY(q) / 1.7;
+        p.setXYZ(q, p.getX(q) * Math.sin(Math.min(1, y + 0.15) * Math.PI) * 1.3, 1.5 * Math.sin(y * 2.2) - y * 0.35, y * 1.5);
+      }
+      g.computeVertexNormals();
+      L.push(part(g, { c: '#1f7d45', t: '#8fdc62', r: [0, (i / 9) * TAU, 0] }));
+    }
+    L.push(part(sph(0.2, 7, 5), { c: '#ff6f9c', t: '#ffd0a8', p: [0, 0.5, 0] }));
+    return merge(L);
+  };
+  const crystals = (a, b, n, k) =>
+    merge(
+      Array.from({ length: n }, (_, i) =>
+        part(new T.OctahedronGeometry(0.42 - i * 0.04), {
+          c: a,
+          t: b,
+          k,
+          p: [Math.cos(i * 2.4) * 0.35 * Math.min(i, 1), 0.6 - i * 0.07, Math.sin(i * 2.4) * 0.35 * Math.min(i, 1)],
+          r: [Math.sin(i * 2.4) * 0.45 * Math.min(i, 1), i, -Math.cos(i * 2.4) * 0.45 * Math.min(i, 1)],
+          s: [1, 2.6, 1],
+        }),
+      ),
+    );
+  const basalt = () =>
+    merge(
+      Array.from({ length: 7 }, (_, i) =>
+        part(cyl(0.42, 0.44, 1.4 + ((i * 5) % 7) * 0.35, 6), {
+          c: '#2f2935',
+          t: '#75666f',
+          p: [Math.cos(i * 1.05) * 0.78 * Math.min(i, 1), 0.6 + ((i * 5) % 7) * 0.17, Math.sin(i * 1.05) * 0.78 * Math.min(i, 1)],
+        }),
+      ),
+    );
   const mush = (cap, cap2, lite = false) => {
     const L = [
       part(cyl(0.2, 0.32, 1.5, lite ? 6 : 11).translate(0, 0.75, 0), { c: '#e9dccb', t: '#fff6e8' }),
@@ -807,6 +975,9 @@ function propGeos() {
     return merge(L);
   };
   return {
+    fern: { g: fern(), far: 200, r: 0, sh: 1 },
+    icecry: { g: crystals('#5fb4f0', '#f2fcff', 6, 1.15), far: 320, r: 0.6, sh: 1 },
+    basalt: { g: basalt(), far: 320, r: 1.1, sh: 1 },
     sakura: {
       g: tree('#f593b4', '#ffe0ea', '#6b4a48'),
       lite: tree('#f593b4', '#ffe0ea', '#6b4a48', true),
@@ -962,10 +1133,12 @@ function propGeos() {
 }
 const HASH = new Map(),
   hkey = (x, z) => (Math.floor(x / 8) + 200) * 1000 + Math.floor(z / 8) + 200;
-const addCollider = (x, z, r, top = 1e9) => {
+const addCollider = (x, z, r, top = 1e9, bot = -1e9) => {
   const k = hkey(x, z);
   if (!HASH.has(k)) HASH.set(k, []);
-  HASH.get(k).push({ x, z, r, top });
+  const c = { x, z, r, top, bot };
+  HASH.get(k).push(c);
+  return c;
 };
 const SEC = 100, // 草木をまとめて描く区画の1辺（m）
   sectors = [];
@@ -978,6 +1151,7 @@ function plant(scene) {
     const a = Math.floor((x + HALF) / SEC),
       b = Math.floor((z + HALF) / SEC),
       k = t + '|' + a + '|' + b;
+    if (hyp(x - HOME.x, z - HOME.z) < 24 || hyp(x - SAND.x, z - SAND.z) < 27) return void (r(), tint ?? r());
     (L[k] = L[k] || []).push([x, y, z, s, r() * TAU, tint ?? 0.86 + r() * 0.28]);
     const c = G[t].r;
     if (c) addCollider(x, z, c * s, y + (t.includes('rock') ? 0.7 * s : 1e9));
@@ -1034,6 +1208,7 @@ function plant(scene) {
       else if (q > 0.985) put('rock', x, h, z, 0.6 + r());
     }
   }
+  plantIsle(put, r);
   const gt = [VILLAGE.x - 34, VILLAGE.z + 34];
   put('sakura', gt[0], height(...gt) - 0.3, gt[1], 3.6, 1.05); // 大桜
   const mt = new T.Matrix4(),
@@ -1057,8 +1232,49 @@ function plant(scene) {
     sectors.push({ im, full: g.g, lite: g.lite, x: (+a + 0.5) * SEC - HALF, z: (+b + 0.5) * SEC - HALF, far: g.far });
   }
 }
+// にじの島と、海底の都のまわりに植える
+function plantIsle(put, r) {
+  for (let i = 0; i < 3400; i++) {
+    const x = ISLE.x + (r() - 0.5) * 500,
+      z = ISLE.z + (r() - 0.5) * 500,
+      h = height(x, z),
+      q = r(),
+      b = biomeAt(x, z);
+    if (h < -1.5) {
+      if (q < 0.1) put('weed', x, h, z, 0.9 + r());
+      else if (q < 0.2) put('coral', x, h, z, 1 + r() * 1.4);
+      continue;
+    }
+    if (h < 1 || slopeAt(x, z) > 0.8 || hyp(x - VOLC.x, z - VOLC.z) < 36 || KEEP.some((k) => hyp(x - k.x, z - k.z) < k.r))
+      continue;
+    if (b == 'jungle') {
+      if (q < 0.24) put('palm', x, h - 0.1, z, 1 + r() * 0.7);
+      else if (q < 0.5) put('fern', x, h - 0.05, z, 0.9 + r() * 1.1);
+      else if (q < 0.6) put('oak', x, h - 0.15, z, 1.2 + r() * 0.7, 0.85);
+      else if (q < 0.68) put('mush', x, h - 0.1, z, 0.6 + r() * 2);
+      else if (q < 0.72) put('rock', x, h, z, 0.6 + r() * 1.4);
+    } else if (b == 'icev') {
+      if (q < 0.22) put('icecry', x, h - 0.1, z, 0.6 + r() * r() * 3);
+      else if (q < 0.36) put('snowpine', x, h - 0.1, z, 0.9 + r() * 0.6);
+    } else if (q < 0.12) put('basalt', x, h - 0.2, z, 0.6 + r() * 1.5);
+    else if (q < 0.15) put('drock', x, h, z, 0.7 + r() * 1.6, 0.45);
+  }
+  for (let i = 0; i < 900; i++) {
+    const a = r() * TAU,
+      d = 30 + Math.sqrt(r()) * 170,
+      x = CITY.x + Math.cos(a) * d,
+      z = CITY.z + Math.sin(a) * d,
+      h = height(x, z),
+      q = r();
+    if (q < 0.42) put('weed', x, h, z, 1 + r() * 1.8);
+    else if (q < 0.75) put('coral', x, h, z, 1.2 + r() * 2.2);
+    else if (q < 0.86) put('glow', x, h - 0.1, z, 0.4 + r() * 1.1);
+    else if (q < 0.93) put('rock', x, h, z, 0.8 + r() * 2);
+  }
+}
 // 区画ごとに、遠すぎる草木はかくし、遠めの木は軽い形にする
 function cullSectors(p, k) {
+  for (const c of terrainG.children) c.visible = hyp(c.userData.x - p.x, c.userData.z - p.z) < 860;
   for (const s of sectors) {
     const d = hyp(s.x - p.x, s.z - p.z);
     s.im.visible = d < s.far * k + SEC * 0.7;
