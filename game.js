@@ -2671,6 +2671,13 @@ function bindKeys() {
         if (c == 'Escape' || c == 'KeyP') closePhoto();
         return;
       }
+      if (tidy && !placing && ['Escape', 'Delete', 'Backspace', 'KeyX', 'KeyZ', 'KeyC', 'KeyR'].includes(c)) {
+        e.preventDefault();
+        ({ Escape: endTidy, Delete: putAway, Backspace: putAway, KeyX: putAway, KeyZ: undoTidy, KeyC: tintFurn, KeyR: moveFurn })[
+          c
+        ]();
+        return;
+      }
       if (placing && ['KeyE', 'KeyR', 'KeyC', 'Escape'].includes(c)) {
         if (c == 'KeyR') FURN[placing.k].wall ? (placing.y = (placing.y + 1) % 3) : (placing.r += Math.PI / 4);
         else if (c == 'KeyC') nextTint();
@@ -2770,6 +2777,7 @@ function bindCanvas() {
 // 画面をかるくたたいたとき: 会話中なら先へすすみ、うぱにさわったらおどる
 function tap(x, y) {
   if (!G.playing || panel || shoot || P.fish) return;
+  if (tidy && !placing) return tapTidy(x, y);
   if (talk.on) {
     if (!talk.choice) talk.next?.();
     return;
@@ -2829,6 +2837,11 @@ function bindButtons() {
   $('#fishx').onclick = endFish;
   $('#fcok').onclick = closeCard;
   $('#tintb').onclick = nextTint;
+  $('#tput').onclick = putAway;
+  $('#tmove').onclick = moveFurn;
+  $('#tcol').onclick = tintFurn;
+  $('#tundo').onclick = undoTidy;
+  $('#tend').onclick = endTidy;
   $('#highb').onclick = () => placing && (placing.y = (placing.y + 1) % 3);
   $('#put').onclick = () => endPlace(1);
   $('#turn').onclick = () => placing && (placing.r += Math.PI / 4);
@@ -2843,7 +2856,7 @@ function bindButtons() {
   // Safariは、ほかの指が画面にさわっているとclickを出さない。スティックで走りながらでもボタンを押せるように、
   // 指をはなした場所で自分でclickを出す（パネルの中は、スクロールと区別するためSafariにまかせる）
   const down = {};
-  for (const q of ['#hud', '#talk', '#get', '#place2', '#fish']) {
+  for (const q of ['#hud', '#talk', '#get', '#place2', '#fish', '#tidy']) {
     const area = $(q);
     area.addEventListener('pointerdown', (e) => {
       if (e.pointerType != 'mouse') down[e.pointerId] = { b: e.target.closest('button,#talk'), x: e.clientX, y: e.clientY };
@@ -2855,7 +2868,7 @@ function bindButtons() {
     });
     area.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  for (const q of ['#view', '#hud', '#talk', '#get', '#place2', '#fish'])
+  for (const q of ['#view', '#hud', '#talk', '#get', '#place2', '#fish', '#tidy'])
     $(q).addEventListener('touchstart', (e) => e.cancelable && e.preventDefault(), { passive: false });
 }
 function light() {
@@ -2913,7 +2926,7 @@ function step(dt, draw = true) {
   if (tick % 30 == 2) showPearls();
   talk.cool = Math.max(0, (talk.cool || 0) - dt);
   if (tick % 6 == 0 && G.playing) {
-    near = !talk.on && !panel && !talk.cool && !P.fish && !P.ride && !shoot && !placing ? findNear() : null;
+    near = !talk.on && !panel && !talk.cool && !P.fish && !P.ride && !shoot && !placing && !tidy ? findNear() : null;
     const p = $('#prompt');
     p.hidden = !near;
     if (near) p.lastChild.textContent = near.t;

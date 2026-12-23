@@ -1891,7 +1891,7 @@ const furnGeo = (k, v = 0) => {
 // 家ごと・場所ごとに1つの形へまとめて描く（たくさん置いても重くならない）
 function furnBatch(n, room, side) {
   const h = S.homes[n],
-    L = h.items.filter((f) => FURN[f.k] && !f.i == !room && (f.w || 0) == side);
+    L = h.items.filter((f) => FURN[f.k] && f !== tidy?.sel && !f.i == !room && (f.w || 0) == side); // えらんだ家具は、べつに光らせて描く
   if (!L.length) return null;
   const m = new T.Mesh(
     merge(
@@ -1982,8 +1982,14 @@ function endPlace(ok) {
   $('#place2').hidden = true;
   $('#tintb').textContent = 'いろ';
   if (ok || p.old) {
+    settle(p.h);
     drawHome();
     save(1);
+  }
+  if (tidy) {
+    tidy.sel = null;
+    $('#tidy').hidden = false;
+    drawTidy();
   }
 }
 // 小ものの下に、つくえや たながあれば、その高さ
@@ -2046,6 +2052,188 @@ function stepPlace() {
   if (!P.room && hyp(P.pos.x - H.x, P.pos.z - H.z) > 24) endPlace(0);
 }
 
+// ---- かたづけモード ---- 部屋や庭の家具を、じかにさわってえらぶ
+const GLOW = new T.MeshBasicMaterial({ color: '#ffd21f', side: T.BackSide, toneMapped: false, fog: false });
+let tidy = null; // { n: 家, room, sel: えらんだ家具, m: 光る形, undo: しまった順 }
+function startTidy() {
+  const n = curHome();
+  if (n < 0) return;
+  closePanel();
+  tidy = { n, room: P.room, sel: null, m: null, undo: [], dist: Cam.dist, pitch: Cam.pitch };
+  Cam.dist = Math.max(Cam.dist, VH > VW * 1.6 ? 15 : P.room ? 10 : 12);
+  document.body.classList.add('tidying');
+  Cam.pitch = Math.max(Cam.pitch, 0.5);
+  Cam.zoom = 0;
+  $('#tidy').hidden = false;
+  drawTidy();
+}
+function endTidy() {
+  if (!tidy) return;
+  const t = tidy;
+  dropGlow();
+  tidy = null;
+  document.body.classList.remove('tidying');
+  Cam.dist = t.dist;
+  Cam.pitch = t.pitch;
+  $('#tidy').hidden = $('#tname').hidden = true;
+  if (t.sel) drawHome();
+  save(1);
+  hud();
+}
+function dropGlow() {
+  if (!tidy?.m) return;
+  scene.remove(tidy.m);
+  tidy.m.geometry.dispose();
+  tidy.m = null;
+}
+function drawTidy() {
+  const f = tidy.sel;
+  $('#tmsg').textContent = f
+    ? ''
+    : S.homes[tidy.n].items.some((i) => !i.i == !tidy.room)
+      ? 'かたづけたい家具を タップしてね'
+      : 'ここには なにも置いていないよ';
+  $('#tmsg').hidden = !!f;
+  for (const q of ['#tput', '#tmove']) $(q).hidden = !f;
+  $('#tcol').hidden = !f || !!FURN[f.k].mine;
+  if (f) $('#tcol').textContent = 'いろ：' + TINTS[f.v || 0];
+  $('#tundo').hidden = !tidy.undo.length;
+  $('#tname').hidden = !f;
+  if (f) $('#tname').textContent = FURN[f.k][0];
+}
+function selectFurn(f) {
+  dropGlow();
+  tidy.sel = f;
+  if (f) {
+    tidy.m = new T.Mesh(furnGeo(f.k, f.v).clone(), M_('#ffffff', { v: 1, e: 0.1, ec: '#ffd84d' }));
+    tidy.m.castShadow = true;
+    // ひとまわり大きい裏面を黄色でぬって、ふちどりにする
+    const g = tidy.m.geometry;
+    g.computeBoundingBox();
+    const c = g.boundingBox.getCenter(V3()),
+      z = g.boundingBox.getSize(V3()),
+      s = V3(1 + 0.16 / Math.max(z.x, 0.3), 1 + 0.16 / Math.max(z.y, 0.3), 1 + 0.16 / Math.max(z.z, 0.3)),
+      o = new T.Mesh(g, GLOW);
+    o.scale.copy(s);
+    o.position.copy(c).multiply(V3(1 - s.x, 1 - s.y, 1 - s.z));
+    tidy.m.add(o);
+    tidy.t = 0;
+    scene.add(tidy.m);
+  }
+  drawHome();
+  drawTidy();
+}
+// さわったところにある家具。小さいものは、指が少しずれてもえらべる
+function pickFurn(x, y) {
+  const H = HOMES[tidy.n],
+    ray = new T.Raycaster(),
+    m = new T.Mesh(undefined, M_('#ffffff', { d: 1 })),
+    p = V3();
+  ray.setFromCamera(new T.Vector2((x / VW) * 2 - 1, 1 - (y / VH) * 2), cam);
+  const hits = [];
+  let near = null,
+    nd = 46,
+    small = null,
+    sd = 24;
+  for (const f of S.homes[tidy.n].items) {
+    if (!FURN[f.k] || !f.i != !tidy.room || (f.w && !walls[f.w - 1].visible)) continue;
+    const g = furnGeo(f.k, f.v);
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    m.geometry = g;
+    m.position.set(H.x + f.x, oy(tidy.n, tidy.room) + (f.y || 0), H.z + f.z);
+    m.rotation.y = f.r;
+    m.updateMatrixWorld();
+    const h = ray.intersectObject(m)[0];
+    if (h) hits.push([h.distance, f]);
+    p.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld).project(cam);
+    if (p.z > 1) continue;
+    const d = hyp((p.x * 0.5 + 0.5) * VW - x, (0.5 - p.y * 0.5) * VH - y);
+    if (d < nd) (nd = d), (near = f);
+    if (FURN[f.k].small && d < sd) (sd = d), (small = f);
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  const c = hits.map((h) => h[1]);
+  if (small && !(c[0] && FURN[c[0].k].small)) c.unshift(small);
+  if (!c.length && near) c.push(near);
+  const l = [...new Set(c)];
+  // えらんだ家具をもう1回さわると、その下やうしろの家具にかわる
+  return l.length ? l[(l.indexOf(tidy.sel) + 1) % l.length] : null;
+}
+function tapTidy(x, y) {
+  const f = pickFurn(x, y);
+  if (f === tidy.sel) return;
+  Snd.play(f ? 'pearl' : 'ui');
+  selectFurn(f);
+}
+function putAway() {
+  const f = tidy?.sel;
+  if (!f) return;
+  const h = S.homes[tidy.n];
+  puff(tidy.m.position, 18, ['#ffe27a', '#fff', '#ff9cc0'], { s: 3, vy: 3 });
+  h.items.splice(h.items.indexOf(f), 1);
+  h.own[f.k] = (h.own[f.k] || 0) + 1;
+  tidy.undo.push(f);
+  settle(tidy.n);
+  Snd.play('got');
+  selectFurn(null);
+  save(1);
+}
+function undoTidy() {
+  const f = tidy?.undo.pop();
+  if (!f) return;
+  const h = S.homes[tidy.n];
+  h.own[f.k]--;
+  h.items.push(f);
+  settle(tidy.n);
+  Snd.play('dbl');
+  selectFurn(f); // もどしたものが どれか わかるように、光らせる
+  save(1);
+}
+function moveFurn() {
+  const f = tidy?.sel;
+  if (!f) return;
+  const h = S.homes[tidy.n];
+  h.items.splice(h.items.indexOf(f), 1);
+  h.own[f.k] = (h.own[f.k] || 0) + 1;
+  settle(tidy.n);
+  selectFurn(null);
+  $('#tidy').hidden = true;
+  startPlace(f.k, f);
+}
+function tintFurn() {
+  const f = tidy?.sel;
+  if (!f || FURN[f.k].mine) return;
+  const v = ((f.v || 0) + 1) % TINTS.length;
+  if (v) f.v = v;
+  else delete f.v;
+  Snd.play('ui');
+  selectFurn(f);
+  save();
+}
+function stepTidy(dt, t) {
+  if (!tidy) return;
+  if (P.room != tidy.room || panel || shoot || (!P.room && curHome() != tidy.n)) return endTidy();
+  if (!tidy.m) return;
+  const f = tidy.sel,
+    H = HOMES[tidy.n],
+    m = tidy.m,
+    k = Math.min(1, (tidy.t += dt) * 5);
+  m.position.set(H.x + f.x, oy(tidy.n, tidy.room) + (f.y || 0) + (f.w ? 0 : 0.16 * k + Math.sin(t * 4) * 0.04), H.z + f.z);
+  if (f.w) {
+    const w = walls[f.w - 1].userData; // かべかけは、手前に浮かせる
+    m.position.x += w.nx * 0.16 * k;
+    m.position.z += w.nz * 0.16 * k;
+  }
+  m.rotation.y = f.r;
+  m.scale.setScalar(1 + Math.sin(t * 6) * 0.025);
+  m.geometry.boundingBox || m.geometry.computeBoundingBox();
+  const b = m.geometry.boundingBox,
+    p = V3(m.position.x, m.position.y + b.max.y + 0.15, m.position.z).project(cam),
+    e = $('#tname');
+  e.hidden = p.z > 1;
+  e.style.transform = `translate(${clamp((p.x * 0.5 + 0.5) * VW, 90, VW - 90)}px, ${clamp((0.5 - p.y * 0.5) * VH, 60, VH - 60)}px) translate(-50%, -100%)`;
+}
+
 // ---- もようがえの画面 ----
 const HMAX = 120;
 let hTab = 'seat';
@@ -2088,7 +2276,7 @@ function homePanel(b) {
       ? `<p>うぱの近くにあるものから ならんでいます。</p>${L.map(([f, i]) => `<div class="q row pt"><canvas data-u="${f.k}" width="160" height="160"></canvas><span>${esc(FURN[f.k][0])}<small>${f.i ? 'へや' : 'にわ'}${f.v ? '・' + TINTS[f.v] : ''}</small></span><span class="bs">${!f.i == !P.room ? `<button class="mini" data-mv="${i}">うごかす</button>` : ''}<button class="mini" data-del="${i}">しまう</button></span></div>`).join('')}<button class="btn sub" id="alldel">ぜんぶ しまう</button>`
       : '<p>まだ なにも置いていません。</p>';
   }
-  b.innerHTML = `<h2>${esc(hOf(n))}の もようがえ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>おいたもの ${cnt} / ${HMAX}</span></div><div class="slots">${Object.entries(
+  b.innerHTML = `<h2>${esc(hOf(n))}の もようがえ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>おいたもの ${cnt} / ${HMAX}</span></div>${cnt ? '<button class="btn" id="tidyb">部屋を見ながら かたづける</button>' : ''}<div class="slots">${Object.entries(
     tabs,
   )
     .map(([k, t]) => `<button data-h="${k}" aria-pressed="${hTab == k}">${t}</button>`)
@@ -2138,6 +2326,7 @@ function homePanel(b) {
   });
   on('[data-put]', (d) => (cnt >= HMAX ? toast('もう いっぱいだよ') : startPlace(d.put)));
   on('[data-del]', (d) => (back(+d.del), done()));
+  on('#tidyb', startTidy);
   on('[data-mv]', (d) => {
     const f = back(+d.mv);
     settle(n);

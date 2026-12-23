@@ -1722,6 +1722,7 @@ function stepMore(dt, t) {
   stepTA(dt, t);
   stepPhoto(t);
   stepPlace();
+  stepTidy(dt, t);
   if (bs && !(live[bs.id] && st(bs.id) == 1)) endBoss();
   if (fire > 0) {
     fire -= dt;
@@ -1746,6 +1747,7 @@ function applyMore() {
   endBoss();
   endTA();
   endPlace(0);
+  endTidy();
   if (shoot) closePhoto();
   P.ride = null;
   P.room = 0;

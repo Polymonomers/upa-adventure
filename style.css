@@ -223,9 +223,12 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
 .pt > span:nth-child(2) { flex: 1; font-weight: 900; line-height: 1.3; }
 .pt small { display: block; font-weight: 500; }
 .pt .bs { display: flex; gap: 6px; }
-#place2 { position: fixed; z-index: 4; left: 50%; bottom: calc(40px + var(--sb)); transform: translateX(-50%); display: flex; gap: 10px; }
-#place2 { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); }
-#place2 .btn { padding: 8px 18px; white-space: nowrap; }
+#place2, #tidy { position: fixed; z-index: 4; left: 50%; bottom: calc(40px + var(--sb)); transform: translateX(-50%); display: flex; gap: 10px; }
+#place2, #tidy { align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); }
+#tmsg { background: var(--deep); color: #fff; font-weight: 900; border-radius: 22px; padding: 10px 20px; }
+#tname { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; background: var(--lemon); color: var(--ink); font-weight: 900; border-radius: 16px; padding: 4px 14px; white-space: nowrap; box-shadow: 0 3px 0 #d9b83a; }
+#tidyb { width: 100%; margin: 0 0 12px; }
+#place2 .btn, #tidy .btn { padding: 8px 18px; white-space: nowrap; }
 #photo { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; padding: 8px calc(12px + var(--sr)) calc(16px + var(--sb)) calc(12px + var(--sl)); display: grid; gap: 8px; justify-items: center; }
 #photo .pr { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
 #photo .pr button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--paper); font-weight: 700; font-size: 14px; white-space: nowrap; }
@@ -258,7 +261,7 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
   #menu button { width: 46px; height: 46px; }
   #boss { left: calc(10px + var(--sl)); top: calc(150px + var(--st)); transform: none; padding: 6px 14px; }
   #timer { top: calc(150px + var(--st)); left: 35%; }
-  .touch #place2 { bottom: calc(196px + var(--sb)); }
+  .touch #place2, .touch #tidy { bottom: calc(196px + var(--sb)); }
   #track { padding: 8px 12px; font-size: 14px; }
   #track span { font-size: 13px; }
   #toast { top: calc(min(316px, 47%) + var(--st)); }
@@ -290,3 +293,8 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+@media (min-width: 601px) { .touch #tidy, .touch #place2 { max-width: calc(100vw - 440px); } }
+/* かたづけ中は、家具にさわるじゃまになるものをかくす */
+.tidying #menu, .tidying #mini, .tidying #quest { visibility: hidden; }
+.tidying #toast { top: calc(150px + var(--st, 0px)); }
