@@ -303,3 +303,10 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
 #mbar::before { content: '♥'; position: absolute; left: 11px; top: 50%; transform: translateY(-54%); color: #ff6f91; font-size: 19px; line-height: 1; }
 #mbar i { display: block; width: 96px; height: 12px; border-radius: 6px; background: #ffe3ec; overflow: hidden; }
 #mbar b { display: block; width: 0; height: 100%; border-radius: 6px; background: #ff6f91; }
+/* 大きな魚の おなかのなか */
+#belly { position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; transition: opacity .4s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #ffe3ea; background: radial-gradient(circle, #7a2f48, #35101f 75%); text-align: center; }
+#belly.on { opacity: 1; }
+#belly b { font-size: 40px; }
+#belly span { font-size: 19px; font-weight: 700; }
+#belly.on b { animation: gulp .8s ease-in-out infinite alternate; }
+@keyframes gulp { from { transform: scale(1, .92); } to { transform: scale(1.06, 1.06); } }

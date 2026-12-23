@@ -1554,7 +1554,7 @@ function findNear() {
 
 // ---- 動き ----
 function stepPlayer(dt, t) {
-  if (P.ride) return stepRide(dt, t);
+  if (P.ride) return P.ride.gulp ? stepGulp(dt, t) : stepRide(dt, t);
   const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home';
   let ix = 0,
     iy = 0;
@@ -1893,7 +1893,11 @@ function stepCam(dt, snap) {
       : talk.on
         ? 6
         : P.ride
-          ? Math.max(11, Cam.dist)
+          ? P.ride.gulp
+            ? VW < VH
+              ? 27
+              : 19
+            : Math.max(11, Cam.dist)
           : P.fish?.st == 'land'
             ? Math.max(5.2, P.fish.len * 1.7 + 3.2)
             : bs && !shoot

@@ -1767,6 +1767,7 @@ function stepMore(dt, t) {
   stepPhoto(t);
   stepPlace();
   stepTidy(dt, t);
+  stepShark(dt, t);
   if (bs && !(live[bs.id] && st(bs.id) == 1)) endBoss();
   if (fire > 0) {
     fire -= dt;
@@ -1793,6 +1794,9 @@ function applyMore() {
   endPlace(0);
   endTidy();
   if (shoot) closePhoto();
+  if (P.ride?.gulp) endGulp();
+  gulpOut = 0;
+  if (gulpF) gulpF.g.visible = false;
   P.ride = null;
   P.room = 0;
   turtle.visible = false;
