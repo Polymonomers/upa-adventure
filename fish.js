@@ -34,7 +34,7 @@ const LEG = {
 };
 Object.assign(FISH, LEG);
 const isLeg = (k) => k.startsWith('l_');
-const bookCount = () => Object.keys(S.book).filter((k) => !isLeg(k)).length;
+const bookCount = () => Object.keys(S.book).filter((k) => !isLeg(k) && !isMyth(k)).length;
 const TANK_LEN = (cm) => clamp(0.42 + cm * 0.0115, 0.42, 4.8); // 画面の中での長さ
 const SIZES = ['ちいさめ', 'ふつう', 'おおきめ', 'ビッグ！', '王さま級！！'];
 const sizeRank = (u) => (u > 0.95 ? 4 : u > 0.8 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0);

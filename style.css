@@ -298,3 +298,8 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
 /* かたづけ中は、家具にさわるじゃまになるものをかくす */
 .tidying #menu, .tidying #mini, .tidying #quest { visibility: hidden; }
 .tidying #toast { top: calc(150px + var(--st, 0px)); }
+/* でんせつの生きものの、なかよしメーター */
+#mbar { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; background: #fffdf6; border-radius: 16px; padding: 6px 12px 6px 34px; box-shadow: 0 3px 0 #e6c6d6; }
+#mbar::before { content: '♥'; position: absolute; left: 11px; top: 50%; transform: translateY(-54%); color: #ff6f91; font-size: 19px; line-height: 1; }
+#mbar i { display: block; width: 96px; height: 12px; border-radius: 6px; background: #ffe3ec; overflow: hidden; }
+#mbar b { display: block; width: 0; height: 100%; border-radius: 6px; background: #ff6f91; }

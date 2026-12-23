@@ -2248,7 +2248,8 @@ function homePanel(b) {
     const L = Object.entries(FURN).filter(([k, f]) =>
       hTab == 'mine' ? f.mine : hTab == 'prize' ? f.cat == 'prize' : f.cat == hTab,
     );
-    if (hTab == 'prize') body = '<p>つりで出あえる 宝ものです。宝箱や、まぼろしのヌシをつりあげると手に入ります。</p>';
+    if (hTab == 'prize')
+      body = '<p>宝箱や、まぼろしのヌシをつりあげたとき、でんせつの生きものと友だちになったときに もらえます。</p>';
     if (hTab == 'mine') body = L.length ? '' : '<p>さくら村の西にあるクラフト屋さんで、絵やつみきの家具を作れます。</p>';
     body += `<div class="grid">${L.map(([k, f]) => {
       const got = k in h.own || h.items.some((i) => i.k == k),

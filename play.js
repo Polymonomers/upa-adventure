@@ -36,7 +36,8 @@ function cleanMore(o, f, num, obj) {
     Object.assign(f, freshMore());
     f.mk = mk;
   }
-  for (const k of [...Object.keys(FISH), ...Object.keys(CRIT)]) if (has(obj(o.book), k)) f.book[k] = num(o.book[k], 0.1, 9999, 1);
+  for (const k of [...Object.keys(FISH), ...Object.keys(CRIT), ...Object.keys(MYTH)])
+    if (has(obj(o.book), k)) f.book[k] = num(o.book[k], 0.1, 9999, 1);
   for (const k in TAS) if (has(obj(o.best), k)) f.best[k] = num(o.best[k], 1, 999, 999);
   for (const k in BABY) if (has(obj(o.pets), k) && o.pets[k]) f.pets[k] = 1;
   if (typeof o.pet == 'string' && f.pets[o.pet] === 1) f.pet = o.pet;
@@ -776,7 +777,12 @@ function stepBoss(id, q, L, dt, t) {
 const critM = [];
 let critT = 2;
 const critGeo = (k) => {
-  const [, , , , , f, a, b] = CRIT[k],
+  const F = FORMS[(CRIT[k] || MYTH[k])[5]];
+  if (F)
+    return F(k, (CRIT[k] || MYTH[k])[6], (CRIT[k] || MYTH[k])[7]).concat(
+      ...(WINGS[MYTH[k]?.[5]] ? [-1, 1].map((s) => WINGS[MYTH[k][5]][1](s)) : []),
+    );
+  const [, , , , , f, a, b] = CRIT[k] || MYTH[k],
     eye = (x, y, z, r = 0.035) => [-1, 1].map((s) => part(sph(r, 8, 6), { c: '#1f1a2b', p: [s * x, y, z] })),
     B = (r, q) => part(sph(r, 14, 10), q);
   return {
@@ -846,25 +852,40 @@ function stepCrit(dt, t) {
   critT -= dt;
   if (critT <= 0) {
     critT = 3;
-    if (critM.length < 3 && !P.room && !P.ride) {
-      const L = Object.keys(CRIT).filter((k) => {
-          const c = CRIT[k];
-          return c[1].split(' ').includes(P.biome) && okWhen(c[2], c[3], c[4]) && !critM.some((m) => m.k == k);
+    if (critM.length < 5 && !P.room && !P.ride) {
+      // 湖のそばでは、水の上の生きものと、きしの生きものも
+      const sw = hyp(P.pos.x, P.pos.z) < 175 ? 'lake' : P.biome == 'beach' ? 'sea' : P.biome,
+        L = Object.keys(CRIT).filter((k) => {
+          const c = CRIT[k],
+            w = c[1].split(' ');
+          return (
+            (SWIM[c[5]] ? w.includes(sw) : w.includes(P.biome) || (sw == 'lake' && w.includes('lakeside'))) &&
+            okWhen(c[2], c[3], c[4]) &&
+            !critM.some((m) => m.k == k)
+          );
         }),
         nw = L.filter((k) => !S.book[k]),
-        k = (nw.length && Math.random() < 0.7 ? nw : L)[(Math.random() * (nw.length && Math.random() < 0.7 ? nw : L).length) | 0];
+        l = nw.length && Math.random() < 0.7 ? nw : L,
+        k = l[(Math.random() * l.length) | 0];
       if (k)
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 16; i++) {
           const a = Math.random() * TAU,
-            d = 14 + Math.random() * 14,
+            d = 14 + Math.random() * (SWIM[CRIT[k][5]] ? 22 : 14),
             x = P.pos.x + Math.cos(a) * d,
-            z = P.pos.z + Math.sin(a) * d;
-          if (biomeAt(x, z) != P.biome || (height(x, z) < 0.3 && P.biome != 'city')) continue;
-          const m = new T.Mesh(merge(critGeo(k)), M_('#ffffff', { v: 1 }));
+            z = P.pos.z + Math.sin(a) * d,
+            h = height(x, z),
+            f = CRIT[k][5],
+            u = SWIM[f];
+          if (u ? h > -1 || (sw == 'lake') != hyp(x, z) < 175 : h < 0.3 && P.biome != 'city') continue;
+          if (!u && !(sw == 'lake' && CRIT[k][1].includes('lakeside')) && biomeAt(x, z) != P.biome) continue;
+          const m = new T.Mesh(
+            merge(critGeo(k)),
+            f == 'glow' ? M_('#ffffff', { v: 1, e: 0.55, ec: '#8a9a3a' }) : M_('#ffffff', { v: 1 }),
+          );
           m.castShadow = true;
-          m.scale.setScalar(1.45);
-          place(m, x, height(x, z), z, a);
-          critM.push({ k, m, a, t: 0 });
+          m.scale.setScalar(f == 'dolphin' ? 1.8 : 1.45);
+          place(m, x, u ? 0 : h, z, a);
+          critM.push({ k, f, m, a, t: 0 });
           break;
         }
     }
@@ -888,12 +909,24 @@ function stepCrit(dt, t) {
     const sp = c.go ? (run ? 6 : 0.9) : 0,
       x = p.x + Math.sin(c.a) * sp * dt,
       z = p.z + Math.cos(c.a) * sp * dt;
-    if (height(x, z) > 0.2 || P.biome == 'city') {
+    if (SWIM[c.f] ? height(x, z) < -0.7 : height(x, z) > 0.2 || P.biome == 'city') {
       p.x = x;
       p.z = z;
-    }
-    p.y = height(p.x, p.z) + (c.go ? Math.abs(Math.sin(t * 8)) * 0.12 : 0);
+    } else c.a += 0.8;
     c.m.rotation.y = c.a;
+    const o = i * 1.7;
+    if (c.f == 'dolphin') {
+      // ときどき、弧をえがいてはねる
+      const j = (t * 0.45 + o) % 2;
+      p.y = j < 1 ? Math.sin(j * Math.PI) * 2.2 - 0.35 : -0.35;
+      c.m.rotation.order = 'YXZ';
+      c.m.rotation.x = j < 1 ? -Math.cos(j * Math.PI) * 0.9 : 0;
+    } else if (SWIM[c.f]) p.y = Math.sin(t * 1.6 + o) * 0.05 - 0.04;
+    else if (HOVER[c.f]) {
+      p.y = height(p.x, p.z) + HOVER[c.f] + Math.sin(t * 1.3 + o) * 0.35;
+      if (c.f != 'glow') c.m.scale.x = 1.45 * (0.3 + 0.7 * Math.abs(Math.sin(t * (c.f == 'bat' ? 9 : 7) + o)));
+    } else p.y = height(p.x, p.z) + (c.go ? Math.abs(Math.sin(t * 8)) * 0.12 : 0);
+    if (c.f == 'crab') c.m.rotation.y = c.a + Math.PI / 2; // よこ歩き
     if (d > 48 || P.room) {
       scene.remove(c.m);
       c.m.geometry.dispose();
@@ -1453,6 +1486,12 @@ const MORE = {
       LEG,
     )
       .map(([k, d]) => card(k, d, 1))
+      .join(
+        '',
+      )}</div><h2>でんせつの生きもの <small>${Object.keys(MYTH).filter((k) => S.book[k]).length} / ${Object.keys(MYTH).length}</small></h2><p>めったに会えません。ふしぎな光が見えたら、走らずに そーっと近づいて。友だちになると「置物」、ぜんぶそろうと「${ITEMS.uhorn.n}」がもらえます。</p><div class="grid">${Object.entries(
+      MYTH,
+    )
+      .map(([k, d]) => card(k, d, 0))
       .join('')}</div><h2>見つける生きもの</h2><p>走ると にげちゃうので、歩いて近づこう。</p><div class="grid">${Object.entries(
       CRIT,
     )
@@ -1635,6 +1674,10 @@ function moreNear(c, D) {
       const p = BABY[k].p;
       c(D(p.x, p.y, p.z), '赤ちゃんウーパー？', () => meetBaby(k));
     }
+  if (myth?.st == 'friend') {
+    const p = myth.g.position;
+    if (D(p.x, p.y, p.z) < 6.4) c(D(p.x, p.y, p.z) * 0.5, 'そっと ふれあう', meetMyth);
+  }
   for (const m of critM)
     if (!S.book[m.k] || D(m.m.position.x, m.m.position.y, m.m.position.z) < 1.8)
       c(D(m.m.position.x, m.m.position.y, m.m.position.z), 'かんさつする', () => {
@@ -1718,6 +1761,7 @@ function stepMore(dt, t) {
   stepWeather(dt);
   stepFish(dt, t);
   stepCrit(dt, t);
+  stepMyth(dt, t);
   stepPet(dt, t);
   stepTA(dt, t);
   stepPhoto(t);
