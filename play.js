@@ -990,6 +990,7 @@ function ambKind() {
 const ROOMBG = C('#8fc7c4'),
   GREY = C('#8d9db0'),
   GREYN = C('#1d2740'),
+  _cn = C('#1a2a78'),
   _c = new T.Color();
 function stepWeather(dt, snap) {
   const k = snap ? 1 : 1 - Math.exp(-dt * 0.5),
@@ -1011,8 +1012,12 @@ function stepWeather(dt, snap) {
     const f = scene.fog.density + c * 0.0009;
     scene.fog.density = U.fogD.value = f;
   } else if (P.biome == 'city') {
-    scene.fog.density = U.fogD.value = 0.0125;
-    scene.fog.color.lerp(_c.set('#2a9fb0'), 0.45);
+    scene.fog.density = U.fogD.value = 0.0085;
+    scene.fog.color.lerp(_c.set('#2f8fe0').lerp(_cn, U.night.value), 0.75);
+    // サンゴの色が出るように、光を白に近づける
+    hemi.color.lerp(_c.set('#eaf6ff'), 0.7);
+    hemi.groundColor.lerp(_c.set('#ffc9d8'), 0.6);
+    sun.color.lerp(_c.set('#fff2dc'), 0.7);
     hemi.intensity += 0.5;
   }
   if (P.room) {
@@ -1788,6 +1793,7 @@ function stepMore(dt, t) {
     medley.position.y = height(CITY.x, CITY.z) + 5.4 + Math.sin(t) * 0.25;
   }
   stepWeather(dt);
+  stepReef(dt, t);
   stepFish(dt, t);
   stepCrit(dt, t);
   stepMyth(dt, t);

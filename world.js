@@ -292,7 +292,7 @@ function buildHeights() {
       b2: '#38303c',
       i1: '#d6efff',
       i2: '#8fc6ee',
-      cy: '#7fb9b4',
+      cy: '#e3bfa0',
     }).map(([k, v]) => [k, C(v)]),
   );
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) H[j * M + i] = rawHeight(i * CELL - HALF, j * CELL - HALF);
@@ -309,8 +309,7 @@ function buildHeights() {
       if (h < -8 && hyp(x, z) > 620) {
         // 深い海の底は色だけ
         c.copy(pal.u1).lerp(pal.u2, clamp(0.85 + n * 0.5));
-        if (hyp(x - CITY.x, z - CITY.z) < 200) c.lerp(pal.cy, 0.6);
-        COL.set([c.r, c.g, c.b], k * 3);
+        c.lerp(pal.cy, 0.85 * sstep(215, 150, hyp(x - CITY.x, z - CITY.z)));COL.set([c.r, c.g, c.b], k * 3);
         continue;
       }
       const sl = hyp(H[k + (i < N ? 1 : 0)] - H[k - (i ? 1 : 0)], H[k + (j < N ? M : 0)] - H[k - (j ? M : 0)]) / (2 * CELL);
@@ -459,8 +458,7 @@ function makeTerrain(scene) {
         `#include <color_fragment>
     if(vW.y>0.&&(vW.x<450.||vW.z>-330.))diffuseColor.rgb=seasonal(diffuseColor.rgb,clamp(dataAt(vW.xz).g*1.5,uSeason.z*.45,1.));
     float n1=vn(vW.xz*1.7),n2=vn(vW.xz*.35);diffuseColor.rgb*=.86+.16*n1+.14*n2;
-    if(vW.y<0.){float c=caus(vW.xz*.45,uTime);diffuseColor.rgb*=1.+c*.9*smoothstep(0.,-1.2,vW.y)*smoothstep(-22.,-4.,vW.y);}
-    diffuseColor.rgb*=1.-.28*smoothstep(.55,.0,abs(vW.y-.12));`,
+    if(vW.y<0.){float c=caus(vW.xz*.45,uTime);diffuseColor.rgb*=1.+c*.9*smoothstep(0.,-1.2,vW.y)*max(smoothstep(-22.,-4.,vW.y),.26*(1.-smoothstep(110.,190.,distance(vW.xz,vec2(-640.,-560.)))));}diffuseColor.rgb*=1.-.28*smoothstep(.55,.0,abs(vW.y-.12));`,
       );
   };
   const g = new T.Group(),
@@ -1276,12 +1274,10 @@ function plantIsle(put, r) {
       h = height(x, z),
       q = r();
     if (q < 0.42) put('weed', x, h, z, 1 + r() * 1.8);
-    else if (q < 0.75) put('coral', x, h, z, 1.2 + r() * 2.2);
-    else if (q < 0.86) put('glow', x, h - 0.1, z, 0.4 + r() * 1.1);
-    else if (q < 0.93) put('rock', x, h, z, 0.8 + r() * 2);
+    else if (q < 0.5) put('coral', x, h, z, 1.2 + r() * 2.2);else if (q > 0.75 && q < 0.86) put('glow', x, h - 0.1, z, 0.4 + r() * 1.1);
+    else if (q > 0.86 && q < 0.93) put('rock', x, h, z, 0.8 + r() * 2);
   }
-}
-// 区画ごとに、遠すぎる草木はかくし、遠めの木は軽い形にする
+}// 区画ごとに、遠すぎる草木はかくし、遠めの木は軽い形にする
 function cullSectors(p, k) {
   for (const c of terrainG.children) c.visible = hyp(c.userData.x - p.x, c.userData.z - p.z) < 860;
   for (const s of sectors) {

@@ -2023,7 +2023,7 @@ function stepLight(dt) {
   sun.intensity = lerp(1.15, 3.1, day) * (0.35 + 0.65 * Math.abs(sstep(0.0, 0.12, Math.abs(y + 0.1)))) + dusk * 0.8;
   hemi.intensity = lerp(1.7, 1.75, day) + dusk * 0.5;
   const un = cam.position.y < 0 && height(cam.position.x, cam.position.z) < 0 ? 1 : 0;
-  post.fin.uniforms.un.value = lerp(post.fin.uniforms.un.value, un, 0.25);
+  post.fin.uniforms.un.value = lerp(post.fin.uniforms.un.value, un && P.biome == 'city' ? 0.22 : un, 0.25);
   const f = scene.fog;
   f.color.copy(U.hor.value);
   let fd = 0.0021 + night * 0.0006;
@@ -3134,6 +3134,7 @@ async function boot() {
   buildPlaces();
   buildChests();
   buildSky();
+  buildReef();
   buildPearls();
   buildParticles();
   buildLife();
