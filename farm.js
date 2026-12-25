@@ -448,7 +448,7 @@ MORE.bag = (b) => {
       ? fr
           .map(
             (k) =>
-              `<div class="q row pt"><canvas data-x="${k}" width="160" height="160"></canvas><span>${MYTH[k][0]}<small>${MOUNTS[k].d}</small></span><button class="mini w" data-m="${k}">${P.mt?.k == k ? 'おりる' : 'のる'}</button></div>`,
+              `<div class="q row pt"><canvas data-x="${k}" width="160" height="160"></canvas><span>${MYTH[k][0]}<small><b class="best">いちばん：${MOUNTS[k].b}</b>${MOUNTS[k].d}</small></span><button class="mini w" data-m="${k}">${P.mt?.k == k ? 'おりる' : 'のる'}</button></div>`,
           )
           .join('')
       : '<p>でんせつの生きものと友だちになると、ここから よんで乗れます。会える場所は「ずかん」を見てね。</p>'

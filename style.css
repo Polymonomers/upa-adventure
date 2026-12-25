@@ -336,3 +336,17 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 @media (min-width: 700px) and (min-height: 560px) { #stick2 { --s: 150px; bottom: calc(46px + var(--sb)); } }
 @media (max-height: 480px) { #menu, .touch #menu { grid-template-columns: repeat(8, 40px); } }
 @media (max-height: 480px) and (max-width: 760px) { #menu, .touch #menu { grid-template-columns: repeat(4, 40px); } }
+.pt .best { display: block; width: fit-content; margin: 2px 0 3px; padding: 1px 9px; border-radius: 9px; background: #ffe08a; color: #5a3d00; font-size: 12px; }
+/* 家具をおいているとき: 画面ぜんたいを さわれるように、ほかのボタンをかくす */
+.placing #menu, .placing #mini, .placing #quest, .placing .t { visibility: hidden !important; }
+.placing.touch #place2 { bottom: calc(28px + var(--sb)); max-width: calc(100vw - 24px); }
+.placing #toast { top: calc(90px + var(--st, 0px)); }
+#nuds { display: flex; gap: 6px; }
+#nuds button { width: 48px; height: 48px; border-radius: 16px; background: var(--paper); color: var(--deep); font-size: 18px; touch-action: none; }
+#nuds button.press { background: var(--lemon); }
+#pb input.nm[type=text] { flex: 1; justify-self: stretch; width: 100%; min-width: 0; box-sizing: border-box; text-align: center; font: inherit; font-size: 16px; font-weight: 900; color: inherit; background: #fff; border: 2px dashed #9fd0cc; border-radius: 10px; padding: 4px 2px; }
+#pb input.nm[type=text]:focus { border-style: solid; outline: none; }
+.it:has(.nm) { grid-column: span 2; }
+.now { flex: none; background: var(--lemon); border-radius: 12px; padding: 4px 12px; font-size: 14px; }
+.slots button em { font-style: normal; margin-left: 6px; }
+.slots .dot { box-shadow: 0 0 0 1.5px rgba(20, 70, 80, .28); }

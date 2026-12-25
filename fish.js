@@ -65,6 +65,7 @@ function buildRod() {
   scene.add(bob, line, shade);
 }
 const waterAhead = () => {
+  if (P.biome == 'cloud') return pondAhead();
   for (const d of [3.2, 5, 7]) {
     const x = P.pos.x + Math.sin(P.yaw) * d,
       z = P.pos.z + Math.cos(P.yaw) * d;
@@ -72,16 +73,18 @@ const waterAhead = () => {
   }
   return null;
 };
-const fishPlaces = (x, z) =>
-  nearIsle(x, z, 320)
-    ? ['south']
-    : hyp(x, z) < 170
-      ? ['lake']
-      : z > 60 && Math.abs(x - riverX(z)) < 26 && hyp(x, z) < 500
-        ? ['river']
-        : hyp(x + 270, z - 290) < 185
-          ? ['marsh']
-          : ['sea', 'beach'];
+const fishPlaces = (x, z, y) =>
+  y
+    ? ['cloud']
+    : nearIsle(x, z, 320)
+      ? ['south', P.biome]
+      : hyp(x, z) < 170
+        ? ['lake']
+        : z > 60 && Math.abs(x - riverX(z)) < 26 && hyp(x, z) < 500
+          ? ['river']
+          : hyp(x + 270, z - 290) < 185
+            ? ['marsh']
+            : ['sea', 'beach'];
 const okWhen = (time, wea, sea) =>
   (!time || (U.night.value > 0.5 ? time == 'n' : time == 'd')) &&
   (!wea || (wea == 'r') == wet()) &&
@@ -170,6 +173,7 @@ function castRod(e, pick, u) {
     ...h,
     x: w[0],
     z: w[1],
+    wy: w[2] || 0, // 水面の高さ
     st: 'wait',
     t: 0,
     nib: Array.from({ length: n }, (_, i) => t0 + i * (0.8 + Math.random() * 0.7)),
@@ -200,7 +204,7 @@ function castRod(e, pick, u) {
   $('#ff').classList.toggle('leg', h.leg);
   fmsg('');
   Snd.play('splash');
-  puff(V3(w[0], 0, w[1]), 8, ['#fff'], { s: 1.5, vy: 2.5, g: 8 });
+  puff(V3(w[0], w[2] || 0, w[1]), 8, ['#fff'], { s: 1.5, vy: 2.5, g: 8 });
 }
 function endFish() {
   const f = P.fish;
@@ -222,7 +226,7 @@ function endFish() {
 function lose(t) {
   toast(t);
   Snd.play('no');
-  puff(V3(P.fish.x, 0, P.fish.z), 14, ['#fff', '#bdf3ff'], { s: 3, vy: 3, g: 8 });
+  puff(V3(P.fish.x, P.fish.wy, P.fish.z), 14, ['#fff', '#bdf3ff'], { s: 3, vy: 3, g: 8 });
   endFish();
 }
 function fishPress() {
@@ -313,7 +317,7 @@ function stepFish(dt, t) {
       f.nib.shift();
       f.dip = 0.1;
       Snd.note(900, 0, 0.05, 0.05);
-      puff(V3(f.x, 0, f.z), 3, ['#fff'], { s: 0.8, vy: 1.4, g: 8 });
+      puff(V3(f.x, f.wy, f.z), 3, ['#fff'], { s: 0.8, vy: 1.4, g: 8 });
       if (!f.tip) say2(f, 'つんつん… まだだよ', ''), (f.tip = 1);
     }
     if (f.t > f.hit) {
@@ -323,7 +327,7 @@ function stepFish(dt, t) {
       $('#fishb').textContent = 'いま！';
       fmsg('いま！', 'good');
       Snd.play('got');
-      puff(V3(f.x, 0, f.z), 12 + f.w * 26, ['#fff', '#bdf3ff'], { s: 2 + f.w * 2, vy: 3 + f.w * 2, g: 8 });
+      puff(V3(f.x, f.wy, f.z), 12 + f.w * 26, ['#fff', '#bdf3ff'], { s: 2 + f.w * 2, vy: 3 + f.w * 2, g: 8 });
     }
   } else if (f.st == 'bite') {
     f.dip = 0.24 + f.w * 0.12;
@@ -374,7 +378,7 @@ function stepFish(dt, t) {
       scene.add(f.m);
       say2(f, 'はねた！！', 'bad');
       Snd.play('splash');
-      puff(V3(f.x, 0, f.z), 40, ['#fff', '#bdf3ff'], { s: 5, vy: 6, g: 9, r: 1.4 });
+      puff(V3(f.x, f.wy, f.z), 40, ['#fff', '#bdf3ff'], { s: 5, vy: 6, g: 9, r: 1.4 });
     }
     const w = f.band,
       g = $('#gauge');
@@ -398,23 +402,23 @@ function stepFish(dt, t) {
     sz = bz + Math.cos(sy) * f.len * 0.45;
     f.dip = 0.1 + Math.sin(t * 14) * 0.08;
     if (Math.random() < 0.25 + f.w * 0.5 + (rush ? 0.5 : 0))
-      puff(V3(bx, 0, bz), (1 + f.w * 3) | 0, ['#fff'], { s: 1.5 + f.w * 2, vy: 2 + f.w * 2, g: 8 });
+      puff(V3(bx, f.wy, bz), (1 + f.w * 3) | 0, ['#fff'], { s: 1.5 + f.w * 2, vy: 2 + f.w * 2, g: 8 });
     if (f.w > 0.6 && rush) Cam.at.y += Math.sin(t * 40) * 0.012 * f.w;
     if (f.jt > 0) {
       f.jt -= dt;
       const j = 1 - f.jt / 0.9;
-      f.m.position.set(sx, Math.sin(j * Math.PI) * (0.9 + f.len * 0.7) - 0.2, sz);
+      f.m.position.set(sx, f.wy + Math.sin(j * Math.PI) * (0.9 + f.len * 0.7) - 0.2, sz);
       f.m.rotation.set(lerp(-1, 1, j), sy, Math.sin(t * 20) * 0.2);
       f.m.visible = f.jt > 0;
-      if (f.jt <= 0) puff(V3(sx, 0, sz), 40, ['#fff', '#bdf3ff'], { s: 5, vy: 5, g: 9, r: 1.4 }), Snd.play('splash');
+      if (f.jt <= 0) puff(V3(sx, f.wy, sz), 40, ['#fff', '#bdf3ff'], { s: 5, vy: 5, g: 9, r: 1.4 }), Snd.play('splash');
     }
     if (f.p <= 0) return lose(f.leg ? 'ヌシは にげてしまった……。でも、まだどこかにいる！' : 'にげられちゃった……');
     if (f.p >= 1) return land(f);
   }
-  shade.position.set(sx, 0.03, sz);
+  shade.position.set(sx, f.wy + 0.03, sz);
   shade.rotation.y = sy;
   shade.material.opacity = lerp(shade.material.opacity, f.jt > 0 ? 0 : f.leg ? 0.62 : 0.46, 1 - Math.exp(-dt * 3));
-  bob.position.set(bx, 0.04 - f.dip + Math.sin(t * 2.4) * 0.03, bz);
+  bob.position.set(bx, f.wy + 0.04 - f.dip + Math.sin(t * 2.4) * 0.03, bz);
   const a = V3(0, 2.15, 0);
   rod.updateWorldMatrix(true, false);
   a.applyMatrix4(rod.matrixWorld);
@@ -428,7 +432,7 @@ function stepFish(dt, t) {
 function land(f) {
   f.st = 'land';
   f.t = 0;
-  f.from = V3(f.bx ?? f.x, 0, f.bz ?? f.z);
+  f.from = V3(f.bx ?? f.x, f.wy, f.bz ?? f.z);
   f.m ??= new T.Mesh(sized(f.k, f.len), propMat);
   f.m.castShadow = true;
   f.m.visible = true;

@@ -20,7 +20,19 @@ const freshMore = () => ({
   pets: {},
   pet: null,
   petEq: {},
-  homes: [0, 4].map((roof) => ({ roof, name: '', own: {}, items: [], wall: 'w0', floor: 'g0', win: 0 })),
+  homes: [0, 4].map((roof) => ({
+    roof,
+    name: '',
+    own: {},
+    items: [],
+    wall: 'w0',
+    floor: 'g0',
+    win: 0,
+    lv: 0,
+    lvm: 0,
+    out: freshOut(),
+  })),
+  hs: {}, // 買った家の形・かざり・さく
   deco: {}, // 買った壁紙と床
   fc: 0, // つった回数
   fn: 0, // さいごにヌシをつってからの回数
@@ -58,12 +70,19 @@ function cleanMore(o, f, num, obj) {
   const okDeco = (k, T_, t) =>
     typeof k == 'string' &&
     ((has(T_, k) && (f.deco[k] === 1 || (/0$/.test(k) && k.length == 2))) || (has(f.mk.f, k) && f.mk.f[k].t == t));
+  for (const [L, c] of [
+    [HSHAPE, 's'],
+    [HFENCE, 'f'],
+  ])
+    L.forEach((_, i) => obj(o.hs)[c + i] && (f.hs[c + i] = 1));
+  for (const k in HEX) if (obj(o.hs)['x' + k]) f.hs['x' + k] = 1;
   f.fc = Math.round(num(o.fc, 0, 1e6, 0));
   f.fn = Math.round(num(o.fn, 0, 1e6, 0));
   f.homes.forEach((t, n) => {
     const h = obj(old ? (n ? {} : o.home) : o.homes[n]);
     t.roof = Math.round(num(h.roof, 0, ROOFS.length - 1, t.roof));
-    t.name = cleanName(h.name, 8);
+    t.name = cleanName(h.name, HNAME);
+    cleanHouse(t, h, num, obj);
     if (okDeco(h.wall, WALLS, 'wallp')) t.wall = h.wall;
     if (okDeco(h.floor, FLOORS, 'floorp')) t.floor = h.floor;
     t.win = Math.round(num(h.win, 0, 2, 0));
@@ -71,7 +90,7 @@ function cleanMore(o, f, num, obj) {
     if (Array.isArray(h.items))
       t.items = h.items
         .filter((i) => i && typeof i.k == 'string' && kinds.includes(i.k))
-        .slice(0, HMAX)
+        .slice(0, 120 + t.lv * 40)
         .map((i) => ({ k: i.k, x: num(i.x, -20, 20, 0), z: num(i.z, -20, 20, 5), r: num(i.r, -99, 99, 0), i: i.i ? 1 : 0 }))
         .map((q, j, L, s = h.items.filter((i) => i && typeof i.k == 'string' && kinds.includes(i.k))[j]) => {
           const y = num(s.y, 0, 4, 0),
@@ -101,8 +120,9 @@ let roomY = 300,
   boxM,
   medley;
 const HOMES = [HOME, HOME2];
-const hOf = (n) => S.homes[n].name || n + 1 + 'ばんのおうち';
-// いまいる（またはいちばん近い）家の番号。遠ければ -1
+// 表札、地図、ワープ、入り口で同じ名前を使う。自分で入れた名前は、そのまま出す
+const HNAME = 16;
+const hOf = (n) => S.homes[n].name || n + 1 + 'ばんのおうち'; // いまいる（またはいちばん近い）家の番号。遠ければ -1
 const curHome = () =>
   P.room ? P.room - 1 : homeOpen() ? HOMES.findIndex((h) => hyp(P.pos.x - h.x, P.pos.z - h.z) < 19 && P.pos.y < 40) : -1;
 function buildMore() {
@@ -283,57 +303,17 @@ function buildMore() {
   buildRod();
   buildRain();
 }
-const housePart = (roof, roof2) => [
-  part(cyl(2.3, 2.5, 3, 22), { c: '#fff0d8', t: '#fffaf0', p: [0, 1.4, 0] }),
-  part(new T.SphereGeometry(3.4, 28, 12, 0, TAU, 0, 1.55), { c: roof, t: roof2, p: [0, 2.6, 0], s: [1, 0.86, 1] }),
-  part(cyl(3.35, 2.3, 0.3, 26), { c: '#fdeed8', p: [0, 2.56, 0] }),
-  part(box(1.1, 1.9, 0.2), { c: '#7a5fa8', t: '#a98ad6', p: [0, 0.95, 2.36] }),
-  part(cyl(0.55, 0.55, 0.2, 20), { c: '#a98ad6', p: [0, 1.9, 2.36], r: [Math.PI / 2, 0, 0] }),
-  part(sph(0.07), { c: '#ffd34d', p: [0.35, 1, 2.5] }),
-  part(cyl(0.28, 0.32, 1.4), { c: '#d9b48c', p: [1.4, 5.3, -0.6] }),
-  ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-    const a = i * 2.4,
-      u = 0.35 + (i % 3) * 0.35;
-    return part(sph(0.36, 12, 8), {
-      c: '#fffaf0',
-      p: [Math.sin(a) * Math.sin(u) * 3.36, 2.6 + Math.cos(u) * 2.9, Math.cos(a) * Math.sin(u) * 3.36],
-      s: [1, 0.5, 1],
-    });
-  }),
-  ...[-1, 1].flatMap((s) => [
-    part(
-      cyl(0.42, 0.42, 0.14, 20)
-        .rotateX(Math.PI / 2)
-        .rotateY(s * 0.9),
-      { c: '#ffe39a', k: 1.2, p: [Math.sin(s * 0.9) * 2.38, 1.7, Math.cos(s * 0.9) * 2.38] },
-    ),
-  ]),
-  part(box(2, 0.14, 1.2), { c: '#cdbfae', p: [0, 0.03, 3] }),
-];
 let roomM;
-const plots = [];
 const furnM = [];
 let furnC = [];
 function buildHome() {
-  const L = [];
-  for (let i = 0; i < 44; i++) {
-    const a = (i / 44) * TAU;
-    if (Math.abs(a - Math.PI / 2) < 0.2) continue;
-    L.push(
-      part(box(0.34, 0.9, 0.1), { c: '#fffaf0', p: [Math.cos(a) * 19, 0.4, Math.sin(a) * 19], r: [0, -a + Math.PI / 2, 0] }),
-      part(box(2.5, 0.1, 0.07), {
-        c: '#f3e6d0',
-        p: [Math.cos(a + 0.07) * 19, 0.55, Math.sin(a + 0.07) * 19],
-        r: [0, -a - 0.07 + Math.PI / 2, 0],
-      }),
-    );
-  }
-  for (const h of HOMES) plots.push(prop(L, h.x, height(h.x, h.z), h.z));
   buildRoom(); // 壁は内側からだけ見える
-  for (const h of HOMES) platforms.push({ x: h.x, z: h.z, y: roomY, w: 6, d: 5, a: 0 });
+  for (const h of HOMES) homeP.push({ x: h.x, z: h.z, y: roomY, w: 6, d: 5, a: 0 });
+  platforms.push(...homeP);
 }
 const oy = (n, i) => (i ? roomY : height(HOMES[n].x, HOMES[n].z));
 let homeCols = [];
+const homeP = []; // 部屋の床
 const signT = []; // 表札の文字
 function signMesh(n) {
   const c = document.createElement('canvas'),
@@ -348,11 +328,14 @@ function signMesh(n) {
   g.strokeRect(9, 9, 494, 158);
   g.fillStyle = '#4a3326';
   g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  let s = 96;
+  g.textBaseline = 'middle'; // 長い名前は2行にする。「の」のあとで切れるときは、そこで切る
+  const L = [...t],
+    cut = L.findIndex((c, i) => c == 'の' && i > 1 && i < 9 && L.length - i - 1 < 10) + 1 || Math.ceil(L.length / 2),
+    lines = L.length > 9 ? [L.slice(0, cut).join(''), L.slice(cut).join('')] : [t];
+  let s = lines[1] ? 70 : 96;
   do g.font = `900 ${s}px "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic UI",sans-serif`;
-  while (g.measureText(t).width > 440 && (s -= 6) > 30);
-  g.fillText(t, 256, 94);
+  while (Math.max(...lines.map((l) => g.measureText(l).width)) > 446 && (s -= 4) > 26);
+  lines.forEach((l, i) => g.fillText(l, 256, lines[1] ? 58 + i * 66 : 94));
   const x = new T.CanvasTexture(c);
   x.colorSpace = T.SRGBColorSpace;
   x.anisotropy = 4;
@@ -375,18 +358,25 @@ function drawHome() {
     const l = HASH.get(hkey(c.x, c.z));
     l?.splice(l.indexOf(c), 1);
   }
-  for (const m of plots) m.visible = homeOpen();
-  if (!homeOpen()) return;
+  if (!homeOpen()) {
+    for (const [n, o] of outM.entries()) {
+      for (const m of o?.L || []) scene.remove(m), m.geometry.dispose();
+      outM[n] = null;
+    }
+    return;
+  }
   HOMES.forEach((H, n) => {
     const h = S.homes[n],
-      [, a, b] = ROOFS[h.roof],
       Y = oy(n, 0),
       put = (m, room) => {
         m.userData.room = room;
         furnM.push(m);
       };
-    put(addProp(housePart(a, b), H.x, Y, H.z), 0);
-    homeCols.push(addCollider(H.x, H.z, 2.75, Y + 8), addCollider(H.x + SIGN.x, H.z + SIGN.z, 0.35, Y + 1.7));
+    drawOutside(n);
+    homeP[n].w = LV[h.lv][1];
+    homeP[n].d = LV[h.lv][2];
+    for (const [x, z, r] of houseCircles(h)) homeCols.push(addCollider(H.x + x, H.z + z, r, Y + 8));
+    homeCols.push(addCollider(H.x + SIGN.x, H.z + SIGN.z, 0.35, Y + 1.7));
     put(
       addProp(
         [
@@ -400,10 +390,10 @@ function drawHome() {
       0,
     );
     const s = signMesh(n);
-    s.position.set(H.x + SIGN.x, Y + 1.15, H.z + SIGN.z + 0.05);
+    s.position.set(H.x + SIGN.x, Y + 1.15, H.z + SIGN.z + 0.085);
     scene.add(s);
     put(s, 0);
-    ways[n ? 13 : 11].n = h.name ? h.name + 'のおうち' : hOf(n);
+    ways[n ? 13 : 11].n = hOf(n);
     S.way[n ? 13 : 11] = 1;
     for (const [room, side] of [
       [0, 0],
@@ -421,24 +411,34 @@ function drawHome() {
       if (F?.[2]) homeCols.push(addCollider(H.x + f.x, H.z + f.z, F[2], oy(n, f.i) + (F.top ?? 1.1), oy(n, f.i) - 2));
     }
   });
-  if (P.room) dressRoom(P.room - 1);
+  if (P.room) setRoom(P.room - 1), dressRoom(P.room - 1);
   roomSee();
   drawFarm(1);
 }
 const roomSee = () => {
+  for (const o of outM) for (const m of o?.L || []) m.visible = !P.room;
   for (const m of furnM)
     m.visible = m.userData.room == (P.room || 0) && !(m.userData.side && !walls[m.userData.side - 1].visible);
 };
+// カメラが おうちの中へ めりこむ場所か
+const inHouse = (x, y, z) =>
+  !P.room &&
+  !showHouse() &&
+  homeOpen() &&
+  HOMES.some(
+    (h, n) => houseCircles(S.homes[n]).some(([a, b, r]) => hyp(x - h.x - a, z - h.z - b) < r + 0.35) && y < height(h.x, h.z) + 5,
+  );
 function enterRoom(inn, n = curHome()) {
   const H = HOMES[n];
   mountOff(1);
+  if (inn) setRoom(n);
   P.room = inn ? n + 1 : 0;
   roomM.position.set(H.x, roomY, H.z);
-  P.pos.set(H.x, inn ? roomY + 0.1 : oy(n, 0) + 0.2, H.z + (inn ? 3 : 4.6));
+  P.pos.set(H.x, inn ? roomY + 0.1 : oy(n, 0) + 0.2, H.z + (inn ? HD - 2 : Math.max(4.6, doorZ(S.homes[n]) + 1.6)));
   P.yaw = inn ? Math.PI : 0;
   P.vel.set(0, 0, 0);
-  Cam.yaw = P.yaw + Math.PI;
-  Cam.pitch = 0.3;
+  Cam.yaw = inn ? P.yaw + Math.PI : 0.45; // 外へ出たときは、家を背にした うぱを前から写す
+  Cam.pitch = inn ? 0.3 : 0.24;
   Cam.zoom = 0;
   if (inn) dressRoom(n);
   roomSee();
@@ -889,14 +889,16 @@ function stepCrit(dt, t) {
       if (k)
         for (let i = 0; i < 16; i++) {
           const a = Math.random() * TAU,
-            d = 14 + Math.random() * (SWIM[CRIT[k][5]] ? 22 : 14),
+            d = (P.biome == 'cloud' ? 6 : 14) + Math.random() * (SWIM[CRIT[k][5]] ? 22 : 14),
             x = P.pos.x + Math.cos(a) * d,
             z = P.pos.z + Math.sin(a) * d,
-            h = height(x, z),
+            h = critY(x, z),
             f = CRIT[k][5],
             u = SWIM[f];
           if (u ? h > -1 || (sw == 'lake') != hyp(x, z) < 175 : h < 0.3 && P.biome != 'city') continue;
-          if (!u && !(sw == 'lake' && CRIT[k][1].includes('lakeside')) && biomeAt(x, z) != P.biome) continue;
+          if (P.biome == 'cloud') {
+            if (h < CLOUD.y - 5 || Math.abs(h - P.pos.y) > 4 || hyp(x - pondAt()[0], z - pondAt()[2]) < POND.r + 0.6) continue;
+          } else if (!u && !(sw == 'lake' && CRIT[k][1].includes('lakeside')) && biomeAt(x, z) != P.biome) continue;
           const m = new T.Mesh(
             merge(critGeo(k)),
             f == 'glow' ? M_('#ffffff', { v: 1, e: 0.55, ec: '#8a9a3a' }) : M_('#ffffff', { v: 1 }),
@@ -904,7 +906,7 @@ function stepCrit(dt, t) {
           m.castShadow = true;
           m.scale.setScalar(f == 'dolphin' ? 1.8 : 1.45);
           place(m, x, u ? 0 : h, z, a);
-          critM.push({ k, f, m, a, t: 0 });
+          critM.push({ k, f, m, a, t: 0, y0: P.biome == 'cloud' ? h : null });
           break;
         }
     }
@@ -928,7 +930,14 @@ function stepCrit(dt, t) {
     const sp = c.go ? (run ? 6 : 0.9) : 0,
       x = p.x + Math.sin(c.a) * sp * dt,
       z = p.z + Math.cos(c.a) * sp * dt;
-    if (SWIM[c.f] ? height(x, z) < -0.7 : height(x, z) > 0.2 || P.biome == 'city') {
+    if (
+      SWIM[c.f]
+        ? height(x, z) < -0.7
+        : P.biome == 'cloud'
+          ? Math.abs(critY(x, z) - (c.y0 ?? P.pos.y)) < 1.7 && hyp(x - pondAt()[0], z - pondAt()[2]) > POND.r + 0.4
+          : height(x, z) > 0.2 || P.biome == 'city'
+    ) {
+      if (P.biome == 'cloud') c.y0 = critY(x, z);
       p.x = x;
       p.z = z;
     } else c.a += 0.8;
@@ -942,11 +951,11 @@ function stepCrit(dt, t) {
       c.m.rotation.x = j < 1 ? -Math.cos(j * Math.PI) * 0.9 : 0;
     } else if (SWIM[c.f]) p.y = Math.sin(t * 1.6 + o) * 0.05 - 0.04;
     else if (HOVER[c.f]) {
-      p.y = height(p.x, p.z) + HOVER[c.f] + Math.sin(t * 1.3 + o) * 0.35;
-      if (c.f != 'glow') c.m.scale.x = 1.45 * (0.3 + 0.7 * Math.abs(Math.sin(t * (c.f == 'bat' ? 9 : 7) + o)));
-    } else p.y = height(p.x, p.z) + (c.go ? Math.abs(Math.sin(t * 8)) * 0.12 : 0);
+      p.y = critY(p.x, p.z) + HOVER[c.f] + Math.sin(t * 1.3 + o) * 0.35;
+      if (c.f == 'fly' || c.f == 'bat') c.m.scale.x = 1.45 * (0.3 + 0.7 * Math.abs(Math.sin(t * (c.f == 'bat' ? 9 : 7) + o)));
+    } else p.y = critY(p.x, p.z) + (c.go ? Math.abs(Math.sin(t * 8)) * 0.12 : 0);
     if (c.f == 'crab') c.m.rotation.y = c.a + Math.PI / 2; // よこ歩き
-    if (d > 48 || P.room) {
+    if (d > 48 || P.room || (c.y0 != null && P.biome != 'cloud')) {
       scene.remove(c.m);
       c.m.geometry.dispose();
       critM.splice(i, 1);
@@ -1509,7 +1518,7 @@ const MORE = {
       .map(([k, d]) => card(k, d, 1))
       .join(
         '',
-      )}</div><h2>まぼろしのヌシ <small>${Object.keys(LEG).filter((k) => S.book[k]).length} / 5</small></h2><p>ぜんぶで${S.fc}回 つりました。何度もつっていると、出あいやすくなるよ。ぜんぶ つると「${ITEMS.nushi.n}」がもらえます。</p><div class="grid">${Object.entries(
+      )}</div><h2>まぼろしのヌシ <small>${Object.keys(LEG).filter((k) => S.book[k]).length} / ${Object.keys(LEG).length}</small></h2><p>ぜんぶで${S.fc}回 つりました。何度もつっていると、出あいやすくなるよ。ぜんぶ つると「${ITEMS.nushi.n}」がもらえます。</p><div class="grid">${Object.entries(
       LEG,
     )
       .map(([k, d]) => card(k, d, 1))
@@ -1564,9 +1573,19 @@ function moreThumb(c) {
   const x = c.dataset.x,
     u = c.dataset.u,
     y = c.dataset.y,
-    k = y ? 'y_' + y : x || 'u_' + u;
+    hq = c.dataset.hq,
+    k = hq ? 'hq_' + hq : y ? 'y_' + y : x || 'u_' + u;
   if (!thumbX[k]) {
-    const L = y ? (y[0] == 'd' ? dishGeo : cropIcon)(y.slice(2)) : x ? (FISH[x] ? fishGeo(x) : critGeo(x)) : FURN[u][3](),
+    const o = hq?.split(',').map(Number),
+      L = hq
+        ? houseParts({ lv: 0, roof: o[1], out: { s: o[0], w: o[2], d: o[3], f: 4, x: {} } })
+        : y
+          ? (y[0] == 'd' ? dishGeo : cropIcon)(y.slice(2))
+          : x
+            ? FISH[x]
+              ? fishGeo(x)
+              : critGeo(x)
+            : FURN[u][3](),
       g = merge(L),
       m = new T.Mesh(g, propMat);
     g.computeBoundingSphere();
@@ -1581,9 +1600,9 @@ function moreThumb(c) {
     s.remove(m);
     h.g.visible = true;
     g.dispose();
-    const o = (thumbX[k] = document.createElement('canvas'));
-    o.width = o.height = 160;
-    o.getContext('2d').drawImage(r.domElement, 0, 0, 160, 160);
+    const cv = (thumbX[k] = document.createElement('canvas'));
+    cv.width = cv.height = 160;
+    cv.getContext('2d').drawImage(r.domElement, 0, 0, 160, 160);
   }
   c.getContext('2d').drawImage(thumbX[k], 0, 0);
 }
@@ -1665,15 +1684,15 @@ function moreNear(c, D) {
   }
   if (P.room) {
     const H = HOMES[P.room - 1];
-    c(D(H.x, roomY, H.z + 4.4), 'そとへ出る', () => enterRoom(0));
-    c(3.2, 'もようがえ', () => openPanel('home'));
+    c(D(H.x, roomY, H.z + HD - 0.6), 'そとへ出る', () => enterRoom(0));
+    c(3.2, 'もようがえ', () => (hTab == 'house' && (hTab = 'seat'), openPanel('home')));
   } else if (homeOpen()) {
     HOMES.forEach((H, n) =>
-      c(D(H.x, height(H.x, H.z), H.z + 3.4), S.homes[n].name ? S.homes[n].name + 'のおうちに入る' : 'おうちに入る', () =>
+      c(D(H.x, height(H.x, H.z), H.z + doorZ(S.homes[n]) + 1.04), S.homes[n].name ? hOf(n) + 'に入る' : 'おうちに入る', () =>
         enterRoom(1, n),
       ),
     );
-    if (curHome() >= 0) c(3.35, 'もようがえ', () => openPanel('home'));
+    if (curHome() >= 0) c(3.35, 'もようがえ・増改築', () => ((hTab = 'house'), openPanel('home')));
   }
   const hn = curHome();
   if (hn >= 0)
@@ -1723,7 +1742,7 @@ function moreNear(c, D) {
         scene.remove(m.m);
         critM.splice(i, 1);
       });
-  if (S.abil.rod && P.ground && !P.room && !bs && P.pos.y < 40 && P.biome != 'sky' && waterAhead())
+  if (S.abil.rod && P.ground && !P.room && !bs && (P.biome == 'cloud' || P.pos.y < 40) && P.biome != 'sky' && waterAhead())
     c(3.38, 'つりをする', castRod);
 }
 function askTA(k) {
@@ -1777,9 +1796,7 @@ function stepMore(dt, t) {
     return;
   }
   if (tick % 10 == 3)
-    for (const f of farProps)
-      f.m.visible =
-        hyp(f.x - cam.position.x, f.z - cam.position.z) < f.far * Math.max(0.7, ql.far) && !(plots.includes(f.m) && !homeOpen());
+    for (const f of farProps) f.m.visible = hyp(f.x - cam.position.x, f.z - cam.position.z) < f.far * Math.max(0.7, ql.far);
   roomM.visible = !!P.room;
   // 手前の壁は、窓ごと消して中を見せる
   if (P.room)
@@ -1800,9 +1817,12 @@ function stepMore(dt, t) {
   stepPet(dt, t);
   stepTA(dt, t);
   stepPhoto(t);
-  stepPlace();
+  stepPlace(dt);
+  stepHouse(dt);
+  stepChests(dt);
   stepTidy(dt, t);
   stepMount(dt, t);
+  stepEgg(dt);
   if (P.mt) seat(hero.g);
   stepDuo(dt, t);
   stepFarm(dt);

@@ -1763,22 +1763,29 @@ const hasDeco = (id) => !!S.deco[id] || id == 'w0' || id == 'g0' || !!S.mk.f[id]
 // ---- 部屋 ----
 const walls = [];
 const roomTex = [];
-let floorQ;
-const HW = 6,
-  HD = 5; // 部屋の半分の大きさ
-const SIDES = [
-  // [はば, x, z, 向き] かべかけは、この番号+1 で覚える
-  [12, 0, -5, 0],
-  [10, -6, 0, Math.PI / 2],
-  [10, 6, 0, -Math.PI / 2],
-  [12, 0, 5, Math.PI],
-];
+let floorQ,
+  dressed = '';
+let HW = 6,
+  HD = 5; // 部屋の半分の大きさ。増築で変わる
+const SIDES = []; // [はば, x, z, 向き] かべかけは、この番号+1 で覚える
+function setRoom(n) {
+  const [, w, d] = LV[S.homes[n].lv];
+  if (w == HW && walls.length) return;
+  HW = w;
+  HD = d;
+  buildRoom();
+  dressed = '';
+}
 function buildRoom() {
-  roomM = new T.Group();
-  roomM.add(mesh(box(12, 0.18, 10), '#b98a60', [0, -0.1, 0]));
-  const fg = new T.PlaneGeometry(12, 10).rotateX(-Math.PI / 2),
+  SIDES.splice(0, 4, [HW * 2, 0, -HD, 0], [HD * 2, -HW, 0, Math.PI / 2], [HD * 2, HW, 0, -Math.PI / 2], [HW * 2, 0, HD, Math.PI]);
+  if (!roomM) place((roomM = new T.Group()), HOME.x, roomY, HOME.z), (roomM.visible = false);
+  roomM.traverse((o) => o.geometry?.dispose());
+  roomM.clear();
+  walls.length = 0;
+  roomM.add(mesh(box(HW * 2, 0.18, HD * 2), '#b98a60', [0, -0.1, 0]));
+  const fg = new T.PlaneGeometry(HW * 2, HD * 2).rotateX(-Math.PI / 2),
     fu = fg.attributes.uv;
-  for (let i = 0; i < fu.count; i++) fu.setXY(i, fu.getX(i) * 6, fu.getY(i) * 5);
+  for (let i = 0; i < fu.count; i++) fu.setXY(i, fu.getX(i) * HW, fu.getY(i) * HD);
   floorQ = new T.Mesh(fg, new T.MeshStandardMaterial({ roughness: 0.95 }));
   floorQ.receiveShadow = true;
   roomM.add(floorQ);
@@ -1794,6 +1801,8 @@ function buildRoom() {
     dado.position.set(0, -1.75, 0.02);
     const glass = M_('#bfeaff', { e: 0.7, ec: '#9fd8ff' }),
       fr = '#b98a60',
+      wa = new T.Group(),
+      wb = new T.Group(),
       a = new T.Group(),
       b = new T.Group(),
       pane = new T.Mesh(new T.CircleGeometry(0.85, 28), glass);
@@ -1817,16 +1826,23 @@ function buildRoom() {
       mesh(box(0.07, 1.5, 0.06), fr, [0, 0, 0.05]),
       mesh(box(2.2, 0.07, 0.06), fr, [0, 0, 0.05]),
     );
-    m.add(dado, a, b);
-    m.userData = { x, z, nx: Math.sin(ry), nz: Math.cos(ry), dado, wins: [a, b] };
+    // 広い壁には、窓を2つならべる
+    for (const px of w > 12 ? [-w / 4, w / 4] : [0])
+      for (const [g_, o] of [
+        [wa, a],
+        [wb, b],
+      ]) {
+        const c = o.clone();
+        c.position.x = px;
+        g_.add(c);
+      }
+    m.add(dado, wa, wb);
+    m.userData = { x, z, nx: Math.sin(ry), nz: Math.cos(ry), dado, wins: [wa, wb] };
     walls.push(m);
     roomM.add(m);
   }
-  roomM.add(mesh(box(1.5, 0.05, 1), '#e8765a', [0, 0.03, 4.3]));
-  place(roomM, HOME.x, roomY, HOME.z);
-  roomM.visible = false;
+  roomM.add(mesh(box(1.5, 0.05, 1), '#e8765a', [0, 0.03, HD - 0.7]));
 }
-let dressed = '';
 function dressRoom(n) {
   const h = S.homes[n],
     key = JSON.stringify([h.wall, h.floor, h.win, S.mk.f[h.wall]?.d, S.mk.f[h.wall]?.c, S.mk.f[h.floor]?.d, S.mk.f[h.floor]?.c]);
@@ -1910,40 +1926,156 @@ function furnBatch(n, room, side) {
   return m;
 }
 
-// ---- 家具をおく ----
+// ---- 家具をおく ---- 上からながめて、ゆびで ひっぱって うごかす
 let placing = null;
 const WALLH = [1.3, 2.1, 2.9];
 function startPlace(k, old) {
   const h = curHome();
   closePanel();
   if (h < 0) return;
+  const F = FURN[k],
+    H = HOMES[h],
+    fx = Math.sin(P.yaw),
+    fz = Math.cos(P.yaw),
+    d = F.small ? 1.35 : 1.5 + (F[2] || 0.5);
   placing = {
     k,
     h,
     v: old?.v || 0,
-    y: old?.w
-      ? Math.max(
-          0,
-          WALLH.findIndex((y) => Math.abs(y - old.y) < 0.1),
-        )
-      : 1,
     r: old?.r ?? Math.round((P.yaw + Math.PI) / (Math.PI / 4)) * (Math.PI / 4),
+    x: old?.x ?? P.pos.x + fx * d - H.x,
+    z: old?.z ?? P.pos.z + fz * d - H.z,
+    y: old?.w ? old.y : WALLH[1],
+    w: old?.w || (Math.abs(fx) > Math.abs(fz) ? (fx < 0 ? 2 : 3) : fz < 0 ? 1 : 4),
     old,
     m: null,
+    aim: V3(P.pos.x, P.pos.y + 1, P.pos.z),
+    cam: tidy ? null : [Cam.dist, Cam.pitch],
   };
+  if (!tidy) {
+    Cam.dist = Math.max(Cam.dist, (VH > VW * 1.2 ? 15 : P.room ? 11.5 : 12.5) * (P.room ? HW / 6 : 1));
+    Cam.pitch = F.wall ? Math.max(Cam.pitch, 0.5) : Math.max(Cam.pitch, 0.85);
+    Cam.zoom = 0;
+  }
+  In.jump = 0;
+  dropStick();
+  document.body.classList.add('placing');
   ghost();
   $('#place2').hidden = false;
-  $('#tintb').hidden = !!FURN[k].mine;
-  $('#highb').hidden = !FURN[k].wall;
-  $('#turn').hidden = !!FURN[k].wall;
+  $('#tintb').hidden = !!F.mine;
+  $('#highb').hidden = true;
+  $('#turn').hidden = !!F.wall;
   toast(
-    FURN[k].wall ? 'かべのほうを向いて「おく」' : FURN[k].small ? 'つくえや たなの上にも おけるよ' : '歩いて場所をきめて「おく」',
+    F.wall && !P.room
+      ? 'かべかけは、おうちの中でかざれるよ'
+      : (touch ? 'ゆび' : 'マウス') +
+          'で ひっぱって うごかせるよ。' +
+          (F.wall ? 'かべ' : F.small ? 'つくえや ゆか' : 'ゆか') +
+          'をタップしても OK',
   );
+}
+const turnPlace = () => placing && !FURN[placing.k].wall && ((placing.r += Math.PI / 4), Snd.play('ui'));
+const rayC = new T.Raycaster();
+const rayAt = (x, y) => (rayC.setFromCamera(new T.Vector2((x / VW) * 2 - 1, 1 - (y / VH) * 2), cam), rayC.ray);
+// 画面の点が、ゆか（つくえの上）や かべの どこにあたるか
+function spotAt(sx, sy) {
+  const p = placing,
+    H = HOMES[p.h],
+    R = rayAt(sx, sy),
+    o = R.origin,
+    d = R.direction,
+    Y = oy(p.h, P.room);
+  if (FURN[p.k].wall) {
+    let b = null;
+    if (P.room)
+      SIDES.forEach(([w, wx, wz], i) => {
+        if (!walls[i].visible) return;
+        const t = wx ? (H.x + wx - o.x) / d.x : (H.z + wz - o.z) / d.z;
+        if (!(t > 0)) return;
+        const a = wx ? o.z + d.z * t - H.z : o.x + d.x * t - H.x,
+          y = o.y + d.y * t - Y,
+          far = Math.max(0, Math.abs(a) - w / 2) + Math.max(0, y - 4.4) + Math.max(0, -y); // かべから どれだけ外れたか
+        if (!b || far < b.far) b = { far, w: i + 1, a, y };
+      });
+    return b;
+  }
+  const at = (y) => {
+    const t = (Y + y - o.y) / d.y;
+    return t > 0 && t < 80 ? { x: o.x + d.x * t - H.x, z: o.z + d.z * t - H.z } : null;
+  };
+  if (FURN[p.k].small)
+    for (const y of [...new Set(S.homes[p.h].items.map((f) => FURN[f.k]?.surf || 0))].sort((a, b) => b - a)) {
+      const q = y && at(y);
+      if (q && surfAt(p.h, P.room, q.x, q.z) == y) return q;
+    }
+  return at(0);
+}
+function moveTo(q, off) {
+  const p = placing;
+  if (!q) return;
+  if (q.w) {
+    const [w, wx, wz] = SIDES[q.w - 1],
+      lim = w / 2 - 0.75,
+      a = clamp(q.a + (off && off.w == q.w ? off.a : 0), -lim, lim);
+    p.w = q.w;
+    p.x = wx || a;
+    p.z = wz || a;
+    p.y = clamp(q.y + (off && off.w == q.w ? off.y : 0), 0.9, 3.5);
+  } else {
+    p.x = q.x + (off?.x || 0);
+    p.z = q.z + (off?.z || 0);
+  }
+}
+// さわったところが、いま置いている家具の上か
+function onGhost(m, x, y) {
+  const g = m.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const c = g.boundingSphere.center.clone().applyMatrix4(m.matrixWorld),
+    d = c.distanceTo(cam.position),
+    r = (g.boundingSphere.radius / (d * Math.tan((cam.fov * Math.PI) / 360))) * VH * 0.5;
+  c.project(cam);
+  return c.z < 1 && hyp((c.x * 0.5 + 0.5) * VW - x, (0.5 - c.y * 0.5) * VH - y) < clamp(r, 44, 170);
+}
+// 家具をつかむ。つかめたら true
+function grabFurn(x, y) {
+  if (tidy && !placing && tidy.sel && tidy.m && onGhost(tidy.m, x, y)) moveFurn();
+  else if (!placing || !onGhost(placing.m, x, y)) return false;
+  const p = placing,
+    q = spotAt(x, y);
+  p.off = !q ? null : q.w ? { w: q.w, a: (SIDES[q.w - 1][1] ? p.z : p.x) - q.a, y: p.y - q.y } : { x: p.x - q.x, z: p.z - q.z };
+  if (p.off && q.w && q.w != p.w) p.off = null;
+  p.drag = 1;
+  Snd.play('ui');
+  return true;
+}
+const dragFurn = (x, y) => placing?.drag && moveTo(spotAt(x, y), placing.off);
+const dropFurn = () => placing && (placing.drag = 0);
+function tapPlace(x, y) {
+  if (onGhost(placing.m, x, y)) return;
+  moveTo(spotAt(x, y));
+  Snd.play('pearl');
+}
+// 画面から見た 左右・前後に 少しだけうごかす
+function nudge(ix, iy, d) {
+  const p = placing;
+  if (!p) return;
+  const q = Math.round(Cam.yaw / (Math.PI / 2)) * (Math.PI / 2),
+    c = Math.round(Math.cos(q)),
+    s = Math.round(Math.sin(q));
+  if (FURN[p.k].wall) {
+    const [w, wx, , ry] = SIDES[p.w - 1],
+      k = Math.round(wx ? -Math.sin(ry) : Math.cos(ry)),
+      a = (wx ? p.z : p.x) + ix * d * k;
+    return moveTo({ w: p.w, a, y: p.y + iy * d });
+  }
+  p.x += (ix * c - iy * s) * d;
+  p.z += (-ix * s - iy * c) * d;
 }
 function ghost() {
   const p = placing;
   if (p.m) scene.remove(p.m), p.m.geometry.dispose();
-  p.m = new T.Mesh(furnGeo(p.k, p.v).clone(), M_('#ffffff', { v: 1, a: 0.75 }));
+  p.m = new T.Mesh(furnGeo(p.k, p.v).clone(), M_('#ffffff', { v: 1, a: 0.85 }));
+  p.m.castShadow = true;
   scene.add(p.m);
 }
 function nextTint() {
@@ -1961,13 +2093,13 @@ function endPlace(ok) {
     if (!p.ok) {
       Snd.play('no');
       return toast(
-        FURN[p.k].wall ? (P.room ? 'かべのほうを向いてね' : 'かべかけは、おうちの中でかざれるよ') : 'ここには おけないよ',
+        FURN[p.k].wall ? 'かべかけは、おうちの中でかざれるよ' : P.room ? 'ドアの前には おけないよ' : 'おうちや 表札に ぶつかるよ',
       );
     }
     home.own[p.k]--;
-    const f = { k: p.k, x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +p.a.toFixed(3), i: P.room ? 1 : 0 };
+    const f = { k: p.k, x: +p.fx.toFixed(2), z: +p.fz.toFixed(2), r: +p.a.toFixed(3), i: P.room ? 1 : 0 };
     if (p.up) f.y = +p.up.toFixed(2);
-    if (p.w) f.w = p.w;
+    if (FURN[p.k].wall) f.w = p.w;
     if (p.v) f.v = p.v;
     if (p.old?.c) Object.assign(f, { c: p.old.c, t: p.old.t }, p.old.u ? { u: 1 } : {}); // はたけの苗も いっしょにうごかす
     home.items.push(f);
@@ -1980,6 +2112,8 @@ function endPlace(ok) {
   scene.remove(p.m);
   p.m.geometry.dispose();
   placing = null;
+  document.body.classList.remove('placing');
+  if (p.cam) [Cam.dist, Cam.pitch] = p.cam;
   $('#place2').hidden = true;
   $('#tintb').textContent = 'いろ';
   if (ok || p.old) {
@@ -2011,46 +2145,63 @@ const settle = (n) => {
       else delete f.y;
     }
 };
-function stepPlace() {
+function stepPlace(dt) {
   const p = placing;
   if (!p) return;
   const F = FURN[p.k],
     H = HOMES[p.h],
-    d = F.small ? 1.35 : 1.5 + (F[2] || 0.5),
-    fx = Math.sin(P.yaw),
-    fz = Math.cos(P.yaw);
-  let x = P.pos.x + fx * d - H.x,
-    z = P.pos.z + fz * d - H.z;
+    kx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + GP[0].x,
+    ky = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + GP[0].y;
+  if (Math.abs(kx) + Math.abs(ky) > 0.2) nudge(kx, ky, dt * 2.4);
+  if (p.nud) {
+    p.nud.t += dt;
+    if (p.nud.t > 0.35) nudge(p.nud.x, p.nud.y, dt * 1.6);
+  }
+  let x = p.x,
+    z = p.z;
   p.a = p.r;
-  p.w = 0;
   p.up = 0;
+  p.ok = true;
   if (F.wall) {
     p.ok = !!P.room;
+    const [, wx, wz, ry] = SIDES[p.w - 1];
     if (P.room) {
-      const s = Math.abs(fx) > Math.abs(fz) ? (fx < 0 ? 1 : 2) : fz < 0 ? 0 : 3,
-        [w, wx, wz, ry] = SIDES[s],
-        lim = w / 2 - 0.75;
-      x = wx ? wx - Math.sign(wx) * 0.02 : clamp(P.pos.x - H.x + fx * 1.2, -lim, lim);
-      z = wz ? wz - Math.sign(wz) * 0.02 : clamp(P.pos.z - H.z + fz * 1.2, -lim, lim);
+      x = wx ? wx - Math.sign(wx) * 0.02 : clamp(x, 0.75 - HW, HW - 0.75);
+      z = wz ? wz - Math.sign(wz) * 0.02 : clamp(z, 0.75 - HD, HD - 0.75);
       p.a = ry;
-      p.w = s + 1;
-      p.up = WALLH[p.y];
+      p.up = p.y;
     }
   } else {
-    p.ok = P.room
-      ? Math.abs(x) < HW - 0.45 && Math.abs(z) < HD - 0.45 && !(Math.abs(x) < 1.2 && z > 3 && F[2])
-      : hyp(x, z) < 17.8 &&
-        hyp(x, z) > 3.6 &&
+    // 部屋や庭の外へは出ない
+    if (P.room) {
+      x = clamp(x, 0.5 - HW, HW - 0.5);
+      z = clamp(z, 0.5 - HD, HD - 0.5);
+      p.ok = !(Math.abs(x) < 1.2 && z > HD - 2 && F[2]);
+    } else {
+      const d = hyp(x, z) || 1,
+        k = clamp(d, 3.4, 17.7) / d;
+      x *= k;
+      z *= k;
+      p.ok =
         !(Math.abs(x) < 1.4 && z > 0 && z < 6 && F[2]) &&
-        hyp(x - SIGN.x, z - SIGN.z) > 1.1;
+        hyp(x - SIGN.x, z - SIGN.z) > 1.1 &&
+        houseCircles(S.homes[p.h]).every(([a, b, r]) => hyp(x - a, z - b) > r + 0.5);
+    }
+    if (!p.drag) (p.x = x), (p.z = z);
     if (F.small) p.up = surfAt(p.h, P.room, x, z);
   }
-  p.x = x;
-  p.z = z;
-  p.m.position.set(H.x + x, oy(p.h, P.room) + p.up, H.z + z);
+  const bad = p.ok ? 0 : 1;
+  p.m.position.set(H.x + x, oy(p.h, P.room) + p.up + (p.drag && !F.wall ? 0.08 : 0), H.z + z);
   p.m.rotation.y = p.a;
-  p.m.scale.setScalar(p.ok ? 1 : 0.8 + Math.sin(U.time.value * 12) * 0.05);
-  if (!P.room && hyp(P.pos.x - H.x, P.pos.z - H.z) > 24) endPlace(0);
+  p.m.material.color.setRGB(1, 1 - bad * 0.6, 1 - bad * 0.6);
+  // 庭では、家具が画面のはしへ行ったらカメラもついていく
+  if (P.room) p.aim.set(H.x, roomY + 0.6, H.z);
+  else if (!p.drag) {
+    const v = p.m.position.clone().project(cam);
+    if (Math.abs(v.x) > 0.55 || Math.abs(v.y) > 0.5) p.aim.lerp(p.m.position, Math.min(1, dt * 2.5));
+  }
+  p.fx = x;
+  p.fz = z;
 }
 
 // ---- かたづけモード ---- 部屋や庭の家具を、じかにさわってえらぶ
@@ -2061,7 +2212,7 @@ function startTidy() {
   if (n < 0) return;
   closePanel();
   tidy = { n, room: P.room, sel: null, m: null, undo: [], dist: Cam.dist, pitch: Cam.pitch };
-  Cam.dist = Math.max(Cam.dist, VH > VW * 1.6 ? 15 : P.room ? 10 : 12);
+  Cam.dist = Math.max(Cam.dist, (VH > VW * 1.6 ? 15 : P.room ? 10 : 12) * (P.room ? HW / 6 : 1));
   document.body.classList.add('tidying');
   Cam.pitch = Math.max(Cam.pitch, 0.5);
   Cam.zoom = 0;
@@ -2092,7 +2243,7 @@ function drawTidy() {
   $('#tmsg').textContent = f
     ? ''
     : S.homes[tidy.n].items.some((i) => !i.i == !tidy.room)
-      ? 'かたづけたい家具を タップしてね'
+      ? '家具をタップすると えらべるよ'
       : 'ここには なにも置いていないよ';
   $('#tmsg').hidden = !!f;
   for (const q of ['#tput', '#tmove']) $(q).hidden = !f;
@@ -2236,14 +2387,13 @@ function stepTidy(dt, t) {
 }
 
 // ---- もようがえの画面 ----
-const HMAX = 120;
 let hTab = 'seat';
 function homePanel(b) {
   const n = curHome(),
     h = S.homes[n];
   if (!h) return closePanel();
   const cnt = h.items.length,
-    tabs = { ...CATS, wallf: 'かべとゆか', house: 'おうち', put: 'おいたもの' };
+    tabs = { ...CATS, wallf: 'かべとゆか', house: '増改築', put: 'おいたもの' };
   let body = '';
   if (CATS[hTab]) {
     const L = Object.entries(FURN).filter(([k, f]) =>
@@ -2255,7 +2405,7 @@ function homePanel(b) {
     body += `<div class="grid">${L.map(([k, f]) => {
       const got = k in h.own || h.items.some((i) => i.k == k),
         lock = f.cat == 'prize' && !got;
-      return `<div class="it ${lock ? 'bk no' : ''}"><canvas data-u="${k}" width="160" height="160"></canvas><b>${lock ? '？？？' : esc(f[0])}</b>${h.own[k] ? `<button class="mini" data-put="${k}">おく（${h.own[k]}）</button>` : ''}${f[1] ? `<button class="mini buy" data-buy="${k}" ${S.pearls < f[1] ? 'disabled' : ''}><i class="pl"></i>${f[1]}で買う</button>` : ''}</div>`;
+      return `<div class="it ${lock ? 'bk no' : ''}"><canvas data-u="${k}" width="160" height="160"></canvas>${f.mine ? nameBox('f', k) : `<b>${lock ? '？？？' : esc(f[0])}</b>`}${h.own[k] ? `<button class="mini" data-put="${k}">おく（${h.own[k]}）</button>` : ''}${f[1] ? `<button class="mini buy" data-buy="${k}" ${S.pearls < f[1] ? 'disabled' : ''}><i class="pl"></i>${f[1]}で買う</button>` : ''}</div>`;
     }).join('')}</div>`;
   } else if (hTab == 'wallf') {
     const g = (T_, f, cur) =>
@@ -2268,7 +2418,7 @@ function homePanel(b) {
         .join('')}</div>`;
     body = `<p>1回買うと、2けんのおうちで 何度でも使えます。クラフト屋さんで、自分でかくこともできます。</p><h2>かべがみ</h2>${g(WALLS, 0, h.wall)}<h2>ゆか</h2>${g(FLOORS, 1, h.floor)}<h2>まど</h2><div class="slots">${WINS.map((t, i) => `<button data-win="${i}" aria-pressed="${h.win == i}">${t}</button>`).join('')}</div>`;
   } else if (hTab == 'house')
-    body = `<div class="row"><label for="hname">表札</label><input id="hname" type="text" maxlength="8" placeholder="なまえ（8文字まで）" value="${esc(h.name)}" autocomplete="off"></div><p>やねの色</p><div class="slots">${ROOFS.map(([t, c], i) => `<button data-r="${i}" aria-pressed="${h.roof == i}"><i class="dot" style="background:${c}"></i>${t}</button>`).join('')}</div>`;
+    body = `<div class="row"><label for="hname">表札</label><input id="hname" type="text" maxlength="${HNAME}" placeholder="れい：うぱのおうち（${HNAME}文字まで）" value="${esc(h.name)}" autocomplete="off"></div><p>入れた名前が、表札・地図・ワープに そのまま出ます。</p>${housePanel(h)}`;
   else {
     // いま立っている所から近い順
     const L = h.items
@@ -2278,7 +2428,7 @@ function homePanel(b) {
       ? `<p>うぱの近くにあるものから ならんでいます。</p>${L.map(([f, i]) => `<div class="q row pt"><canvas data-u="${f.k}" width="160" height="160"></canvas><span>${esc(FURN[f.k][0])}<small>${f.i ? 'へや' : 'にわ'}${f.v ? '・' + TINTS[f.v] : ''}</small></span><span class="bs">${!f.i == !P.room ? `<button class="mini" data-mv="${i}">うごかす</button>` : ''}<button class="mini" data-del="${i}">しまう</button></span></div>`).join('')}<button class="btn sub" id="alldel">ぜんぶ しまう</button>`
       : '<p>まだ なにも置いていません。</p>';
   }
-  b.innerHTML = `<h2>${esc(hOf(n))}の もようがえ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>おいたもの ${cnt} / ${HMAX}</span></div>${cnt ? '<button class="btn" id="tidyb">部屋を見ながら かたづける</button>' : ''}<div class="slots">${Object.entries(
+  b.innerHTML = `<h2>${esc(hOf(n))}の もようがえ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>おいたもの ${cnt} / ${HCAP(h)}</span></div>${cnt ? '<button class="btn" id="tidyb">部屋を見ながら うごかす・かたづける</button>' : ''}<div class="slots">${Object.entries(
     tabs,
   )
     .map(([k, t]) => `<button data-h="${k}" aria-pressed="${hTab == k}">${t}</button>`)
@@ -2305,6 +2455,7 @@ function homePanel(b) {
     $('#pb').scrollTop = 0;
   });
   on('[data-r]', (d) => ((h.roof = +d.r), done()));
+  bindHouse(on, h, n, done);
   on('[data-win]', (d) => ((h.win = +d.win), done()));
   on('[data-w]', (d) => {
     const f = +d.f,
@@ -2326,7 +2477,7 @@ function homePanel(b) {
     save(1);
     redraw();
   });
-  on('[data-put]', (d) => (cnt >= HMAX ? toast('もう いっぱいだよ') : startPlace(d.put)));
+  on('[data-put]', (d) => (cnt >= HCAP(h) ? toast('もう いっぱいだよ') : startPlace(d.put)));
   on('[data-del]', (d) => (back(+d.del), done()));
   on('#tidyb', startTidy);
   on('[data-mv]', (d) => {
@@ -2343,11 +2494,14 @@ function homePanel(b) {
   });
   const nm = $('#hname');
   if (nm) {
-    nm.onchange = () => ((h.name = cleanName(nm.value, 8)), done());
-    nm.onkeydown = (e) => e.key == 'Enter' && !e.isComposing && nm.blur();
+    nm.onchange = () => ((h.name = cleanName(nm.value, HNAME)), done());
+    // onkeydown は false を返すとキー入力が取り消されるので、値を返さない
+    nm.onkeydown = (e) => {
+      if (e.key == 'Enter' && !e.isComposing) nm.blur();
+    };
     nm.onblur = () => scrollTo(0, 0);
   }
   for (const c of b.querySelectorAll('[data-sw]'))
     c.getContext('2d').drawImage(swatch(c.dataset.sw, +c.dataset.f), 0, 0, 160, 160);
-  thumbQ = [...b.querySelectorAll('[data-u]')];
+  thumbQ = [...b.querySelectorAll('[data-u],[data-hq]')];
 }

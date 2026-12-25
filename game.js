@@ -12,6 +12,7 @@ const KEY = 'upa-adventure-v1',
     abil: {},
     q: {},
     chest: {},
+    ct: {},
     way: { 0: 1 },
     pos: null,
     time: 0.16,
@@ -57,6 +58,7 @@ function clean(o) {
     f.board = { k: b.k, n: int(b.n, 1, 20, 5), pay: int(b.pay, 0, 500, 20), seed: int(b.seed, 0, 1e9, 1) };
   else delete f.q.board;
   f.chest = flags(o.chest);
+  cleanChest(f, o, obj);
   f.way = { 0: 1, ...flags(o.way) };
   if (Array.isArray(o.pos) && o.pos.length == 3 && o.pos.every((v) => typeof v == 'number' && isFinite(v)))
     f.pos = [clamp(o.pos[0], -950, 950), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
@@ -1538,14 +1540,7 @@ function findNear() {
   for (const h of chests)
     if (!S.chest[h.i])
       c(D(h.x, h.y, h.z) + 0.3, 'たからばこをあける', () => {
-        S.chest[h.i] = 1;
-        Snd.play('win');
-        puff(V3(h.x, h.y + 0.8, h.z), 30, ['#ffe27a', '#fff', '#ffb8d8'], { s: 3, vy: 5 });
-        S.pearls += h.amt;
-        toast('しんじゅ +' + h.amt);
-        if (h.it) giveItem(h.it);
-        hud();
-        save(1);
+        openChest(h);
       });
   for (const id of active()) {
     const q = Q(id);
@@ -1569,7 +1564,7 @@ function findNear() {
 // ---- 動き ----
 function stepPlayer(dt, t) {
   if (P.ride) return stepRide(dt, t);
-  const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home';
+  const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home' || placing;
   let ix = 0,
     iy = 0;
   if (!busy) {
@@ -1592,14 +1587,16 @@ function stepPlayer(dt, t) {
   P.cold = cold;
   if (hot && !P.hot) toast('あつくて うまく歩けない… ひんやりする力が必要みたい');
   P.hot = hot;
+  const dvk = S.abil.dive && !busy && (K.KeyC || K.ControlLeft || In.dive || GP[0].dive);
+  mountDive(dvk);
   const g0 = footing(p.x, p.z, p.y),
     wasSwim = P.swim;
   P.swim = g0 < -0.85 && p.y < -0.35;
   const hold = !busy && (K.Space || In.held || GP[0].a);
   let sp = P.swim ? (dash ? 11.5 : 7) : P.glide ? 12.5 : dash ? 14.5 : 7.8;
-  P.surf = !!(P.swim && dash && S.abil.surf && p.y > -1.1 && !K.KeyC && !In.dive);
+  P.surf = !!(P.swim && !P.mt && dash && S.abil.surf && p.y > -1.1 && !K.KeyC && !In.dive);
   if (P.surf) sp = 22;
-  if (P.mt) sp = overWater() && p.y < 2 ? P.mt.d.w : P.mt.d.sp;
+  if (P.mt) sp = P.mt.deep ? P.mt.d.deep : gallop(dt, mag);
   else {
     if (cold || hot) sp *= 0.32;
     if (P.swim && fxOn('swim')) sp *= 1.45;
@@ -1628,7 +1625,8 @@ function stepPlayer(dt, t) {
   In.jump -= dt;
   P.glide = false;
   if (P.swim) {
-    const dv = S.abil.dive && !busy && (K.KeyC || K.ControlLeft || In.dive || GP[0].dive);
+    const dv = dvk,
+      vs = P.mt ? 2.3 : 1;
     if (!S.abil.dive && !busy && K.KeyC && !P.noDive) {
       P.noDive = 1;
       toast('まだ深くもぐれない。湖のケロが知っているかも');
@@ -1641,13 +1639,14 @@ function stepPlayer(dt, t) {
     }
     const surf = p.y > -1.1;
     let ty = 0;
-    if (dv) ty = -6;
-    else if (hold && !surf) ty = 6;
+    if (dv) ty = -6 * vs;
+    else if (hold && !surf) ty = 6 * vs;
     else if (surf) ty = (-0.52 + Math.sin(t * 2) * 0.04 - p.y) * 6;
     v.y = lerp(v.y, ty, 1 - Math.exp(-dt * 6));
     if (want && surf && !dv) {
-      v.y = 9.2;
-      p.y = -0.3;
+      v.y = P.mt ? 13 : 9.2;
+      p.y = P.mt ? 0.2 : -0.3;
+      if (P.mt) P.mt.deep = P.air = 0;
       In.jump = 0;
       Snd.play('splash');
       puff(V3(p.x, 0, p.z), 14, ['#fff', '#bdf3ff'], { s: 2.5, vy: 4, g: 10 });
@@ -1663,14 +1662,20 @@ function stepPlayer(dt, t) {
       hero.sqv = 3.2;
       Snd.play('jump');
       puff(p, 7, ['#fff', '#e9e2cf'], { s: 1.6, vy: 0.8 });
-    } else if (want && S.abil.dbl && !P.mt?.d.fly && P.jumps < (S.abil.cjump ? 3 : 2) && P.air > 0.13) {
+    } else if (
+      want &&
+      (S.abil.dbl || P.mt?.d.n) &&
+      !P.mt?.d.fly &&
+      P.jumps < (P.mt?.d.n || (S.abil.cjump ? 3 : 2)) &&
+      P.air > 0.13
+    ) {
       v.y = 10 * ju;
       P.jumps = Math.max(P.jumps, 1) + 1;
       if (P.jumps == 3) puff(p, 18, ['#ffffff', '#e6eeff'], { s: 2.6, vy: 0.2, y: 0.1, sz: 0.45, g: 0, l: 1 });
       In.jump = 0;
       hero.sqv = 3.5;
       Snd.play('dbl');
-      puff(p, 14, ['#8be8ff', '#fff'], { s: 2.4, vy: 0.5, y: 0.2 });
+      puff(p, 14, P.mt?.d.n ? ['#ffb14a', '#ff6a5a', '#fff0b8'] : ['#8be8ff', '#fff'], { s: 2.4, vy: 0.5, y: 0.2 });
     }
     v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * dt;
     if (S.abil.glide && hold && v.y < 0 && !P.ground && P.air > 0.2) {
@@ -1679,10 +1684,11 @@ function stepPlayer(dt, t) {
     }
     v.y = Math.max(v.y, -32);
   }
-  if (P.mt?.d.fly && !P.ground && P.air > 0.12) {
+  if (P.mt?.d.fly && !P.swim && !P.ground && P.air > 0.12) {
     v.y = hold ? lerp(v.y, 9, 1 - Math.exp(-dt * 4)) : Math.max(v.y, -3.4);
     if (p.y > CEIL) v.y = Math.min(v.y, 0);
   }
+  if (P.mt?.d.n && p.y > CEIL) v.y = Math.min(v.y, 0);
   if (P.glide || (P.air > 0.1 && S.abil.glide && hold))
     for (const d of drafts)
       if (hyp(p.x - d.x, p.z - d.z) < d.r + 0.6 && p.y > d.y - 2 && p.y < d.top) {
@@ -1696,8 +1702,8 @@ function stepPlayer(dt, t) {
   const ed = hyp(nx, nz);
   if (P.room) {
     const h = HOMES[P.room - 1];
-    nx = h.x + clamp(nx - h.x, -5.5, 5.5);
-    nz = h.z + clamp(nz - h.z, -4.5, 4.5);
+    nx = h.x + clamp(nx - h.x, 0.5 - HW, HW - 0.5);
+    nz = h.z + clamp(nz - h.z, 0.5 - HD, HD - 0.5);
   } else if (seaOpen()) {
     nx = clamp(nx, -940, 940);
     nz = clamp(nz, -940, 940);
@@ -1742,7 +1748,7 @@ function stepPlayer(dt, t) {
   p.y += v.y * dt;
   const was = P.ground,
     minY = P.swim ? g + 0.12 : g;
-  if (p.y <= minY || (was && !P.swim && v.y <= 0 && p.y - g < 0.45)) {
+  if (p.y <= minY || (was && !P.swim && v.y <= 0 && p.y - g < (P.mt ? 1.1 : 0.45))) {
     if (!was && !P.swim) {
       if (v.y < -7) {
         hero.sqv = -Math.min(5, -v.y * 0.28);
@@ -1787,7 +1793,7 @@ function stepPlayer(dt, t) {
   hero.animate(dt, {
     speed: P.surf || P.mt ? 0 : P.swim ? hs / 9 : hs / 8.5,
     air: !P.ground && !P.swim && P.air > 0.08 && !P.mt,
-    swim: P.swim && !P.surf,
+    swim: P.swim && !P.surf && !P.mt,
     glide: P.glide,
     dance: P.dance > 0,
     vy: v.y,
@@ -1819,6 +1825,7 @@ function stepPlayer(dt, t) {
         q.off = 0;
       }
     } else if (
+      (P.mt?.d.nose && hyp(q.x - p.x, q.z - p.z) < P.mt.d.nose && Math.abs(q.y - p.y) < 9) ||
       (Math.abs(q.x - p.x) < 1.6 && Math.abs(q.z - p.z) < 1.6 && Math.abs(q.y - p.y - 0.6) < 1.7 && G.playing) ||
       p2near(q.x, q.y - 0.6, q.z, 1.7)
     ) {
@@ -1927,7 +1934,7 @@ function stepCam(dt, snap) {
     Cam.pitch = lerp(Cam.pitch, 0.12, Math.min(1, dt * 5));
     if (Math.abs(d) < 0.02) Cam.zoom = 0;
   }
-  const want = sh
+  let want = sh
     ? 4.1
     : !G.playing
       ? 5.2
@@ -1944,8 +1951,18 @@ function stepCam(dt, snap) {
                 : two
                   ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
                   : Cam.dist;
+  if (showHouse()) want = VH > VW ? 21 : 17;
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
   _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? 2.3 : 1.35), p.z);
+  const hv = showHouse();
+  if (hv != !!Cam.hv) {
+    // 増改築の画面: 家を正面から見て、閉じたらもとの向きへ
+    if (hv) (Cam.hv = [Cam.yaw, Cam.pitch]), (Cam.yaw = 0.42), (Cam.pitch = 0.2);
+    else ([Cam.yaw, Cam.pitch] = Cam.hv), (Cam.hv = null);
+  }
+  if (hv) _v.set(HOMES[curHome()].x, height(HOMES[curHome()].x, HOMES[curHome()].z) + 2.6, HOMES[curHome()].z);
+  else if (placing) _v.copy(placing.aim);
+  else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomY + 0.6, HOMES[tidy.n].z);
   if (two) _v.lerp(_s2.set(P2.pos.x, P2.pos.y + 1.35, P2.pos.z), 0.5);
   if (snap) Cam.at.copy(_v), (Cam.d = want);
   else {
@@ -1963,7 +1980,7 @@ function stepCam(dt, snap) {
     const q = (i / 8) * D,
       y = Cam.at.y + dy * q,
       h = height(Cam.at.x + dx * q, Cam.at.z + dz * q);
-    if (y < h + 0.25) {
+    if (y < h + 0.25 || inHouse(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
       D = Math.max(1.6, q - D / 8);
       break;
     }
@@ -2182,7 +2199,9 @@ function drawPanel() {
           const o = S.items[k];
           return `<button class="it" data-i="${k}" ${(!shop && !o) || (shop && o) ? 'disabled' : ''} aria-pressed="${shop ? tryId == k : S.eq[i.s] == k}"><canvas data-t="${k}" width="160" height="160"></canvas>${!shop && !o ? '？？？' : esc(i.n)}${shop ? `<em>${o ? 'もっている' : 'しんじゅ' + i.price}</em>` : !o && i.price ? '<em>おみせ</em>' : ''}</button>`;
         },
-      ).join('')}</div>`;
+      ).join(
+        '',
+      )}</div>${!shop && ITEMS[S.eq[wslot]]?.mine ? `<div class="row"><label>なまえ</label>${nameBox('w', S.eq[wslot])}</div>` : ''}`;
     if (shop) for (const c of b.querySelectorAll('.it:disabled canvas')) c.style.filter = 'none';
     for (const s of b.querySelectorAll('[data-s]'))
       s.onclick = () => {
@@ -2434,7 +2453,7 @@ function stepThumb() {
   const c = thumbQ.shift();
   if (!c) return;
   if (!thumbs) openThumbs();
-  if (c.dataset.x || c.dataset.u || c.dataset.y) return moreThumb(c);
+  if (c.dataset.x || c.dataset.hq || c.dataset.u || c.dataset.y) return moreThumb(c);
   const k = c.dataset.t;
   if (!thumbC[k]) {
     const { r, s, h, c: q } = thumbs,
@@ -2748,10 +2767,12 @@ function bindKeys() {
         ]();
         return;
       }
-      if (placing && ['KeyE', 'KeyR', 'KeyC', 'Escape'].includes(c)) {
-        if (c == 'KeyR') FURN[placing.k].wall ? (placing.y = (placing.y + 1) % 3) : (placing.r += Math.PI / 4);
+      if (placing) {
+        if (c == 'KeyR') turnPlace();
         else if (c == 'KeyC') nextTint();
-        else endPlace(c == 'KeyE');
+        else if (c == 'KeyE' || c == 'Enter') endPlace(1);
+        else if (c == 'Escape') endPlace(0);
+        else K[c] = 1;
         return;
       }
       if (P2.on && p2key(c)) {
@@ -2789,13 +2810,26 @@ function bindCanvas() {
       finger = e.pointerType != 'mouse';
     pt[e.pointerId] = { x, y, x0: x, y0: y, t: performance.now() };
     if (finger) setTouch(true);
-    if (P2.on && finger && !stick2 && !panel && !shoot && x > VW * 0.5 && x < VW * 0.78 && y > VH * 0.45) {
+    if ((placing || tidy) && Object.keys(pt).length == 1 && grabFurn(x, y)) {
+      pt[e.pointerId].furn = 1;
+      return;
+    }
+    if (P2.on && finger && !stick2 && !placing && !panel && !shoot && x > VW * 0.5 && x < VW * 0.78 && y > VH * 0.45) {
       const e2 = $('#stick2'),
         r = e2.offsetWidth / 2;
       stick2 = { id: e.pointerId, x, y, r };
       Object.assign(e2.style, { left: x - r + 'px', top: y - r + 'px', bottom: 'auto' });
     }
-    if (finger && !stick && !panel && !shoot && !P.fish && x < VW * (P2.on ? 0.3 : 0.45) && y > VH * (P2.on ? 0.45 : 0.35)) {
+    if (
+      finger &&
+      !stick &&
+      !placing &&
+      !panel &&
+      !shoot &&
+      !P.fish &&
+      x < VW * (P2.on ? 0.3 : 0.45) &&
+      y > VH * (P2.on ? 0.45 : 0.35)
+    ) {
       const r = pad.offsetWidth / 2;
       stick = { id: e.pointerId, x, y, r };
       Object.assign(pad.style, { left: x - r + 'px', top: y - r + 'px', bottom: 'auto' });
@@ -2809,6 +2843,7 @@ function bindCanvas() {
       dy = e.clientY - q.y;
     q.x = e.clientX;
     q.y = e.clientY;
+    if (q.furn) return void dragFurn(q.x, q.y);
     const two = stick2?.id == e.pointerId,
       sk = two ? stick2 : stick;
     if (sk?.id == e.pointerId) {
@@ -2829,7 +2864,7 @@ function bindCanvas() {
     if (fr.length > 1) {
       const [a, b] = fr.map((k) => pt[k]),
         d = hyp(a.x - b.x, a.y - b.y);
-      if (pinch) Cam.dist = clamp((Cam.dist * pinch) / d, shoot ? 2 : 3.5, 16);
+      if (pinch) Cam.dist = clamp((Cam.dist * pinch) / d, shoot ? 2 : 3.5, P.room ? 22 : 16);
       pinch = d;
       return;
     }
@@ -2843,6 +2878,7 @@ function bindCanvas() {
     const q = pt[e.pointerId];
     delete pt[e.pointerId];
     pinch = 0;
+    if (q?.furn) return void dropFurn();
     if (stick?.id == e.pointerId) dropStick();
     if (stick2?.id == e.pointerId) dropStick2();
     if (q && e.type == 'pointerup' && performance.now() - q.t < 350 && hyp(q.x - q.x0, q.y - q.y0) < 12) tap(q.x, q.y);
@@ -2853,7 +2889,7 @@ function bindCanvas() {
     'wheel',
     (e) => {
       e.preventDefault();
-      Cam.dist = clamp(Cam.dist * (1 + Math.sign(e.deltaY) * 0.1), shoot ? 2 : 3.5, 16);
+      Cam.dist = clamp(Cam.dist * (1 + Math.sign(e.deltaY) * 0.1), shoot ? 2 : 3.5, P.room ? 22 : 16);
     },
     { passive: false },
   );
@@ -2862,7 +2898,8 @@ function bindCanvas() {
 // 画面をかるくたたいたとき: 会話中なら先へすすみ、うぱにさわったらおどる
 function tap(x, y) {
   if (!G.playing || panel || shoot || P.fish) return;
-  if (tidy && !placing) return tapTidy(x, y);
+  if (placing) return tapPlace(x, y);
+  if (tidy) return tapTidy(x, y);
   if (talk.on) {
     if (!talk.choice) talk.next?.();
     return;
@@ -2907,6 +2944,15 @@ function bindButtons() {
     () => (In.dive = false),
   );
   bindDuo(hold);
+  bindNames();
+  for (const e of document.querySelectorAll('[data-nud]')) {
+    const [x, y] = e.dataset.nud.split(',').map(Number);
+    hold(
+      '#' + e.id,
+      () => placing && (nudge(x, y, 0.1), (placing.nud = { x, y, t: 0 })),
+      () => placing && (placing.nud = null),
+    );
+  }
   $('#mtb').onclick = mountKey;
   $('#bd').onclick = () => {
     In.dash = !In.dash;
@@ -2930,9 +2976,8 @@ function bindButtons() {
   $('#tcol').onclick = tintFurn;
   $('#tundo').onclick = undoTidy;
   $('#tend').onclick = endTidy;
-  $('#highb').onclick = () => placing && (placing.y = (placing.y + 1) % 3);
   $('#put').onclick = () => endPlace(1);
-  $('#turn').onclick = () => placing && (placing.r += Math.PI / 4);
+  $('#turn').onclick = turnPlace;
   $('#nput').onclick = () => endPlace(0);
   $('#snap').onclick = snap;
   $('#px').onclick = closePhoto;
@@ -3021,7 +3066,7 @@ function step(dt, draw = true) {
     if (!panel) drawMini();
     $('#place').textContent = P.room ? 'おうちのなか' : BIOME_NAME[P.biome];
     $('#heat').style.opacity = P.hot ? 1 : 0;
-    $('#bc').hidden = !(P.swim && S.abil.dive);
+    $('#bc').hidden = !canDive();
     $('#frost').style.opacity = P.cold ? 1 : 0;
     const r = $('#timer');
     r.hidden = !race && !ta;

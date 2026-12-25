@@ -202,7 +202,7 @@ function dig() {
       d < 7 ? 'ちかい！ すぐそばの はず…' : d < 12 ? 'あたたかいぞ… もうすこし' : 'ここじゃないみたい。まだ すこし遠い',
     );
   const n = S.tre.n++,
-    pay = 60 + ((n * 37) % 5) * 10;
+    pay = (60 + ((n * 37) % 5) * 10) * (P.mt?.d.nose ? 2 : 1);
   S.tre.seed++;
   S.tre.c = null;
   bottleT = 60;
@@ -238,20 +238,21 @@ function stepTreasure(dt, t) {
   }
   if (S.tre.c) {
     // ツチノコは、宝のにおいがわかる
-    if (P.mt?.k == 'x_tsuchi' && treDist() < 45 && (P.sniff = (P.sniff || 0) - dt) <= 0) {
-      P.sniff = 5;
+    if (P.mt?.d.nose && (P.sniff = (P.sniff || 0) - dt) <= 0) {
+      P.sniff = treDist() < 45 ? 5 : 9;
       const [x, z] = S.tre.c;
       toast(
         treDist() < 4
           ? 'くんくん… ここだ！'
           : 'くんくん… ' +
               DIR8[Math.round(((Math.atan2(x - P.pos.x, z - P.pos.z) + TAU) % TAU) / (Math.PI / 4)) % 8] +
-              'から においがする',
+              'から においがする' +
+              (treDist() > 45 ? `（あと ${Math.round(treDist() / 10) * 10}mくらい）` : ''),
       );
     }
     return;
   }
-  if ((bottleT -= dt) > 0) return;
+  if ((bottleT -= dt * (P.mt?.d.nose ? 3 : 1)) > 0) return;
   bottleT = 12;
   if (P.room || P.ride || bs || ta || race || panel || talk.on || !st('petals') || P.pos.y > 12) return;
   if (Math.random() < 0.4) spawnBottle();

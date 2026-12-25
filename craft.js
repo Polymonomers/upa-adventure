@@ -654,7 +654,7 @@ MORE.craft = (b) => {
               `<button class="q row" data-n="${k}" ${full ? 'disabled' : ''}><span><b>${t[0]}</b><small>${w ? '絵をかいて作る' : t[2]}</small></span><em class="pay"><i class="pl"></i>${t[1]}</em></button>`,
           )
           .join('')}`
-  }${ids.length ? `<h2>つくったもの</h2><div class="grid">${ids.map((k) => `<div class="it"><canvas data-${w ? 't' : isPat(M[k].t) ? `f="${+(M[k].t == 'floorp')}" data-sw` : 'u'}="${k}" width="160" height="160"></canvas><b>${esc(M[k].n)}</b><button class="mini" data-e="${k}">なおす</button><button class="mini" data-x="${k}">すてる</button></div>`).join('')}</div>` : ''}${w ? '<p>作った服は「きせかえ」で、いつでも着られます。</p>' : '<p>作った家具は、2けんのおうちに1つずつ とどきます。もっとほしいときは、おうちの「もようがえ」で買えます。</p>'}`;
+  }${ids.length ? `<h2>つくったもの</h2><div class="grid">${ids.map((k) => `<div class="it"><canvas data-${w ? 't' : isPat(M[k].t) ? `f="${+(M[k].t == 'floorp')}" data-sw` : 'u'}="${k}" width="160" height="160"></canvas>${nameBox(crTab, k)}<button class="mini" data-e="${k}">なおす</button><button class="mini" data-x="${k}">すてる</button></div>`).join('')}</div>` : ''}${w ? '<p>名前をさわると、いつでも変えられます。作った服は「きせかえ」で着られます。</p>' : '<p>名前をさわると、いつでも変えられます。作った家具は、2けんのおうちに1つずつ とどきます。もっとほしいときは、おうちの「もようがえ」で買えます。</p>'}`;
   const on = (q, f) => b.querySelectorAll(q).forEach((e) => (e.onclick = () => f(e.dataset, e)));
   on('[data-g]', (d) => {
     crTab = d.g;
@@ -701,6 +701,25 @@ MORE.craft = (b) => {
     c.getContext('2d').drawImage(swatch(c.dataset.sw, +c.dataset.f), 0, 0, 160, 160);
   thumbQ = [...b.querySelectorAll('[data-t],[data-u]')];
 };
+// 作品の名前。その場で書きかえられる
+const nameBox = (g, k) =>
+  `<input class="nm" data-nm="${k}" data-ng="${g}" type="text" maxlength="10" value="${esc(S.mk[g][k].n)}" aria-label="なまえ" autocomplete="off">`;
+function bindNames() {
+  const b = $('#pb');
+  b.addEventListener('keydown', (e) => e.key == 'Enter' && !e.isComposing && e.target.dataset?.nm && e.target.blur());
+  b.addEventListener('change', (e) => {
+    const { nm: k, ng: g } = e.target.dataset || {},
+      d = k && S.mk[g]?.[k];
+    if (!d) return;
+    d.n = e.target.value = cleanName(e.target.value, 10) || (g == 'w' ? CLOTH : CRAFT)[d.t][0];
+    if (g == 'w') ITEMS[k].n = d.n;
+    else if (FURN[k]) FURN[k][0] = d.n;
+    Snd.play('ui');
+    toast(`「${d.n}」に なったよ`);
+    save(1);
+    scrollTo(0, 0);
+  });
+}
 function mineChanged() {
   syncMine(1);
   wearAll();

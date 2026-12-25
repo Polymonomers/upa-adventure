@@ -73,8 +73,8 @@ function p2snap() {
   P2.pos.set(P.pos.x + Math.cos(P.yaw) * 1.5, P.pos.y + 0.2, P.pos.z - Math.sin(P.yaw) * 1.5);
   if (P.room) {
     const h = HOMES[P.room - 1];
-    P2.pos.x = clamp(P2.pos.x, h.x - 5.4, h.x + 5.4);
-    P2.pos.z = clamp(P2.pos.z, h.z - 4.4, h.z + 4.4);
+    P2.pos.x = clamp(P2.pos.x, h.x - HW + 0.6, h.x + HW - 0.6);
+    P2.pos.z = clamp(P2.pos.z, h.z - HD + 0.6, h.z + HD - 0.6);
   }
   P2.vel.set(0, 0, 0);
   P2.yaw = P.yaw;
@@ -317,8 +317,8 @@ function stepDuo(dt, t) {
     nz = p.z + v.z * dt;
   if (P.room) {
     const q = HOMES[P.room - 1];
-    nx = q.x + clamp(nx - q.x, -5.5, 5.5);
-    nz = q.z + clamp(nz - q.z, -4.5, 4.5);
+    nx = q.x + clamp(nx - q.x, 0.5 - HW, HW - 0.5);
+    nz = q.z + clamp(nz - q.z, 0.5 - HD, HD - 0.5);
   }
   [nx, nz] = p2push(nx, nz, p.y);
   const g1 = ground(nx, nz, p.y),
@@ -380,12 +380,12 @@ function duoUI() {
   const q = $('#prompt2');
   q.hidden = !P2.near || touch;
   if (P2.near) q.lastChild.textContent = P2.near.t;
-  $('#d1c').hidden = !(P.swim && S.abil.dive);
+  $('#d1c').hidden = !canDive();
   $('#d2c').hidden = !(P2.swim && S.abil.dive);
   $('#d1d').hidden = $('#d2d').hidden = !S.abil.dash;
 }
 // カメラは二人のまんなか。はなれるほど引く
-const duoCam = () => P2.on && !P.mt && !P.ride && !P.fish && !shoot && !dressing() && !talk.on && !P2.bub;
+const duoCam = () => P2.on && !placing && !tidy && !P.mt && !P.ride && !P.fish && !shoot && !dressing() && !talk.on && !P2.bub;
 const duoSep = () => hyp(P.pos.x - P2.pos.x, P.pos.z - P2.pos.z) + Math.abs(P.pos.y - P2.pos.y) * 0.8;
 
 // ---- 2人目のスティックとボタン ----

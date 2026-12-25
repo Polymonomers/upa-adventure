@@ -32,11 +32,13 @@ const CP = [
   [84, -58, 15, 4],
   [96, -46, 17, 5],
 ];
+CP.push([42, 62, 0, 14]); // そらの いずみ
 const CB = [
   // 橋: [x, z, 半分の長さ, 向き]
   [0, 39.6, 11.5, Math.PI / 2],
   [37, 0, 9, 0],
   [-37, 0, 9, 0],
+  [20.5, 62, 8.6, 0],
 ];
 const cp = (i, dx = 0, dz = 0) => [CLOUD.x + CP[i][0] + dx, CLOUD.y + CP[i][2], CLOUD.z + CP[i][1] + dz];
 WAYS.push(['雲の王国', CLOUD.x + 8, CLOUD.z + 16, 1, CLOUD.y]);
@@ -598,8 +600,8 @@ function buildSky() {
   const km = new T.Mesh(merge(K), M_('#ffffff', { v: 1, r: 0.7 }));
   km.castShadow = km.receiveShadow = true;
   skyG.add(km);
-  skyG.position.set(CLOUD.x, CLOUD.y, CLOUD.z);
-  // 雲の船
+  buildPond();
+  skyG.position.set(CLOUD.x, CLOUD.y, CLOUD.z); // 雲の船
   boat = new T.Mesh(
     merge([
       ...Array.from({ length: 11 }, (_, i) =>
