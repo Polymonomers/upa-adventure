@@ -30,6 +30,11 @@ function winMini() {
 function miniNear(c, D) {
   if (!dimOf(P.pos.x)) return;
   if (G.mini) return G.mini.near?.(c, D);
+  // はじめる前でも、かがみは まわせる（まわすと はじまる）
+  if (mir && st('u4') == 1 && !S.mini.u4)
+    mir.forEach((m) =>
+      c(D(m.position.x, m.position.y, m.position.z) - 0.6, 'かがみを まわす', () => (startMini('u4'), turnMir(m))),
+    );
   for (const id in MG)
     if (st(id)) {
       const p = MG[id].at();
@@ -364,11 +369,9 @@ const MIR = [
     [102, 18, 6],
     [84, 18, 5],
     [72, 6, 2],
-    [90, 32, -1],
-    [113, 30, -1],
   ],
   LSRC = [78, 44],
-  LGEM = [97, 6];
+  LGEM = [99.5, 6];
 let mir, beams;
 function buildMir() {
   const base = [
@@ -378,6 +381,9 @@ function buildMir() {
     head = [
       part(cyl(1, 1, 0.16, 28), { c: '#bfeaff', t: '#ffffff', p: [0, 2, 0.05], r: [Math.PI / 2, 0, 0] }),
       part(tor(1.02, 0.14, 8, 32), { c: '#d8b45a', t: '#ffe39a', p: [0, 2, 0] }),
+      // 足もとの大きな矢じるし: 光が とんでいく向き
+      part(box(0.55, 0.12, 1.7), { c: '#ff6f91', k: 1.2, p: [0, 0.5, 2] }),
+      part(cone(0.85, 1.3, 3), { c: '#ff6f91', k: 1.2, p: [0, 0.5, 3.4], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.16] }),
       part(cone(0.22, 0.6, 8), { c: '#ff6f91', p: [0, 3.3, 0.2], r: [Math.PI / 2, 0, 0] }),
     ];
   mir = MIR.map(([x, z, ok], i) => {
@@ -419,6 +425,11 @@ function buildMir() {
   });
 }
 // 光の道すじ。宝石にとどいたら true
+const turnMir = (m) => {
+  m.k = (m.k + 7) % 8;
+  Snd.play('pearl');
+  note_(330 + m.k * 40);
+};
 function traceBeam() {
   let [x, z] = LSRC,
     dir = 2,
@@ -447,29 +458,26 @@ function traceBeam() {
     if (hit == 'gem') ok = true;
     else if (hit && !seen.includes(hit)) seen.push(hit), (dir = mir[hit - 1].k), ([x, z] = MIR[hit - 1]);
   });
+  traceBeam.end = seen.length ? seen[seen.length - 1] - 1 : 0; // いま光が とまっている かがみ
   return ok;
 }
 function mirGame() {
-  toast('かがみを まわして、光を ピンクの矢じるしの向きへ はねかえそう！');
+  // もういちど遊ぶときは、向きを まぜなおす
+  if (traceBeam()) mir.forEach((m, i) => (m.k = MIR[i][2] < 0 ? m.k : (MIR[i][2] + 2 + ((Math.random() * 5) | 0)) % 8));
+  toast('かがみを まわして、光を ピンクの矢じるしの向きへ はねかえそう！ しるしの ついた かがみから まわしてね');
   const o = {
     tgt: null,
     txt: '',
     hint: 0,
     near(c, D) {
-      mir.forEach((m) =>
-        c(D(m.position.x, m.position.y, m.position.z) - 0.6, 'かがみを まわす', () => {
-          m.k = (m.k + 7) % 8;
-          Snd.play('pearl');
-          note_(330 + m.k * 40);
-        }),
-      );
+      mir.forEach((m) => c(D(m.position.x, m.position.y, m.position.z) - 0.6, 'かがみを まわす', () => turnMir(m)));
     },
     step(dt) {
       o.hint += dt;
       if (o.hint > 45) (o.hint = 0), toast('ヒント：光が あたっている かがみから、じゅんばんに。つぎの かがみの方へ 向けてね');
       const lit = beams.filter((b) => b.visible).length,
         ok = traceBeam();
-      o.tgt = RU(...LGEM);
+      o.tgt = ok ? RU(...LGEM) : mir[traceBeam.end].position; // つぎに まわす かがみを さす
       if (o.lit && lit > o.lit) note_(520 + lit * 90, 0, 0.6, 0.15);
       o.lit = lit;
       if (ok && (o.w = (o.w || 0) + dt) > 0.7) {

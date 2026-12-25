@@ -516,7 +516,7 @@ const housePanel = (h) =>
     .join('')}</div><h2>にわのさく</h2><div class="slots">${HFENCE.map(
     ([t, pr], i) =>
       `<button data-hf="${i}" aria-pressed="${h.out.f == i}" ${lock2('f' + i, pr)}>${t}${priceTag('f' + i, pr)}</button>`,
-  ).join('')}</div><p>形・かざり・さくは、1回買うと 2けんのおうちで 何度でも使えます。増築は 1けんずつです。</p>`;
+  ).join('')}</div><p>増築・部屋・形・かざり・さくは、1回買うと 2けんのおうちの どちらでも、何度でも使えます。</p>`;
 function bindHouse(on, h, n, done) {
   bindRooms(on, h, n, done);
   const buy = (k, pr) => {
@@ -533,7 +533,7 @@ function bindHouse(on, h, n, done) {
     if (up) {
       if (i != h.lvm + 1 || S.pearls < LV[i][4]) return;
       S.pearls -= LV[i][4];
-      h.lvm = i;
+      for (const q of S.homes) q.lvm = i; // 2けん共通で えらべるようになる
     }
     if (h.items.length > 120 + i * 40 + Object.keys(h.rm).length * 30)
       return toast('家具が多すぎるみたい。すこし しまってからにしてね');

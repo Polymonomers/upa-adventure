@@ -98,7 +98,7 @@ function fromCode(text) {
 // claude.ai の上で新しい版に入れかわったとき、題名画面にもどさずつづきから始める
 const hot = window.claude?.hot,
   hotData = hot?.ready ? new Promise((ok) => hot.ready(ok)) : Promise.resolve(hot?.data);
-hot?.snapshot?.(() => ({ S, playing: G.playing }));
+hot?.snapshot?.(() => ({ S: G.realS || S, playing: G.playing }));
 const Cloud = {
   // claude.ai で開いたときだけ使える、本人だけの保存領域。別の端末でもつづきから遊べる（GitHub Pages では何もしない）
   doc: null,
@@ -134,7 +134,7 @@ const Cloud = {
     } catch (e) {}
   },
   async push() {
-    if (!this.ok || this.busy) return;
+    if (!this.ok || this.busy || G.debug) return;
     this.busy = true;
     this.last = performance.now();
     try {
@@ -147,7 +147,7 @@ const Cloud = {
   },
 };
 function save(big) {
-  if (!G.playing) return;
+  if (!G.playing || G.debug) return;
   S.t = Date.now();
   if (P.room) {
     const h = HOMES[P.room - 1];

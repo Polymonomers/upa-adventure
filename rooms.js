@@ -166,18 +166,22 @@ function cleanRooms(t, h, obj, okDeco, num) {
   }
 }
 const roomsPanel = (h) =>
-  `<h2>部屋をふやす <small>1けんずつ</small></h2>${Object.entries(RMS)
+  `<h2>部屋をふやす <small>1回買うと 2けんとも つくれる</small></h2>${Object.entries(RMS)
     .slice(1)
     .map(([k, [t, pr, d, need]]) => {
       const ok = !need || h.rm[need];
-      return `<div class="q row"><span><b>${t}</b><small>${d}</small></span>${h.rm[k] ? '<b class="now">できた</b>' : `<button class="mini w buy" data-rm="${k}" ${!ok || S.pearls < pr ? 'disabled' : ''}><i class="pl"></i>${pr}</button>`}</div>`;
+      return `<div class="q row"><span><b>${t}</b><small>${d}</small></span>${h.rm[k] ? '<b class="now">できた</b>' : `<button class="mini w buy" data-rm="${k}" ${!ok || lock2('r' + k, pr) ? 'disabled' : ''}>${owned('r' + k, pr) ? 'つくる' : `<i class="pl"></i>${pr}`}</button>`}</div>`;
     })
     .join('')}`;
 function bindRooms(on, h, n, done) {
   on('[data-rm]', (d) => {
     const [t, pr, , need] = RMS[d.rm];
-    if (h.rm[d.rm] || S.pearls < pr || (need && !h.rm[need])) return;
-    S.pearls -= pr;
+    if (h.rm[d.rm] || (need && !h.rm[need])) return;
+    if (!owned('r' + d.rm, pr)) {
+      if (S.pearls < pr) return;
+      S.pearls -= pr;
+      S.hs['r' + d.rm] = 1; // もう1けんでは、しんじゅなしで つくれる
+    }
     h.rm[d.rm] = { wall: d.rm == 4 ? 'w0' : h.wall, floor: h.floor, win: h.win };
     done();
     if (P.room == n + 1) setRoom(n), dressRoom(n);

@@ -113,7 +113,10 @@ function cleanMore(o, f, num, obj) {
           if (v) q.v = v;
           return q;
         });
-  });
+  }); // 増築と部屋は、どちらかで買ってあれば 2けんとも使える
+  const top = Math.max(...f.homes.map((h) => h.lvm));
+  for (const h of f.homes) h.lvm = top;
+  for (const k of [2, 3, 4, 5, 6]) if (obj(o.hs)['r' + k] || f.homes.some((h) => h.rm[k])) f.hs['r' + k] = 1;
   if (old) {
     const [a, b] = f.homes;
     for (const k in a.own) b.own[k] = a.own[k];
@@ -1403,6 +1406,7 @@ const Album = {
   },
   put(o) {
     this.list.push(o);
+    if (G.debug) return;
     try {
       const s = this.db?.transaction('p', 'readwrite').objectStore('p');
       s?.put(o);
@@ -1411,6 +1415,7 @@ const Album = {
   },
   del(id) {
     this.list = this.list.filter((o) => o.id != id);
+    if (G.debug) return;
     try {
       this.db?.transaction('p', 'readwrite').objectStore('p').delete(id);
     } catch (e) {}

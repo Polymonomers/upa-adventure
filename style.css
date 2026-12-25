@@ -390,3 +390,7 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 #fade { position: fixed; inset: 0; background: #0b1420; opacity: 0; pointer-events: none; z-index: 3; }
 #beat { left: 50%; top: calc(13% + var(--st)); transform: translateX(-50%); pointer-events: none; }
 #beat canvas { display: block; width: min(520px, 88vw); }
+/* デバッグモード（claude.ai の版だけ） */
+.dbgb { margin-top: 12px; font-size: 15px; background: #fff; color: var(--deep); box-shadow: 0 4px 0 #b9d4d2; }
+#dbg { position: fixed; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); z-index: 6; min-height: 38px; padding: 4px 18px; border-radius: 19px; background: #3a2f5a; color: #fff; font-weight: 900; font-size: 14px; }
+.talking #dbg { bottom: auto; top: calc(10px + var(--st)); }
