@@ -289,7 +289,7 @@ Object.assign(ITEMS, {
     },
   },
   parrot: {
-    n: 'かたのりオウム',
+    n: 'てのりオウム',
     s: 'back',
     build: (f) => {
       const g = new T.Group();
@@ -304,12 +304,25 @@ Object.assign(ITEMS, {
           mesh(sph(0.11, 12, 8), '#3f9be0', [s * 0.12, 0.1, -0.03], [0.3, 0, 0], [0.35, 1, 0.8]),
         );
       g.add(mesh(cone(0.06, 0.3, 8), '#3fbf7a', [0, -0.08, -0.15], [2.6, 0, 0], [1, 1, 0.4]));
-      g.position.set(0.34, 0.74, -0.04);
-      g.userData.anim = (t) => (g.rotation.z = Math.sin(t * 3) * 0.08);
-      f('torso', g);
+      for (const s of [-1, 1]) g.add(mesh(sph(0.035, 8, 6), '#ffb02e', [s * 0.05, -0.08, 0.05], 0, [0.8, 0.6, 1.4]));
+      // 頭が大きいので、肩の上だと うまってしまう。手の上に とまらせて、うでが動いても まっすぐに
+      const P0 = g.position,
+        up = new T.Quaternion(),
+        lean = new T.Quaternion(),
+        z = new T.Vector3(0, 0, 1);
+      g.scale.setScalar(0.82);
+      g.userData.anim = (t) => {
+        const a = g.parent;
+        if (!a) return;
+        up.copy(a.quaternion).invert();
+        g.quaternion.copy(up).multiply(lean.setFromAxisAngle(z, Math.sin(t * 3) * 0.08 - 0.1));
+        P0.set(0, -0.36, 0).add(_pr.set(0.13, 0.12, 0.05).applyQuaternion(up));
+      };
+      f('armR', g);
     },
   },
 });
+const _pr = new T.Vector3();
 const TZ = {
   gold: [
     'たからの山',

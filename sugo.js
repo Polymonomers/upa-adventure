@@ -1,9 +1,9 @@
 // すごろく: 参加費をはらって、空のすごろく島をすすむ
 // ---- ルール（画面とは切りはなしてあるので、期待値を計算でたしかめられる） ----
 const SGC = {
-  10: { n: 'のんびりコース', out: 3, charm: 3, len: 36, roll: 9, rt: 4, k: 0.95, bonus: 1.7, rare: 0.45, gr: 0.08 },
-  100: { n: 'わくわくコース', out: 4, charm: 5, len: 44, roll: 11, rt: 5, k: 0.74, bonus: 2, rare: 0.4, gr: 0.1 },
-  1000: { n: 'どきどきコース', out: 4, charm: 5, len: 52, roll: 14, rt: 4, k: 0.55, bonus: 2.2, rare: 0.4, gr: 0.1 },
+  10: { n: 'のんびりコース', out: 2, charm: 2, len: 36, roll: 9, rt: 4, k: 1.15, bonus: 1.4, rare: 0.45, gr: 0.08 },
+  100: { n: 'わくわくコース', out: 3, charm: 4, len: 44, roll: 11, rt: 5, k: 0.9, bonus: 1.6, rare: 0.4, gr: 0.1 },
+  1000: { n: 'どきどきコース', out: 3, charm: 4, len: 52, roll: 14, rt: 4, k: 0.6, bonus: 1.8, rare: 0.4, gr: 0.1 },
 };
 // マスのならびを作る。r は 0〜1 の乱数を返す関数
 function sgBoard(fee, r) {
@@ -11,7 +11,7 @@ function sgBoard(fee, r) {
     n = c.len,
     B = Array.from({ length: n + 1 }, () => ({ t: 'none' })),
     pick = (lo, hi) => Math.round(lo) + Math.floor(r() * (Math.round(hi) - Math.round(lo) + 1)),
-    pay = (i, a, b) => Math.max(1, Math.round((a + r() * (b - a)) * fee * c.k * (0.4 + 2.4 * Math.pow(i / n, 1.6)))),
+    pay = (i, a, b) => Math.max(1, Math.round((a + r() * (b - a)) * fee * c.k * (0.6 + 2.2 * Math.pow(i / n, 1.6)))),
     free = (i) => i > 0 && i < n && B[i].t == 'none',
     set = (t, lo, hi, f = () => ({}), ok = () => 1) => {
       for (let q = 0; q < 60; q++) {
@@ -41,8 +41,8 @@ function sgBoard(fee, r) {
   each('go', Math.round(n / 15), 2, n - 5, () => ({ v: pick(1, 3) }));
   each('back', Math.round(n / 15), 6, n - 2, () => ({ v: pick(1, 3) }));
   each('lost', n > 40 ? 2 : 1, 8, n - 3);
-  if (r() < 0.75) set('half', n * 0.3, n - 2);
-  each('minus', Math.round(n / 11), 5, n - 1, () => ({ v: Math.max(1, Math.round((0.1 + r() * 0.2) * fee * c.k)) }));
+  if (r() < 0.5) set('half', n * 0.3, n - 2);
+  each('minus', Math.round(n / 15), 5, n - 1, () => ({ v: Math.max(1, Math.round((0.1 + r() * 0.2) * fee * c.k)) }));
   each('big', n > 40 ? 2 : 1, n * 0.35, n - 1, (i) => ({ v: pay(i, 0.5, 0.85) }));
   for (let i = 1; i < n; i++) if (B[i].t == 'none' && r() < 0.9) B[i] = { t: 'plus', v: pay(i, 0.12, 0.34) };
   for (let i = 1; i < n; i++) {
