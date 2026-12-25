@@ -1,9 +1,9 @@
 // すごろく: 参加費をはらって、空のすごろく島をすすむ
 // ---- ルール（画面とは切りはなしてあるので、期待値を計算でたしかめられる） ----
 const SGC = {
-  10: { n: 'のんびりコース', out: 4, len: 36, roll: 10, k: 1.45, bonus: 1.2, rare: 0.45, gr: 0.12 },
-  100: { n: 'わくわくコース', out: 5, len: 44, roll: 12, k: 1.32, bonus: 1.8, rare: 0.5, gr: 0.18 },
-  1000: { n: 'どきどきコース', out: 7, len: 52, roll: 14, k: 1.3, bonus: 3, rare: 0.55, gr: 0.25 },
+  10: { n: 'のんびりコース', out: 3, charm: 3, len: 36, roll: 9, rt: 4, k: 0.95, bonus: 1.7, rare: 0.45, gr: 0.08 },
+  100: { n: 'わくわくコース', out: 4, charm: 5, len: 44, roll: 11, rt: 5, k: 0.74, bonus: 2, rare: 0.4, gr: 0.1 },
+  1000: { n: 'どきどきコース', out: 4, charm: 5, len: 52, roll: 14, rt: 4, k: 0.55, bonus: 2.2, rare: 0.4, gr: 0.1 },
 };
 // マスのならびを作る。r は 0〜1 の乱数を返す関数
 function sgBoard(fee, r) {
@@ -11,7 +11,7 @@ function sgBoard(fee, r) {
     n = c.len,
     B = Array.from({ length: n + 1 }, () => ({ t: 'none' })),
     pick = (lo, hi) => Math.round(lo) + Math.floor(r() * (Math.round(hi) - Math.round(lo) + 1)),
-    pay = (i, a, b) => Math.max(1, Math.round((a + r() * (b - a)) * fee * c.k * (0.75 + (i / n) * 0.9))),
+    pay = (i, a, b) => Math.max(1, Math.round((a + r() * (b - a)) * fee * c.k * (0.4 + 2.4 * Math.pow(i / n, 1.6)))),
     free = (i) => i > 0 && i < n && B[i].t == 'none',
     set = (t, lo, hi, f = () => ({}), ok = () => 1) => {
       for (let q = 0; q < 60; q++) {
@@ -33,8 +33,8 @@ function sgBoard(fee, r) {
   }
   if (r() < c.rare) set('rare', n * 0.4, n - 1);
   each('x2', r() < 0.5 ? 2 : 1, 9, n - 2);
-  each('roll', Math.round(n / 8.5), 2, n - 4, () => ({ v: r() < 0.25 ? 2 : 1 }));
-  each('charm', n > 50 ? 2 : 1, 4, n - 8);
+  each('roll', c.rt, 2, n - 4, () => ({ v: r() < 0.25 ? 2 : 1 }));
+  each('charm', c.charm, 4, n - 8);
   each('luck', Math.round(n / 14), 3, n - 2);
   // すすむ・もどる: 行き先が 没収や、また動くマスにならないようにする
   const calm = (i) => B[i] && !['out', 'go', 'back'].includes(B[i].t);
@@ -42,7 +42,7 @@ function sgBoard(fee, r) {
   each('back', Math.round(n / 15), 6, n - 2, () => ({ v: pick(1, 3) }));
   each('lost', n > 40 ? 2 : 1, 8, n - 3);
   if (r() < 0.75) set('half', n * 0.3, n - 2);
-  each('minus', Math.round(n / 11), 5, n - 1, (i) => ({ v: pay(i, 0.08, 0.22) }));
+  each('minus', Math.round(n / 11), 5, n - 1, () => ({ v: Math.max(1, Math.round((0.1 + r() * 0.2) * fee * c.k)) }));
   each('big', n > 40 ? 2 : 1, n * 0.35, n - 1, (i) => ({ v: pay(i, 0.5, 0.85) }));
   for (let i = 1; i < n; i++) if (B[i].t == 'none' && r() < 0.9) B[i] = { t: 'plus', v: pay(i, 0.12, 0.34) };
   for (let i = 1; i < n; i++) {
@@ -69,7 +69,10 @@ function sgLand(s, r) {
   else if (m.t == 'rare') (s.rare = 1), (s.B[s.at] = { t: 'none' });
   else if (m.t == 'luck') {
     const q = r();
-    if (q < 0.4) (s.luck = 'plus'), (s.lv = Math.max(1, Math.round(s.fee * (0.3 + r() * 0.5)))), (s.pot += s.lv);
+    if (q < 0.4)
+      (s.luck = 'plus'),
+        (s.lv = Math.max(1, Math.round(s.fee * (0.3 + r() * 0.5) * (0.6 + (s.at / s.B.length) * 1.6)))),
+        (s.pot += s.lv);
     else if (q < 0.65) (s.luck = 'roll'), (s.roll += 1);
     else if (q < 0.8) (s.luck = 'charm'), (s.charm = 1);
     else (s.luck = 'minus'), (s.lv = Math.max(1, Math.round(s.fee * 0.15))), (s.pot = Math.max(0, s.pot - s.lv));
@@ -1548,7 +1551,7 @@ function sgUI() {
     idle = sg.st == 'idle',
     k = sgRisk(s);
   $('#sgt').innerHTML =
-    `<span>${SGC[s.fee].n}</span><b><i class="pl"></i>${s.pot}</b><span>さいころ あと <b>${s.roll}</b>回</span>${s.charm ? '<span class="ch">おまもり</span>' : ''}${s.rare ? '<span class="ch">レア</span>' : ''}`;
+    `<span>${SGC[s.fee].n}</span><b><i class="pl"></i>${s.pot}</b><span${s.roll < 3 ? ' class="few"' : ''}>さいころ あと <b>${s.roll}</b>回</span>${s.charm ? '<span class="ch">おまもり</span>' : ''}${s.rare ? '<span class="ch">レア</span>' : ''}`;
   const n = s.B.length - 1;
   $('#sgp').innerHTML =
     `<span>${SGN[s.fee][sgZone(s.fee, s.at)]}</span><i><u style="width:${(s.at / n) * 100}%"></u></i><span>${s.at < n ? 'ゴールまで ' + (n - s.at) : 'ゴール！'}</span>`;
@@ -1712,7 +1715,7 @@ function sgEnd(quit) {
         ? 'ゴール おめでとう！'
         : quit
           ? 'かしこい はんだん！'
-          : 'さいころを つかいきった！',
+          : `ゴールまで あと ${s.B.length - 1 - s.at}マス…… さいころが なくなった！`,
     title: out ? 'ぜんぶ ぼっしゅう……' : `しんじゅ ${n} を もちかえった`,
     text: `参加費 ${fee} を ひくと ${d >= 0 ? '+' + d : d} しんじゅ。${got.length ? got.join('と ') + 'も 手にいれた！' : ''}`,
     btn: 'OK',
@@ -1780,7 +1783,7 @@ function stepSugo(dt, t) {
     } else if (s.end) return sgEnd();
     else {
       sg.st = 'idle';
-      sgMsg('さいころを ふる？ それとも やめる？');
+      sgMsg(s.roll == 1 ? 'さいごの 1回！ ふる？ それとも やめる？' : 'さいころを ふる？ それとも やめる？');
       sgUI();
     }
   }
@@ -1975,6 +1978,7 @@ function sgTalk(last) {
             [
               '参加費をはらって、きまった回数まで さいころを ふれるよ。とまったマスで もうけが ふえたり へったりするんだ。',
               '道は 6マス先までしか 見えない。その先は うらがえしさ。どんな景色が まっているかな？',
+              '賞金は 先へ行くほど 大きくなる！ でも、さいころは ゴールまで 足りないことも多い。回数が ふえるマスを ねらおう。',
               '黒い「ぼっしゅう」に とまると、もうけが ぜんぶ なくなって おしまい！',
               'でも、さいころを ふるまえなら いつでも「やめて もちかえる」が できる。ここが うでの見せどころさ。',
               'ゴールすると ボーナス！ 「レア」に とまって もちかえれば、すごろくでしか もらえない宝ものが もらえるよ。',

@@ -413,3 +413,4 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 #sgq { background: #fff; color: var(--deep); box-shadow: 0 4px 0 #b9d4d2; }
 #sgb .btn:disabled { opacity: .45; }
 @media (max-width: 600px) { #sgt { gap: 9px; padding: 7px 14px; font-size: 12px; } #sgt > b { font-size: 20px; } #sgt span b { font-size: 16px; } #sgm.big { font-size: 24px; } #sgb .btn { min-width: 0; flex: 1; font-size: 16px; padding-inline: 8px; } }
+#sgt .few b { color: #ff9aa8; }
