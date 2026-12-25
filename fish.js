@@ -66,7 +66,7 @@ const TANK_LEN = (cm) => Math.max(0.3, cm / 40);
 const SIZES = ['ちいさめ', 'ふつう', 'おおきめ', 'ビッグ！', '王さま級！！', '巨大！！！', '怪獣級！！！！'];
 // 大きさ: ふだんも大小の差を大きく、まれに 図鑑の大きさをこえる 巨大(1)・怪獣級(2)が かかる
 const GIANT = [0.045, 0.008];
-const giantRoll = (r = Math.random()) => (r < GIANT[1] ? 2 : r < GIANT[1] + GIANT[0] ? 1 : 0);
+const giantRoll = (r = Math.random() / (skill('giant') ? 2 : 1)) => (r < GIANT[1] ? 2 : r < GIANT[1] + GIANT[0] ? 1 : 0);
 const sizeRank = (u) => (u > 2 ? 6 : u > 1 ? 5 : u > 0.95 ? 4 : u > 0.8 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0);
 let rod, line, bob, shade;
 function buildRod() {

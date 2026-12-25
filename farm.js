@@ -52,7 +52,7 @@ const DISH = {
 const fxOn = (k) => (P.fx[k] > 0 ? 1 : 0);
 const have = (k) => S.bag[k] || 0;
 const canCook = (k) => Object.entries(DISH[k][1]).every(([i, n]) => have(i) >= n);
-const seedOpen = (k) => k != 'hoshi' || st('skycall') == 2;
+const seedOpen = (k) => (k == 'hoshi' || k == 'hoshibana' ? st('skycall') == 2 : k != 'nijibara' || floN() >= NIJIN);
 
 // ---- 家具としての「はたけ」と「おなべ」 ----
 FURN.hatake = Object.assign(
@@ -94,7 +94,9 @@ const potParts = () => [
 FURN.nabe = Object.assign(['りょうりの おなべ', 80, 0.7, potParts], { cat: 'kit' });
 
 // ---- 苗と実の形 ---- g: 0 芽、1 育ちざかり、2 食べごろ
-function plantGeo(k, g) {
+function plantGeo(k, g, v) {
+  if (g && CROPS[k][6]) return floGeo(k, g, v);
+  if (g && VEG2.includes(k)) return vegGeo(k, g == 2);
   const [, , , , c, l] = CROPS[k],
     leaf = (x, y, z, r, a, s = 1) =>
       part(sph(r, 10, 7), { c: l, t: '#a8dc7a', p: [x, y, z], r: [0, a, 0.6 * s], s: [1.5, 0.3, 0.75] });
@@ -235,7 +237,7 @@ function drawFarm(force) {
           L.flatMap((f) =>
             [-0.62, 0, 0.62].flatMap((x, i) =>
               [-0.3, 0.3].map((z, j) =>
-                merge(plantGeo(f.c, stage(f)))
+                merge(plantGeo(f.c, stage(f), i * 2 + j))
                   .rotateY(i * 2 + j)
                   .translate(x, 0.32, z)
                   .rotateY(f.r)
@@ -255,29 +257,7 @@ function drawFarm(force) {
   });
 }
 function farmUse(f) {
-  if (!f.c)
-    return say(
-      'はたけ',
-      ['どの たねをまく？（おうちにいない間も、そだつよ）'],
-      [
-        ...Object.keys(CROPS)
-          .filter((k) => seedOpen(k) && S.pearls >= CROPS[k][1])
-          .map((k) => [
-            `${CROPS[k][0]}（${CROPS[k][1]}）`,
-            () => {
-              S.pearls -= CROPS[k][1];
-              Object.assign(f, { c: k, t: Date.now() });
-              delete f.u;
-              Snd.play('got');
-              toast(CROPS[k][0] + 'の たねをまいた！ 水をやると はやくそだつよ');
-              drawFarm();
-              hud();
-              save(1);
-            },
-          ]),
-        ['やめる', 0],
-      ],
-    );
+  if (!f.c) return openSeed(f);
   const C_ = CROPS[f.c],
     n = curHome(),
     at = V3(HOMES[n].x + f.x, oy(n, f.i) + 0.7, HOMES[n].z + f.z);
@@ -285,6 +265,7 @@ function farmUse(f) {
     const c = C_[3] + (f.u ? 1 : 0);
     S.bag[f.c] = Math.min(99, have(f.c) + c);
     S.hv++;
+    if (isFlo(f.c)) gotFlower(f.c);
     toast(`${C_[0]}を ${c}こ しゅうかくした！${f.u ? '（水やりボーナス +1）' : ''}`);
     puff(at, 30, [C_[4], C_[5], '#fff'], { s: 3, vy: 4 });
     Snd.play('win');
@@ -303,8 +284,9 @@ function farmUse(f) {
   hud();
   save(1);
 }
+const isPlot = (k) => k == 'hatake' || k == 'kadan';
 const farmLabel = (f) =>
-  !f.c ? 'たねをまく' : stage(f) == 2 ? CROPS[f.c][0] + 'を しゅうかくする' : f.u ? 'はたけを見る' : 'みずをやる';
+  !f.c ? 'たねをまく' : stage(f) == 2 ? CROPS[f.c][0] + 'を しゅうかくする' : f.u ? 'ようすを見る' : 'みずをやる';
 
 // ---- 料理 ----
 function buildPot() {
@@ -328,7 +310,7 @@ function cook(k) {
   P.dance = 2;
   puff(V3(P.pos.x, P.pos.y + 1.4, P.pos.z), 30, DISH[k][5], { s: 3, vy: 4 });
   toast(`「${DISH[k][0]}」が できた！${first ? ' あたらしい料理 しんじゅ +10' : ''} リュックから食べられるよ`);
-  if (Object.keys(DISH).every((q) => S.ck[q])) giveItem('chef');
+  if (Object.keys(DISH).every((q) => DISH2[q] || q == 'natsu' || S.ck[q])) giveItem('chef');
   hud();
   save(1);
 }
@@ -362,65 +344,67 @@ const cropIcon = (k) => (k == 'sakana' ? sakanaGeo() : plantIcon(k)),
       : plantGeo(k, 2),
   dishGeo = (k) => {
     const [, , , , c, L] = DISH[k],
-      deep = ['soup', 'curry', 'jelly'].includes(k);
+      deep = ['soup', 'curry', 'jelly', 'natsu'].includes(k);
     return [
       part(cyl(0.62, 0.4, 0.1, 30), { c, t: '#ffffff', p: [0, 0.05, 0] }),
       part(tor(0.6, 0.035, 8, 34), { c: '#ffffff', p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0] }),
-      ...(k == 'yaki'
-        ? fishGeo('aji').map((g) =>
-            g
-              .scale(0.55, 0.55, 0.55)
-              .rotateZ(Math.PI / 2)
-              .rotateY(1.2)
-              .translate(0, 0.22, 0),
-          )
-        : k == 'cake'
-          ? [
-              part(cyl(0.38, 0.4, 0.34, 26), { c: L[2], t: L[0], p: [0, 0.27, 0] }),
-              ...[0, 1, 2, 3, 4, 5].map((i) =>
-                part(cone(0.08, 0.17, 10), { c: L[1], p: [Math.cos(i * 1.05) * 0.25, 0.52, Math.sin(i * 1.05) * 0.25] }),
-              ),
-            ]
-          : k == 'pan'
-            ? [0, 1, 2].map((i) =>
-                part(sph(0.24, 14, 10), {
-                  c: L[2],
-                  t: L[1],
-                  p: [Math.cos(i * 2.1) * 0.22, 0.24, Math.sin(i * 2.1) * 0.22],
-                  s: [1, 0.75, 1],
-                }),
-              )
-            : k == 'jelly'
-              ? [
-                  part(cone(0.36, 0.5, 24), { c: L[0], t: '#efe6ff', k: 1.15, p: [0, 0.32, 0], s: [1, 1, 1] }),
-                  part(star(0.17, 0.06), { c: L[1], k: 1.6, p: [0, 0.68, 0] }),
-                ]
-              : deep
+      ...(DISH2[k]
+        ? DISH2[k](L)
+        : k == 'yaki'
+          ? fishGeo('aji').map((g) =>
+              g
+                .scale(0.55, 0.55, 0.55)
+                .rotateZ(Math.PI / 2)
+                .rotateY(1.2)
+                .translate(0, 0.22, 0),
+            )
+          : k == 'cake'
+            ? [
+                part(cyl(0.38, 0.4, 0.34, 26), { c: L[2], t: L[0], p: [0, 0.27, 0] }),
+                ...[0, 1, 2, 3, 4, 5].map((i) =>
+                  part(cone(0.08, 0.17, 10), { c: L[1], p: [Math.cos(i * 1.05) * 0.25, 0.52, Math.sin(i * 1.05) * 0.25] }),
+                ),
+              ]
+            : k == 'pan'
+              ? [0, 1, 2].map((i) =>
+                  part(sph(0.24, 14, 10), {
+                    c: L[2],
+                    t: L[1],
+                    p: [Math.cos(i * 2.1) * 0.22, 0.24, Math.sin(i * 2.1) * 0.22],
+                    s: [1, 0.75, 1],
+                  }),
+                )
+              : k == 'jelly'
                 ? [
-                    part(cyl(0.5, 0.5, 0.08, 28), { c: L[0], p: [0, 0.13, 0] }),
-                    ...Array.from({ length: 9 }, (_, i) =>
-                      part(sph(0.085, 9, 7), {
-                        c: L[1 + (i % 2)],
-                        p: [Math.cos(i * 2.4) * 0.09 * Math.sqrt(i) * 1.5, 0.19, Math.sin(i * 2.4) * 0.09 * Math.sqrt(i) * 1.5],
-                      }),
-                    ),
+                    part(cone(0.36, 0.5, 24), { c: L[0], t: '#efe6ff', k: 1.15, p: [0, 0.32, 0], s: [1, 1, 1] }),
+                    part(star(0.17, 0.06), { c: L[1], k: 1.6, p: [0, 0.68, 0] }),
                   ]
-                : k == 'pizza' || k == 'cookie'
+                : deep
                   ? [
-                      part(cyl(0.48, 0.48, 0.09, 28), { c: L[0], t: '#ffdf9a', p: [0, 0.16, 0] }),
+                      part(cyl(0.5, 0.5, 0.08, 28), { c: L[0], p: [0, 0.13, 0] }),
                       ...Array.from({ length: 9 }, (_, i) =>
-                        part(cyl(0.085, 0.085, 0.05, 12), {
+                        part(sph(0.085, 9, 7), {
                           c: L[1 + (i % 2)],
-                          p: [Math.cos(i * 2.4) * 0.13 * Math.sqrt(i), 0.22, Math.sin(i * 2.4) * 0.13 * Math.sqrt(i)],
+                          p: [Math.cos(i * 2.4) * 0.09 * Math.sqrt(i) * 1.5, 0.19, Math.sin(i * 2.4) * 0.09 * Math.sqrt(i) * 1.5],
                         }),
                       ),
                     ]
-                  : Array.from({ length: 16 }, (_, i) =>
-                      part(sph(0.13, 10, 8), {
-                        c: L[i % 3],
-                        p: [Math.cos(i * 2.4) * 0.09 * Math.sqrt(i), 0.32 - i * 0.012, Math.sin(i * 2.4) * 0.09 * Math.sqrt(i)],
-                      }),
-                    )),
+                  : k == 'pizza' || k == 'cookie'
+                    ? [
+                        part(cyl(0.48, 0.48, 0.09, 28), { c: L[0], t: '#ffdf9a', p: [0, 0.16, 0] }),
+                        ...Array.from({ length: 9 }, (_, i) =>
+                          part(cyl(0.085, 0.085, 0.05, 12), {
+                            c: L[1 + (i % 2)],
+                            p: [Math.cos(i * 2.4) * 0.13 * Math.sqrt(i), 0.22, Math.sin(i * 2.4) * 0.13 * Math.sqrt(i)],
+                          }),
+                        ),
+                      ]
+                    : Array.from({ length: 16 }, (_, i) =>
+                        part(sph(0.13, 10, 8), {
+                          c: L[i % 3],
+                          p: [Math.cos(i * 2.4) * 0.09 * Math.sqrt(i), 0.32 - i * 0.012, Math.sin(i * 2.4) * 0.09 * Math.sqrt(i)],
+                        }),
+                      )),
     ];
   };
 const needTxt = (k) =>
@@ -428,7 +412,7 @@ const needTxt = (k) =>
     .map(([i, n]) => `<span class="${have(i) >= n ? 'ok' : 'ng'}">${FOODN[i]} ${have(i)}/${n}</span>`)
     .join(' ');
 MORE.cook = (b) => {
-  b.innerHTML = `<h2>りょうり <small>${Object.keys(S.ck).length} / ${Object.keys(DISH).length}</small></h2><p>おうちの「はたけ」でとれた野菜と、つった魚で作れます。ぜんぶの料理を作ると「${ITEMS.chef.n}」がもらえます。</p>${Object.entries(
+  b.innerHTML = `<h2>りょうり <small>${Object.keys(S.ck).length} / ${Object.keys(DISH).length}</small></h2><p>おうちの「はたけ」でとれた野菜と、つった魚で作れます。「やきとうもろこし」より上の料理を ぜんぶ作ると「${ITEMS.chef.n}」がもらえます。</p>${Object.entries(
     DISH,
   )
     .map(([k, d]) => {
@@ -459,7 +443,15 @@ MORE.bag = (b) => {
           `<div class="q row pt"><canvas data-y="d_${k}" width="160" height="160"></canvas><span>${DISH[k][0]} ×${S.dish[k]}<small>${DISH[k][2].map((e) => FXN_[e][1]).join('。')}（${DISH[k][3] / 60}分）</small></span><button class="mini w" data-e="${k}">たべる</button></div>`,
       )
       .join('') || '<p>まだありません。さくら村の「みんなの おなべ」で作れます。</p>'
-  }<h2>ざいりょう</h2><div class="grid">${fd.map((k) => `<div class="it"><canvas data-y="c_${k}" width="160" height="160"></canvas><b>${FOODN[k]}</b><small>×${have(k)}</small></div>`).join('') || ''}</div>${fd.length ? '' : '<p>野菜は「はたけ」で、さかなは つりで手に入ります。</p>'}`;
+  }${[
+    ['ざいりょう', fd.filter((k) => !CROPS[k]?.[6]), '野菜は「はたけ」で、さかなは つりで手に入ります。'],
+    ['花', fd.filter((k) => CROPS[k]?.[6]), '「はたけ」か「花だん」で そだてられます。クラフト屋さんで「花かざり」にできます。'],
+  ]
+    .map(
+      ([t, L, p]) =>
+        `<h2>${t}</h2><div class="grid">${L.map((k) => `<div class="it"><canvas data-y="${isFlo(k) ? `b_${k}0` : 'c_' + k}" width="160" height="160"></canvas><b>${FOODN[k]}</b><small>×${have(k)}</small></div>`).join('')}</div>${L.length ? '' : `<p>${p}</p>`}`,
+    )
+    .join('')}`;
   for (const e of b.querySelectorAll('[data-m]'))
     e.onclick = () => (P.mt?.k == e.dataset.m ? (mountOff(), redraw()) : mountUp(e.dataset.m));
   for (const e of b.querySelectorAll('[data-e]')) e.onclick = () => (eat(e.dataset.e), redraw());
@@ -502,6 +494,7 @@ const freshNew = () => ({
   dish: {},
   ck: {},
   hv: 0,
+  fl: {}, // そだてたことのある花
   tre: { n: 0, c: null, seed: 1 },
   mt: null,
   duo: { eq: { skin: 'mint' } },
@@ -513,6 +506,7 @@ function cleanNew(o, f, num, obj) {
   f.bag = cnt(o.bag, Object.keys(FOODN), 99);
   f.dish = cnt(o.dish, Object.keys(DISH), 20);
   for (const k in DISH) if (obj(o.ck)[k]) f.ck[k] = 1;
+  for (const k in FLO) if (obj(o.fl)[k]) f.fl[k] = 1;
   f.hv = Math.round(num(o.hv, 0, 1e6, 0));
   const t = obj(o.tre);
   f.tre.n = Math.round(num(t.n, 0, 1e5, 0));
@@ -528,8 +522,8 @@ function cleanNew(o, f, num, obj) {
     const src = obj(Array.isArray(o.homes) && o.homes[n]).items;
     if (!Array.isArray(src)) return;
     for (const i of h.items)
-      if (i.k == 'hatake') {
-        const s = src.find((q) => q && q.k == 'hatake' && q.x === i.x && q.z === i.z && (q.i || 0) == (i.i || 0));
+      if (isPlot(i.k)) {
+        const s = src.find((q) => q && q.k == i.k && q.x === i.x && q.z === i.z && (q.i || 0) == (i.i || 0));
         if (s && Object.prototype.hasOwnProperty.call(CROPS, s.c))
           Object.assign(i, { c: s.c, t: num(s.t, 0, 1e14, Date.now()) }, s.u ? { u: 1 } : {});
       }

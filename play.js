@@ -497,6 +497,7 @@ function ride(to) {
   Snd.play('splash');
 }
 function stepRide(dt, t) {
+  if (P.ride.tw) return P.ride.tw(dt, t);
   if (P.ride.sug) return stepSugo(dt, t);
   if (P.ride.dim) return stepTrip(dt, t);
   if (P.ride.sky) return stepBoat(dt, t);
@@ -1613,7 +1614,7 @@ function moreThumb(c) {
       L = hq
         ? houseParts({ lv: 0, rm: {}, roof: o[1], out: { s: o[0], w: o[2], d: o[3], f: 4, x: {} } })
         : y
-          ? ({ d: dishGeo, m: matGeo, g: goodGeo, f: facGeo }[y[0]] || cropIcon)(y.slice(2))
+          ? ({ d: dishGeo, b: bloomIcon, m: matGeo, g: goodGeo, f: facGeo }[y[0]] || cropIcon)(y.slice(2))
           : x
             ? FISH[x]
               ? fishGeo(x)
@@ -1743,7 +1744,7 @@ function moreNear(c, D) {
           Snd.play('bell');
           toast('すやすや……');
         });
-      if (f.k == 'hatake') c(d - 0.4, farmLabel(f), () => farmUse(f));
+      if (isPlot(f.k)) c(d - 0.4, farmLabel(f), () => farmUse(f));
       if (f.k == 'nabe') c(d - 0.4, 'りょうりする', () => openPanel('cook'));
       if (f.k == 'teru')
         c(d, '天気をかえる（いま ' + WX[weather()] + '）', () => {
@@ -1928,7 +1929,7 @@ function onReward(id) {
     toast('おうちが 2けん できた！ ちずから飛んでいけるよ');
   }
   if (id == 'skycall') S.way[SKYWAY] = 1;
-  if (id == 'cook') for (const k in CROPS) if (k != 'hoshi') S.bag[k] = Math.min(99, have(k) + 2);
+  if (id == 'cook') for (const k in CROPS) if (k != 'hoshi' && !CROPS[k][6]) S.bag[k] = Math.min(99, have(k) + 2);
   if (id == 'matsuri' || id == 'skyfest') {
     G.fireAt = id == 'skyfest' ? [CLOUD.x, CLOUD.y + 26, CLOUD.z - 30] : null;
     fire = 75;

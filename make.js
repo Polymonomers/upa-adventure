@@ -123,7 +123,7 @@ const placeKey = () => (P.biome == 'home' ? 'meadow' : P.biome);
 function stepMats(dt, t) {
   if ((matT -= dt) <= 0) {
     matT = 0.6;
-    if (matM.length < 12 && !hole && !P.room&& !P.ride && S.make) {
+    if (matM.length < 12 && !hole && !P.room && !P.ride && S.make) {
       const b = placeKey(),
         L = Object.keys(MAT).filter((k) => MAT[k][3].split(' ').includes(b)),
         W = L.map((k) => [0, 6, 4, 1.6][MAT[k][4]]);
@@ -138,7 +138,7 @@ function stepMats(dt, t) {
             z = P.pos.z + Math.sin(a) * d,
             y = critY(x, z);
           if (dimAt() || b == 'cloud' ? Math.abs(y - P.pos.y) > 7 : b != 'city' && (y < 0.25 || slopeAt(x, z) > 0.9)) continue;
-          if (inTown(x, z, 34) || HOMES.some((h) => hyp(x - h.x, z - h.z) < 18)) continue;
+          if (inTown(x, z, 60) || HOMES.some((h) => hyp(x - h.x, z - h.z) < 18)) continue;
           matMat ??= M_('#ffffff', { v: 1, e: 0.22, r: 0.6 });
           const m = new T.Mesh(merge(matGeo(k)), matMat);
           m.castShadow = true;
@@ -457,7 +457,11 @@ function customer(quiet) {
   return pay;
 }
 let shopT = 25;
-const visitGap = () => 60 / (1 + Object.keys(S.town.r).length * 0.12 + townScore() * 0.012); // 秒
+const visitGap = () =>
+  60 /
+  (1 + Object.keys(S.town.r).length * 0.12 + Math.min(330, townScore()) * 0.012) /
+  (hasFac('dept') ? 1.5 : 1) /
+  (skill('robo') ? 1.3 : 1); // 秒
 function stepShop(dt) {
   if (!S.make || (shopT -= dt) > 0) return;
   shopT = visitGap() * (0.6 + Math.random() * 0.8);

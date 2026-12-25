@@ -1020,6 +1020,33 @@ function critter(o) {
   if (o.hat)
     add(cyl(0.5, 0.52, 0.04, 24), { c: o.hat, p: [0, by + 0.4, 0] }),
       add(sph(0.29, 18, 12), { c: o.hat, p: [0, by + 0.42, 0], s: [1, 0.8, 1] });
+  if (o.horn) add(cone(0.075, o.horn[1] || 0.42, 12), { c: o.horn[0], t: '#fffbe0', p: [0, by + 0.6, 0.2], r: [0.35, 0, 0] });
+  if (o.horn2)
+    for (const s of [-1, 1])
+      add(cone(0.08, 0.3, 10), { c: o.horn2, t: '#fffbe0', p: [s * 0.2, by + 0.52, 0], r: [-0.2, 0, -s * 0.25] });
+  if (o.mane)
+    for (let i = 0; i < 15; i++) {
+      const a = (i / 15) * TAU;
+      add(sph(0.2, 10, 8), { c: i % 2 ? o.mane : o.mane2 || o.mane, p: [Math.cos(a) * 0.52, by + Math.sin(a) * 0.46, -0.08] });
+    }
+  if (o.wing)
+    for (const s of [-1, 1])
+      add(sph(0.3, 14, 8), {
+        c: o.wing,
+        t: '#ffffff',
+        p: [s * 0.34, 0.72, -0.34],
+        r: [0, s * 0.6, s * 0.7],
+        s: [1.25, 0.55, 0.14],
+      });
+  if (o.ant) {
+    add(cyl(0.02, 0.02, 0.32, 6), { c: '#8a9098', p: [0, by + 0.58, 0] });
+    add(sph(0.08, 12, 8), { c: o.ant, k: 1.5, p: [0, by + 0.78, 0] });
+    for (const s of [-1, 1]) add(cyl(0.13, 0.13, 0.1, 14), { c: o.ant, p: [s * 0.55, by, 0], r: [0, 0, Math.PI / 2] });
+  }
+  if (o.snout) {
+    add(sph(0.26, 16, 10), { c: o.snout, p: [0, by - 0.12, 0.42], s: [o.sw || 0.95, 0.5, 1.15] });
+    for (const s of [-1, 1]) add(sph(0.03, 8, 6), { c: '#3a2a2a', p: [s * 0.08, by - 0.03, 0.68] });
+  }
   if (o.scarf) add(tor(0.25, 0.08, 10, 24), { c: o.scarf, p: [0, 0.72, 0], r: [Math.PI / 2, 0, 0] });
   if (o.apron) add(sph(0.3, 18, 12), { c: o.apron, p: [0, 0.4, 0.1], s: [0.95, 0.85, 0.95] });
   if (o.mask)

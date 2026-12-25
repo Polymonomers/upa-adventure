@@ -1581,6 +1581,7 @@ function sgStart(fee) {
   S.pearls -= fee;
   S.sg.n++;
   const s = sgNew(fee, Math.random);
+  if (skill('dice')) s.roll++;
   sg = { s, fee, st: 'idle', t: 0, cam: [Cam.yaw, Cam.pitch, Cam.dist], k: 0 };
   sgBuild(s);
   sgStage(fee);

@@ -437,6 +437,7 @@ let hid = 0,
   starK = 1;
 function stepEarth(dt, t) {
   if (sg) sgLight();
+  if (te) tedLight();
   stepHole(dt, t);
   stepFalls(dt, t);
   const m = P.mt,

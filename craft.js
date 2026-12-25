@@ -66,10 +66,12 @@ function cleanMine(o, f, num, obj) {
     ['w', CLOTH, 'w'],
     ['f', CRAFT, 'f'],
   ])
-    for (const k of Object.keys(obj(m[g])).slice(0, MKMAX)) {
+    for (const k of Object.keys(obj(m[g])).slice(0, MKMAX * 2)) {
       const d = obj(m[g][k]);
       if (!new RegExp('^' + pre + '\\d{1,4}$').test(k) || typeof d.t != 'string' || !Object.keys(types).includes(d.t)) continue;
-      f.mk[g][k] = {
+      const h = isHana(d.t) && cleanHana(d, num);
+      if (h === null) continue;
+      f.mk[g][k] = h || {
         t: d.t,
         n: cleanName(d.n, 10) || types[d.t][0],
         c: Math.round(num(d.c, 1, 15, 1)),
@@ -143,6 +145,7 @@ const freeMat = (k) => {
   delete mats[k];
 };
 function buildCloth(k, d, f) {
+  if (isHana(d.t)) return buildHana(k, d, f);
   const m = (mats[k] ??= clothMat(d)),
     col = INK[d.c];
   if (d.t == 'cape') {
@@ -401,6 +404,7 @@ function syncMine(all) {
   for (const k of [...geoC.keys()]) if (/^f\d/.test(k)) geoC.delete(k);
   if (!all) return;
   for (const k in mats) freeMat(k);
+  for (const k in hanaG) freeHana(k);
   for (const c of [thumbC, thumbX]) for (const k in c) if (/^(u_)?[wf]\d/.test(k)) delete c[k];
   for (const h of [hero, pet]) for (const s in h?.eq || {}) if (/^(w\d|draft)/.test(h.eq[s])) h.equip(s, null);
 }
@@ -642,13 +646,14 @@ MORE.craft = (b) => {
   const w = crTab == 'w',
     T_ = w ? CLOTH : CRAFT,
     M = S.mk[crTab],
-    ids = Object.keys(M),
+    ids = Object.keys(M).filter((k) => !isHana(M[k].t)),
     full = ids.length >= MKMAX,
     lock = !w && !homeOpen();
-  b.innerHTML = `<h2>クラフト屋さん</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>つくったもの ${ids.length} / ${MKMAX}</span></div><div class="slots"><button data-g="w" aria-pressed="${w}">ふくをつくる</button><button data-g="f" aria-pressed="${!w}">かぐをつくる</button></div>${
+  b.innerHTML = `<h2>クラフト屋さん</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>つくったもの ${ids.length} / ${MKMAX}</span></div>${tabsC(crTab)}${
     lock
       ? '<p>家具は、おうちができたら作れるよ。さくら村のモモを手つだってね。</p>'
       : `${full ? '<p>もう いっぱいです。いらないものを「すてる」と、また作れます。</p>' : ''}${Object.entries(T_)
+          .filter(([k]) => !isHana(k))
           .map(
             ([k, t]) =>
               `<button class="q row" data-n="${k}" ${full ? 'disabled' : ''}><span><b>${t[0]}</b><small>${w ? '絵をかいて作る' : t[2]}</small></span><em class="pay"><i class="pl"></i>${t[1]}</em></button>`,
@@ -681,12 +686,9 @@ MORE.craft = (b) => {
       return;
     }
     const k = d.x;
-    delete M[k];
-    if (w) {
-      delete S.items[k];
-      for (const s in S.eq) if (S.eq[s] == k) S.eq[s] = null;
-      for (const p in S.petEq) for (const s in S.petEq[p]) if (S.petEq[p][s] == k) S.petEq[p][s] = null;
-    } else
+    if (w) dropWear(k);
+    else {
+      delete M[k];
       for (const h of S.homes) {
         delete h.own[k];
         h.items = h.items.filter((i) => i.k != k);
@@ -695,6 +697,7 @@ MORE.craft = (b) => {
           if (r.floor == k) r.floor = 'g0';
         }
       }
+    }
     Snd.play('ui');
     mineChanged();
     redraw();
@@ -721,6 +724,13 @@ function bindNames() {
     save(1);
     scrollTo(0, 0);
   });
+}
+// 作った服や花かざりを、着ているところからも はずして消す
+function dropWear(k) {
+  delete S.mk.w[k];
+  delete S.items[k];
+  for (const e of [S.eq, S.duo.eq, ...Object.values(S.petEq), ...S.fav.map((v) => v.eq)])
+    for (const s in e) if (e[s] == k) e[s] = null;
 }
 function mineChanged() {
   syncMine(1);

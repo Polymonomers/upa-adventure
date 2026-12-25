@@ -351,7 +351,7 @@ function bgmKey() {
     const k = G.bgm();
     if (k) return k;
   }
-  if (S.make && inTown(P.pos.x, P.pos.z, 52)) return S.town.song || 'town';
+  if (S.make && inTown(P.pos.x, P.pos.z, 64)) return S.town.song || 'town';
   if (b == 'meadow' && hyp(P.pos.x - VILLAGE.x, P.pos.z - VILLAGE.z) < 62) return 'village';
   return { sea: 'beach', beach: 'beach', lake: 'lake' }[b] || (THEMES[b] ? b : 'meadow');
 }

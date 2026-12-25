@@ -139,11 +139,11 @@ function pathDist(x, z) {
         t = clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz));
       d = Math.min(d, hyp(x - ax - ux * t, z - az - uz * t));
     }
-  // 町の道: 広場、内まわり、入口
+  // 町の道: 広場と入口（そのほかの道は、あそぶ人が しく）
   const tx = x - TOWN.x,
     tz = z - TOWN.z,
     tr = hyp(tx, tz);
-  if (tr < 60) d = Math.min(d, Math.abs(tr - 24) + 1.2, Math.max(0, tr - 9), tz < 0 && tr < 48 ? Math.abs(tx) + 0.6 : 1e9);
+  if (tr < 62) d = Math.min(d, Math.max(0, tr - 9), tz < 0 ? Math.abs(tx) + 0.6 : 1e9);
   return d + noise(x / 14, z / 14) * 2;
 }
 const NOW = { snow: 0, forest: 0, desert: 0, marsh: 0, volc: 0, ice: 0 };
@@ -179,7 +179,7 @@ function rawHeight(x, z) {
   let h = mainHeight(x, z);
   h = lerp(h, 6.4, sstep(30, 21, hyp(x - HOME.x, z - HOME.z)));
   h = lerp(h, 7.4, sstep(30, 21, hyp(x - HOME2.x, z - HOME2.z)));
-  h = lerp(h, 5.4, sstep(64, 44, hyp(x - TOWN.x, z - TOWN.z)));
+  h = lerp(h, 5.4, sstep(80, 60, hyp(x - TOWN.x, z - TOWN.z)));
   return lerp(h, 11, sstep(38, 27, hyp(x - SAND.x, z - SAND.z)));
 }
 function isleHeight(x, z) {

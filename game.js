@@ -1447,9 +1447,13 @@ function talkTo(k) {
   if (d.craft)
     return say(
       d.n,
-      ['いらっしゃい！ しんじゅで、せかいに1つだけのものを作れるよ。', 'かいた絵を、服や家具にしてあげる。なにを作る？'],
+      [
+        'いらっしゃい！ しんじゅで、せかいに1つだけのものを作れるよ。',
+        'かいた絵は 服や家具に、そだてた花は「花かざり」にしてあげる。なにを作る？',
+      ],
       [
         ['ふくをつくる', () => openCraft('w')],
+        ['花かざりをつくる', () => openCraft('h')],
         ['かぐをつくる', () => openCraft('f')],
         ['またね', 0],
       ],
@@ -1933,6 +1937,7 @@ function markTex(ch, bg) {
 
 // ---- カメラと光 ----
 function stepCam(dt, snap) {
+  if (te) return tedCam();
   Cam.idle += dt;
   const p = panel == 'duo' && P2.on ? P2.pos : P.pos,
     sh = dressing(),
@@ -1983,7 +1988,8 @@ function stepCam(dt, snap) {
   if (hv)
     _v.set(HOMES[curHome()].x, height(HOMES[curHome()].x, HOMES[curHome()].z) + 2.6 * houseView() ** 1.4, HOMES[curHome()].z);
   else if (placing) _v.copy(placing.aim);
-  else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomY + 0.6, HOMES[tidy.n].z);  if (sg) (_v.x = lerp(p.x, SGP.x, 0.3)), (_v.z -= 4.5);
+  else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomY + 0.6, HOMES[tidy.n].z);
+  if (sg) (_v.x = lerp(p.x, SGP.x, 0.3)), (_v.z -= 4.5);
   if (two) _v.lerp(_s2.set(P2.pos.x, P2.pos.y + 1.35, P2.pos.z), 0.5);
   if (snap) Cam.at.copy(_v), (Cam.d = want);
   else {
@@ -2003,6 +2009,11 @@ function stepCam(dt, snap) {
       h = height(Cam.at.x + dx * q, Cam.at.z + dz * q);
     if (y < h + 0.25 || inHouse(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
       D = Math.max(1.6, q - D / 8);
+      break;
+    }
+    // 町の建物のかげに入るときは、少しだけ寄る
+    if (!P.fish && q > 4 && inTownB(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
+      D = Math.max(4, q - D / 8);
       break;
     }
   }
@@ -2478,7 +2489,7 @@ function openThumbs() {
   const l = new T.DirectionalLight('#fff6e6', 2.6);
   l.position.set(2, 3, 3);
   s.add(l);
-  thumbs = { r, s, h, c: new T.PerspectiveCamera(28, 1, 0.1, 60) };
+  thumbs = { r, s, h, c: new T.PerspectiveCamera(28, 1, 0.1, 200) };
 }
 function stepThumb() {
   const c = thumbQ.shift();
@@ -2743,6 +2754,7 @@ function resetInput() {
 function bindInput() {
   bindKeys();
   bindCanvas();
+  teBind();
   bindButtons();
   new ResizeObserver(() => (resized = true)).observe(canvas);
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // Safariのページ拡大を止める
@@ -2772,6 +2784,7 @@ function bindKeys() {
     if (e.isComposing || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (!G.playing) return;
     const c = e.code;
+    if (te && $('#get').hidden) return e.preventDefault(), K[c] || teKey(c), void (K[c] = 1);
     if (touch && /^(Key[WASD]|Arrow)/.test(c)) setTouch(false);
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(c) && !(panel && c == 'Tab'))
       e.preventDefault();

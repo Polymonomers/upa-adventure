@@ -1,18 +1,17 @@
 // 自分の町: 素材で施設を建てて、各地の住人をスカウトする
-const TOWNR = 46;
+const TOWNR = 58;
 const townY = () => height(TOWN.x, TOWN.z);
 const inTown = (x, z, r = TOWNR) => hyp(x - TOWN.x, z - TOWN.z) < r;
 WAYS.push(['じぶんの町', TOWN.x - 9, TOWN.z - 8]);
 const TOWNWAY = WAYS.length - 1;
-KEEP.push({ x: TOWN.x, z: TOWN.z, r: 44 });
+KEEP.push({ x: TOWN.x, z: TOWN.z, r: 59 });
 const ONS = {},
   ONR = {};
-// 区画: 内まわり8つ、外まわり12。北（村がわ）は入口、まん中はお店と広場
+// 前の版の区画。古いセーブの町を 読みこむときに使う（いまは machi.js で自由に置ける）
 const PLOTS = [...range8(8, 17.5, 0.3927), ...range8(12, 34, 0.2618)].filter(([x, z]) => !(Math.abs(x) < 7 && z < 0));
 function range8(n, r, o) {
   return Array.from({ length: n }, (_, i) => [Math.cos((i / n) * TAU + o) * r, Math.sin((i / n) * TAU + o) * r]);
 }
-const plotAt = (i) => V3(TOWN.x + PLOTS[i][0], townY(), TOWN.z + PLOTS[i][1]);
 const SHOP_A = 0,
   shopAt = (dx, dy, dz) => V3(TOWN.x + dx, townY() + dy, TOWN.z - 1 + dz);
 const roofBox = (w, d, y, h, c, t) => [
@@ -395,14 +394,28 @@ const RANKS = [
   ['町', 80],
   ['大きな町', 150],
   ['みやこ', 230],
+  ['大都市', 380],
+  ['うぱメトロポリス', 600],
 ];
-const townScore = () => S.town.b.reduce((a, b) => a + FAC[b.k][3], 0) + Object.keys(S.town.r).length * 6;
+// にぎわい: 施設（同じものの2つめからは3割）、住人、かざり、道
+const townScore = () => {
+  const T_ = S.town,
+    n = {};
+  let a = 0;
+  for (const b of T_.b) a += FAC[b.k][3] * ((n[b.k] = (n[b.k] || 0) + 1) > 1 && !CAPS[b.k] ? 0.3 : 1);
+  for (const s of T_.f) a += happy(folkOf(s)) ? 2 : 1;
+  if (skill('song')) a += 15;
+  if (skill('dream')) a += 25;
+  return Math.round(
+    a + Object.keys(T_.r).length * 6 + Math.min(40, T_.d.length * 0.5) + Math.min(20, Object.keys(T_.g).length * 0.05),
+  );
+};
 const townRank = () => RANKS.reduce((a, r, i) => (townScore() >= r[1] ? i : a), 0);
 const hasFac = (k) => S.town.b.some((b) => b.k == k);
 const skill = (k) => Object.keys(S.town.r).some((r) => RES[r].skill == k);
-const homesCap = () => S.town.b.filter((b) => b.k == 'house').length * 2;
+const homesCap = () => S.town.b.reduce((a, b) => a + (CAPS[b.k] ? CAPS[b.k] + (skill('home') ? 1 : 0) : 0), 0);
 function giveFx(L, sec) {
-  for (const k of L) P.fx[k] = Math.max(P.fx[k] || 0, sec);
+  for (const k of L) P.fx[k] = Math.max(P.fx[k] || 0, sec * (skill('spa') ? 2 : 1));
   Snd.play('got');
 }
 function setSong(k) {
@@ -600,9 +613,188 @@ Object.assign(RES, {
     q: '地球の夕やけ、はじめて見たピポ。きれい……。',
   },
 });
+// 広い町にあわせて ふえた仲間
+Object.assign(RES, {
+  yuka: {
+    n: 'コアラのユーカ',
+    look: { c: '#a4b0c0', y: '#f0f4f8', ear: 'round', et: '#ffd0dc', scarf: '#7cc25f' },
+    at: ['forest', 21],
+    skill: 'home',
+    sd: 'おうち名人。おうち 1けんごとに、もう1人 すめる',
+    ask: { t: 'mat', k: 'tsuru', n: 6 },
+    hi: 'ふわあ……。「みどりのつる」で ハンモックを 作りたいの。6こ あったら、ぐっすり ねむれるのに。',
+    q: 'おふとんは、ひとり1まいじゃなくて いいんだよ。……すやあ。',
+  },
+  leo: {
+    n: 'ライオンのレオ',
+    look: { c: '#f0b04a', y: '#fff0cc', ear: 'round', et: '#d88a2a', mane: '#c8702a', mane2: '#e08a3a', tail: 'fox', sc: 1.12 },
+    at: ['desert', 23],
+    skill: 'rent',
+    sd: 'みんなの王さま。住人が くれる しんじゅが 1.5ばい',
+    ask: { t: 'pop', n: 20 },
+    hi: 'わしは 王である！ ……といっても、だれもいないのだ。住人が 20人いる町なら、行ってみたいのう。',
+    q: '町が にぎやかだと、わしの たてがみも つやつやである！',
+  },
+  fura: {
+    n: 'フラミンゴのフララ',
+    look: {
+      c: '#ff9cb8',
+      y: '#ffe4ec',
+      ear: '',
+      beak: 1,
+      horn: ['#ff5f8a', 0.24],
+      wing: '#ff7aa0',
+      tail: 'puff',
+      scarf: '#ffffff',
+      sc: 0.95,
+    },
+    at: ['beach', 27],
+    skill: 'deco',
+    sd: 'かざりつけ名人。かざりが 半分の しんじゅで 置ける',
+    ask: { t: 'deco', n: 15 },
+    hi: 'あたしは かざりつけが 命なの！ かざりが 15こ以上ある すてきな町なら、よろこんで行くわ！',
+    q: 'さくらの木の となりには、ベンチよ。これ、きほんね！',
+  },
+  hou: {
+    n: 'ふくろうのホウ',
+    look: { c: '#9a7657', y: '#f4e3c4', ear: 'owl', et: '#6a4a34', beak: 1, hat: '#4a4fa8' },
+    at: ['snow', 25],
+    skill: 'daily',
+    sd: '夜ふかし先生。毎日のおたのしみが、1日 2回になる',
+    ask: { t: 'quiz', n: 4 },
+    night: 1,
+    hi: 'ホウ、ホウ。夜に 出歩くとは、感心、感心。4もん つづけて答えられたら、町の先生に なってやろう。',
+    q: '1日は、2回あると 思えばよいのじゃ。ホウ。',
+  },
+  kapi: {
+    n: 'カピバラのカピ',
+    look: { c: '#b08458', y: '#e0c49a', ear: 'round', et: '#8a6440', snout: '#c09868', sw: 1.15, sc: 1.05 },
+    at: ['marsh', 29],
+    skill: 'spa',
+    sd: 'いやし係。カフェや おんせん、プールの 元気が 2ばい つづく',
+    ask: { t: 'fac', k: 'onsen' },
+    hi: 'いい湯だなあ……と 言いたいんだけど、おんせんが ないんだよねえ。町に できたら、おしえてねえ。',
+    q: 'あたまに、みかんを のせてくれても いいんだよお。',
+  },
+  hari: {
+    n: 'はりねずみのハリー',
+    look: { c: '#e0c49a', y: '#fff4e0', ear: 'round', et: '#c09868', spike: '#7a5a44', scarf: '#4a9fd0', sc: 0.85 },
+    at: ['forest', 31],
+    skill: 'thrift',
+    sd: 'もったいない名人。建物を こわすと、素材が ぜんぶ もどる',
+    ask: { t: 'mat', k: 'kinoko', n: 12 },
+    hi: 'す、捨てるなんて もったいない！ 「いろきのこ」12こで、ぼうしを 作るんだ。もってない？',
+    q: 'この くぎも、この木ぎれも、まだまだ つかえるよ！',
+  },
+  roo: {
+    n: 'カンガルーのルー',
+    look: { c: '#d8955a', y: '#fbe4c4', ear: 'rabbit', tail: 'fox', apron: '#ffd34d', sc: 1.08 },
+    at: ['meadow', 33],
+    skill: 'move',
+    sd: '引っこし屋さん。住人が 2ばい はやく 引っこしてくる',
+    ask: { t: 'road', n: 60 },
+    hi: '引っこし屋の ルーだよ！ 荷車が 通れるように、道を 60ますぶん しいてくれたら、すぐ行くよ！',
+    q: 'おとどけものは、おなかの ふくろの中！',
+  },
+  doru: {
+    n: 'いっかくのドルフ',
+    look: {
+      c: '#5f9fd8',
+      y: '#f0f8ff',
+      ear: '',
+      et: '#4f8fc8',
+      horn: ['#ffe9b8', 0.4],
+      snout: '#8fc4ec',
+      sw: 0.6,
+      tail: 'fish',
+      sc: 1.02,
+    },
+    at: ['beach', 35],
+    skill: 'sea',
+    sd: '海の案内人。毎時間、貝がらと さんごを とどけてくれる',
+    ask: { t: 'cm', n: 200 },
+    hi: 'キュイ！ 2メートル以上の 大物を つったことがある人なら、海のなかまと みとめるよ！',
+    q: 'キュイッ！ きょうの海は、きらきらだよ！',
+  },
+  ryuka: {
+    n: 'ちびドラゴンのリュカ',
+    look: { c: '#e8604a', y: '#ffe0a0', ear: '', horn2: '#ffd34d', wing: '#ffb347', tail: 'fox', sc: 0.95 },
+    at: ['volcano', 37],
+    skill: 'fire',
+    sd: 'かじ屋さん。毎時間、マグマいしと、たまに ほうせきを くれる',
+    ask: { t: 'mat', k: 'koori', n: 8 },
+    hi: 'ぼお……。あついのは すきだけど、つめたいものも 食べてみたいんだ。「とけない こおり」8こ、ちょうだい！',
+    q: 'ぼおおっ！ ……あ、ごめん。くしゃみ。',
+  },
+  sasu: {
+    n: 'さるのサスケ',
+    look: { c: '#a87040', y: '#ffd9b0', ear: 'round', et: '#ffc090', hat: '#e2374d', tail: 'fox' },
+    at: ['jungle', 39],
+    skill: 'dice',
+    sd: 'すごろくの達人。すごろくで、さいころを 1回多く ふれる',
+    ask: { t: 'sug', n: 5 },
+    hi: 'ウキッ！ すごろくは すきか？ 5回 あそんだことがあるなら、とっておきの こつを おしえるぜ！',
+    q: 'さいころは、ねがいを こめて ふるんだぜ。ウキッ！',
+  },
+  yuni: {
+    n: 'ユニコーンのユニ',
+    look: {
+      c: '#fff4fa',
+      y: '#ffffff',
+      ear: 'tri',
+      et: '#ffc4dc',
+      horn: ['#ffd34d', 0.5],
+      hair: '#c8a8ff',
+      hair2: '#ffc4e4',
+      tail: 'fox',
+    },
+    at: ['cloud', 0],
+    pt: () => V3(...cp(CP.length - 1, 8.5, 4)),
+    skill: 'dream',
+    sd: 'ゆめの つかい。いるだけで、町の にぎわいが 25ふえる',
+    ask: { t: 'pearl', n: 1000 },
+    hi: 'わたしは、ゆめを はこぶ ユニコーン。しんじゅ 1000こを 星に おそなえしたら、ねがいが かなうの。',
+    q: 'ねむる前に、いいゆめを ひとつ、えらんでね。',
+  },
+  wani: {
+    n: 'わにのワニー',
+    look: { c: '#5f9a4a', y: '#e4f0b8', ear: 'frog', snout: '#74b05a', sw: 0.9, tail: 'fox', scarf: '#ff8a4a', sc: 1.15 },
+    at: ['marsh', 41],
+    skill: 'giant',
+    sd: '大物ハンター。巨大な魚が、2ばい かかりやすくなる',
+    ask: { t: 'fish', n: 18 },
+    hi: 'ガオ。でっかい魚の うわさを、おいかけてるんだ。18しゅるい つった人なら、ひみつを 話せるガオ。',
+    q: 'おれは 見たんだ……。船より でっかい フナを！ ガオ！',
+  },
+  robo: {
+    n: 'ロボのロボタ',
+    look: { c: '#b8c4d0', y: '#e8f0f8', ear: '', ant: '#ff6f5a', ac: '#8a98a8', fc: '#8a98a8' },
+    at: ['moon', 0],
+    pt: () => MO(-34, 14),
+    when: () => !!S.mini.m2,
+    skill: 'robo',
+    sd: '店員ロボ。お店の お客さんが、1.3ばい はやく来る',
+    ask: { t: 'sold', n: 30 },
+    hi: 'ピピッ。ワタシハ、店員ロボ。商品ヲ 30コ 売ッタ 店ナラ、ハタラケマス。',
+    q: 'イラッシャイマセ。イラッシャイマセ。……タノシイ。',
+  },
+  hani: {
+    n: 'はにわのハニワン',
+    look: { c: '#d89a6a', y: '#e8b488', ear: 'round', et: '#c07a4a', hat: '#b8764a', sc: 0.92 },
+    at: ['valley', 0],
+    pt: () => RU(40, -78),
+    when: () => !!S.mini.u3,
+    skill: 'dig',
+    sd: '発掘家。毎時間、かせきや こはくを ほりだしてくれる',
+    ask: { t: 'mat', k: 'kaseki', n: 5 },
+    hi: '……。（なにか 言いたそうに、こちらを 見ている。「かせき」が 5こ ほしいようだ）',
+    q: '……！（うれしそうに おどっている）',
+  },
+});
 for (const k in RES) RES[k].id = k; // 住人が待っている場所（毎回おなじ所）
 function resSpot(k) {
   const [b, seed] = RES[k].at;
+  if (RES[k].pt) return RES[k].pt();
   if (b == 'cloud') return V3(...cp(3, 9, 7));
   if (b == 'valley') return RU(52, -92);
   if (b == 'moon') return MO(-26, 6);
@@ -616,6 +808,8 @@ function resSpot(k) {
     if (h < 1.4 || slopeAt(x, z) > 0.4) continue;
     if (b == 'lakeside' ? !(hyp(x, z) > 95 && hyp(x, z) < 150 && biomeAt(x, z) == 'meadow') : biomeAt(x, z) != b) continue;
     if (inTown(x, z, 70) || KEEP.some((q) => hyp(q.x - x, q.z - z) < q.r + 8) || pathDist(x, z) > (isle ? 1e9 : 70)) continue;
+    // 木や岩に かくれない所（はじめからいる住人の場所は かえない）
+    if (seed > 20 && [...HASH.values()].some((l) => l.some((c) => hyp(c.x - x, c.z - z) < c.r + 2.6))) continue;
     return V3(x, h, z);
   }
   return V3(30, height(30, 112), 112);
@@ -644,29 +838,16 @@ function stepRes(dt, t) {
       d = hyp(g.position.x - cam.position.x, g.position.z - cam.position.z);
     if (home && !m.home) {
       m.home = 1;
-      m.a = Math.random() * TAU;
-      m.r = 24 + (Math.random() - 0.5) * 3;
+      m.k = null;
     } else if (!home && m.home) (m.home = 0), g.position.copy(m.spot);
     if (home) {
-      // 町の道を さんぽする
-      if ((m.t -= dt) <= 0) (m.t = 3 + Math.random() * 6), (m.go = Math.random() < 0.65 ? (Math.random() < 0.5 ? 1 : -1) : 0);
-      const near_ = hyp(g.position.x - P.pos.x, g.position.z - P.pos.z) < 3.4 && inTown(P.pos.x, P.pos.z);
-      if (!near_) m.a += (m.go * dt * 1.5) / m.r;
-      g.position.set(
-        TOWN.x + Math.cos(m.a) * m.r,
-        townY() + (m.go && !near_ ? Math.abs(Math.sin(t * 9 + m.a * 9)) * 0.08 : 0),
-        TOWN.z + Math.sin(m.a) * m.r,
-      );
-      g.rotation.y = near_
-        ? Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z)
-        : m.go
-          ? -m.a + (m.go > 0 ? 0 : Math.PI)
-          : g.rotation.y;
+      townWalk(m, g, dt, t);
     } else {
       g.rotation.y = d < 16 ? Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z) : 0.6;
       g.position.y = m.spot.y + Math.abs(Math.sin(t * 2.4 + m.a)) * 0.05;
     }
-    g.visible = resShown(k) && d < 130 && !P.room;
+    g.visible = resShown(k) && d < (home && !te ? 75 : 130) && !P.room;
+    if (home) g.children[0].castShadow = d < 24; // 遠い人の影は えがかない
     m.mk.visible = g.visible && !home;
     if (m.mk.visible) m.mk.position.set(g.position.x, g.position.y + 2.7 * (RES[k].look.sc || 1), g.position.z);
   }
@@ -682,10 +863,16 @@ const QUIZ = [
   ['「さか」を のぼっている 動物は？', 'さかな', 'いぬ', 'とり'],
   ['夜に、いちばん明るい星は？', 'つき', 'ほくとしちせい', 'ながれ星'],
   ['きのこは、しょくぶつ？', 'ちがう', 'そう', '岩のなかま'],
+  ['虫めがねの「めがね」は、いくつ？', 'ひとつ', 'ふたつ', 'みっつ'],
+  ['うぱの 顔の よこにある ふさふさは？', 'えら', 'みみ', 'かみの毛'],
+  ['さいころの、むかいあう面を たすと？', '7', '6', '8'],
+  ['ペンギンは、なんの なかま？', '鳥', '魚', 'ほにゅうるい'],
+  ['1年で、いちばん 昼が長い きせつは？', '夏', '春', '冬'],
+  ['いつも「いっしょ」に いる 数字は？', '1と4', '2と9', '3と5'],
 ];
 function recruit(k) {
   S.town.r[k] = 1;
-  S.town.rt = S.town.rt || nowS();
+  squeeze();
   Snd.play('win');
   P.dance = 3;
   puff(resM[k].g.position, 50, ['#ff8fb5', '#ffe27a', '#8be8ff', '#fff'], { s: 5, vy: 6 });
@@ -757,6 +944,25 @@ function talkRes(k) {
       ? invite(k, [`${c}しゅるいも！？ すごい！ きみに ついていくよ！`])
       : say(n, [R.hi, `（いま ${c} / ${a.n}）`], null);
   }
+  // 数が そろっているかを見る おねがい
+  const CNT = {
+    pop: [popN, '住人', '人'],
+    deco: [() => S.town.d.length, 'かざり', 'こ'],
+    road: [() => Object.keys(S.town.g).length, '道', 'ます'],
+    sug: [() => S.sg.n, 'すごろく', '回'],
+    sold: [() => S.shop.sold, '売れた数', 'こ'],
+    cm: [() => Math.floor(Math.max(0, ...Object.keys(FISH).map((i) => S.book[i] || 0))), 'いちばん大きい魚', 'cm'],
+  }[a.t];
+  if (CNT) {
+    const c = CNT[0]();
+    return c >= a.n
+      ? invite(k, ['すごい！ やくそくどおり、きみの町へ 行くよ！'])
+      : say(n, [R.hi, `（${CNT[1]}：いま ${c} / ${a.n}${CNT[2]}）`], null);
+  }
+  if (a.t == 'pearl')
+    return S.pearls >= a.n
+      ? give(`しんじゅを ${a.n}こ わたす`, () => ((S.pearls -= a.n), hud(), invite(k, yes)))
+      : say(n, [R.hi, `（しんじゅ：いま ${S.pearls} / ${a.n}）`], null);
   if (a.t == 'star')
     return (S.shop.best || 0) >= a.n
       ? invite(k, ['すばらしい発明だ！ きみの町で、もっと おもしろいものを 作ろう！'])
@@ -793,9 +999,16 @@ function talkRes(k) {
               const y = (Math.random() * 3) | 0,
                 r = (y - i + 3) % 3; // 1: 勝ち
               Snd.play(r == 1 ? 'got' : r ? 'no' : 'ui');
-              if (r == 1 && ++win >= a.n) return invite(k, [`${HAND[y]}にゃ！ ……まけたにゃー！ やくそくだから、町へ行くにゃ！`]);
+              if (r == 1 && ++win >= a.n)
+                return invite(k, [
+                  k == 'mike'
+                    ? `${HAND[y]}にゃ！ ……まけたにゃー！ やくそくだから、町へ行くにゃ！`
+                    : `${HAND[y]}！ ……まけたー！ やくそくだから、町へ行くよ！`,
+                ]);
               play(
-                `あたしは ${HAND[y]}！ ${r == 1 ? `まけたにゃ。いま ${win}勝だにゃ。もう1回！` : r ? 'あたしの勝ちにゃ！ もう1回する？' : 'あいこにゃ！ もう1回！'}`,
+                k == 'mike'
+                  ? `あたしは ${HAND[y]}！ ${r == 1 ? `まけたにゃ。いま ${win}勝だにゃ。もう1回！` : r ? 'あたしの勝ちにゃ！ もう1回する？' : 'あいこにゃ！ もう1回！'}`
+                  : `${HAND[y]}！ ${r == 1 ? `まけた！ いま ${win}勝だね。もう1回！` : r ? 'かった！ もう1回する？' : 'あいこ！ もう1回！'}`,
               );
             },
           ]),
@@ -846,7 +1059,7 @@ function townGift() {
       }
     },
     veg = (n) => {
-      const ks = Object.keys(CROPS).filter((k) => k != 'hoshi');
+      const ks = Object.keys(CROPS).filter((k) => k != 'hoshi' && !CROPS[k][6]);
       for (let i = 0; i < n; i++) {
         const k = ks[(Math.random() * ks.length) | 0];
         S.bag[k] = Math.min(99, have(k) + 1);
@@ -856,9 +1069,17 @@ function townGift() {
   if (skill('gather')) mats(['ki', 'hana', 'wata', 'kinoko', 'kai'], 2 * h * x);
   if (skill('mine')) mats(['ishi', 'ishi', 'garasu', 'nendo', 'koori'], 2 * h * x);
   if (skill('star')) mats(['tsuki', 'hoshi'], h * x);
+  if (skill('sea')) mats(['kai', 'kai', 'sango'], 2 * h * x);
+  if (skill('fire')) mats(['maguma', 'maguma', 'maguma', 'houseki'], h * x);
+  if (skill('dig')) mats(['kaseki', 'kohaku'], h * x);
   if (hasFac('mine')) mats(['ishi', 'garasu', 'koori', 'maguma', 'nendo', 'sango'], 2 * h);
   if (skill('farm')) veg(h * x);
   if (hasFac('farm2')) veg(2 * h);
+  if (S.town.f.length) {
+    const p = Math.round(S.town.f.reduce((a, s) => a + (happy(folkOf(s)) ? 3 : 1), 0) * h * (skill('rent') ? 1.5 : 1));
+    S.pearls += p;
+    add('しんじゅ', p);
+  }
   if (skill('pearl')) (S.pearls += 15 * h * x), add('しんじゅ', 15 * h * x);
   if (!Object.keys(L).length) return;
   Snd.play('win');
@@ -874,25 +1095,12 @@ function townGift() {
   });
 }
 // ---- 施設を描く ----
-let townM = [],
-  townKey = null,
+let townKey = null,
   townCols = [];
-const TROOF = (i) => ROOFS[(i * 5 + 1) % 6];
-function drawTown() {
-  const key = S.make ? S.town.b.map((b) => b.k + b.p).join() : '';
-  if (key === townKey) return;
-  townKey = key;
-  for (const m of townM.splice(0)) scene.remove(m), m.geometry.dispose();
-  for (const c of townCols.splice(0)) {
-    const l = HASH.get(hkey(c.x, c.z));
-    l?.splice(l.indexOf(c), 1);
-  }
-  shopKey = '';
-  if (!S.make) return;
+// 広場・お店・けいじばん（いつも同じもの）
+function townBase() {
   const L = [],
-    Y = townY(),
-    put = (G_, x, z, a) => L.push(...G_.map((g) => Object.assign(g.rotateY(a).translate(x, 0, z), { lit: g.lit }))),
-    col = (x, z, r) => townCols.push(addCollider(TOWN.x + x, TOWN.z + z, r));
+    put = (G_, x, z, a) => L.push(...G_.map((g) => g.rotateY(a).translate(x, 0, z)));
   // 広場とお店
   L.push(
     part(cyl(9, 9, 0.08, 40), { c: '#e8dcc4', p: [0, 0.03, 0] }),
@@ -914,7 +1122,6 @@ function drawTown() {
     -1,
     SHOP_A,
   );
-  col(0, -2.2, 2.6);
   // 掲示板（町の画面をひらく）
   put(
     [
@@ -927,53 +1134,13 @@ function drawTown() {
     2.5,
     -0.5,
   );
-  PLOTS.forEach(([x, z], i) => {
-    const b = S.town.b.find((q) => q.p == i),
-      a = Math.atan2(-x, -z);
-    if (!b)
-      return void put(
-        [
-          part(cyl(2.6, 2.6, 0.06, 26), { c: '#d9c49a', p: [0, 0.02, 0] }),
-          part(cyl(0.06, 0.06, 1, 6), { c: '#8a5a3c', p: [0, 0.5, 0] }),
-          part(box(0.8, 0.45, 0.06), { c: '#fff6e2', p: [0, 1, 0.04] }),
-          part(box(0.34, 0.08, 0.02), { c: '#ff6f91', p: [0, 1, 0.08] }),
-          part(box(0.08, 0.34, 0.02), { c: '#ff6f91', p: [0, 1, 0.08] }),
-        ],
-        x,
-        z,
-        a,
-      );
-    const [, r, r2] = TROOF(i),
-      [, w, w2] = WCOL[(i * 3) % 7],
-      [, d, d2] = DCOL[i % 6];
-    put(FAC[b.k][6]({ r, r2, w, w2, d, d2 }), x, z, a);
-    if (b.k != 'farm2' && b.k != 'park') col(x, z, b.k == 'tower' || b.k == 'clock' ? 1.8 : 2.7);
-  });
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * TAU + 0.2;
-    if (Math.abs(((a + Math.PI / 2) % TAU) - 0) < 0.2) continue;
-    put(
-      [
-        part(cyl(0.05, 0.08, 2.1, 8), { c: '#5a4a4a', p: [0, 1.05, 0] }),
-        litPart(sph(0.24, 12, 9), { c: '#ffe08a', k: 1.5, p: [0, 2.2, 0] }),
-      ],
-      Math.cos(a) * 26.8,
-      Math.sin(a) * 26.8,
-      0,
-    );
-  }
-  for (const lit of [0, 1]) {
-    const G_ = L.filter((g) => !!g.lit == !!lit);
-    if (!G_.length) continue;
-    const m = addProp(G_, TOWN.x, Y, TOWN.z, 0, 1, lit ? glowMat : propMat);
-    townM.push(m);
-  }
+  return [addProp(L, TOWN.x, townY(), TOWN.z)];
 }
 // ---- 大かんらん車 ----
 let bigW = null;
 function stepWheel(t) {
   const b = S.make && S.town.b.find((q) => q.k == 'wheel');
-  if (!b) return void (bigW && (bigW.visible = false));
+  if (!b || b == te?.sel) return void (bigW && (bigW.visible = false));
   if (!bigW) {
     bigW = new T.Group();
     bigW.w = new T.Mesh(
@@ -1009,10 +1176,10 @@ function stepWheel(t) {
     bigW.add(bigW.w, ...bigW.cars);
     scene.add(bigW);
   }
-  const p = plotAt(b.p);
+  const p = V3(TOWN.x + b.x, townY(), TOWN.z + b.z);
   bigW.visible = !P.room && hyp(p.x - cam.position.x, p.z - cam.position.z) < 300;
   bigW.position.set(p.x, p.y + 7.4, p.z);
-  bigW.rotation.y = Math.atan2(-PLOTS[b.p][0], -PLOTS[b.p][1]);
+  bigW.rotation.y = b.a;
   bigW.w.rotation.z = -t * 0.16;
   bigW.cars.forEach((c, i) => c.position.set(Math.sin(i * 0.5236 + t * 0.16) * 6.2, Math.cos(i * 0.5236 + t * 0.16) * 6.2, 0));
 }
@@ -1049,7 +1216,7 @@ function stepFerris(dt, t) {
 }
 // ---- 町の画面 ----
 let twTab = 'map',
-  twSel = null;
+  folkAll = 0;
 MORE.town = (b) => {
   const T_ = S.town;
   if (!S.make)
@@ -1058,40 +1225,33 @@ MORE.town = (b) => {
   const sc = townScore(),
     rk = townRank(),
     nx = RANKS[rk + 1],
-    here_ = inTown(P.pos.x, P.pos.z, 60) && !P.room,
-    TT = { map: '町の地図', build: '建てる', res: '住人' };
-  let h = `<h2>${esc(T_.n || 'うぱタウン')} <small>${RANKS[rk][0]}</small></h2><div class="q"><b>にぎわい ${sc}</b><small>${nx ? `あと ${nx[1] - sc}で「${nx[0]}」` : 'いちばん大きな町に なりました！'}　住人 ${Object.keys(T_.r).length} / ${homesCap()}人</small><div class="m"><i style="width:${nx ? ((sc - RANKS[rk][1]) / (nx[1] - RANKS[rk][1])) * 100 : 100}%"></i></div></div>${here_ ? '' : '<button class="btn" id="tgo">町へ行く</button>'}<div class="slots">${Object.entries(
+    here_ = inTown(P.pos.x, P.pos.z, 72) && !P.room,
+    F = T_.f.map(folkOf),
+    hp = F.filter(happy).length,
+    TT = { map: '町の地図', res: 'スカウト', folk: `住人 ${popN()}人` };
+  let h = `<h2>${esc(T_.n || 'うぱタウン')} <small>${RANKS[rk][0]}</small></h2><div class="q"><b>にぎわい ${sc}</b><small>${nx ? `あと ${nx[1] - sc}で「${nx[0]}」` : 'いちばん大きな町に なりました！'}　住人 ${popN()} / ${homesCap()}人</small><div class="m"><i style="width:${nx ? ((sc - RANKS[rk][1]) / (nx[1] - RANKS[rk][1])) * 100 : 100}%"></i></div></div><button class="btn" id="tgo">${here_ ? 'まちづくりモード' : '町へ行く'}</button><div class="slots">${Object.entries(
     TT,
   )
     .map(([k, n]) => `<button data-tt="${k}" aria-pressed="${twTab == k}">${n}</button>`)
     .join('')}<button id="tshop">お店・商品</button></div>`;
   if (twTab == 'map') {
-    h += `<div class="tmap2">${PLOTS.map(([x, z], i) => {
-      const q = T_.b.find((c) => c.p == i);
-      return `<button data-pl="${i}" aria-pressed="${twSel == i}" class="${q ? 'on' : ''}" style="left:${50 + (x / 42) * 50}%;top:${50 + (z / 42) * 50}%">${q ? `<canvas data-y="f_${q.k}" width="160" height="160"></canvas>` : '＋'}</button>`;
-    }).join('')}<span class="ctr">お店</span></div>`;
-    const q = T_.b.find((c) => c.p == twSel);
-    h +=
-      twSel == null
-        ? '<p>＋は あき地です。さわると、そこに建てる 施設を えらべます。</p>'
-        : q
-          ? `<div class="q row"><span><b>${FAC[q.k][0]}</b><small>${FAC[q.k][5]}</small></span><span class="bs"><button class="mini" id="tmv">うごかす</button><button class="mini" id="tdel">こわす</button></span></div>`
-          : '';
-    h += `<div class="row"><label for="tn">町の名前</label><input id="tn" type="text" maxlength="12" placeholder="うぱタウン" value="${esc(T_.n)}" autocomplete="off"></div>`;
-  } else if (twTab == 'build') {
-    const free = PLOTS.length - T_.b.length;
-    h += `<p>${twSel != null && !T_.b.some((q) => q.p == twSel) ? 'えらんだ あき地に 建てます。' : `あき地 ${free}`}　しんじゅ ${S.pearls}</p>${Object.entries(
-      FAC,
-    )
-      .map(([k, f]) => {
-        const [p, m] = facCost(k),
-          lk = rk < f[4],
-          one = k != 'house' && k != 'park' && k != 'farm2' && hasFac(k);
-        return `<div class="q row pt"><canvas data-y="f_${k}" width="160" height="160"></canvas><span>${f[0]}<small>${lk ? `「${RANKS[f[4]][0]}」になると 建てられる` : f[5]}</small>${lk ? '' : `<small class="nd"><span class="${S.pearls >= p ? '' : 'ng'}">しんじゅ ${p}</span>${needMat(m)}</small>`}</span><button class="mini w" data-bd="${k}" ${!free || one || !canBuild(k) ? 'disabled' : ''}>${one ? 'できた' : '建てる'}</button></div>`;
-      })
-      .join('')}`;
+    h += `<canvas id="tmap" width="640" height="640"></canvas><p>「まちづくりモード」で、建物・かざり・道を 好きな場所に置けます。</p><div class="row"><label for="tn">町の名前</label><input id="tn" type="text" maxlength="12" placeholder="うぱタウン" value="${esc(T_.n)}" autocomplete="off"></div>`;
+  } else if (twTab == 'folk') {
+    h += `<p>${homesCap() ? `あいている おうちがあると、住人が つぎつぎ 引っこしてきます。いま あと ${Math.max(0, vacancy())}人 すめます。` : '「おうち」を 建てると、住人が 引っこしてきます。'}</p>${F.length ? `<p>ねがいが かなっている人：<b>${hp} / ${F.length}人</b>（ふえると、にぎわいと しんじゅが ふえる）</p>` : ''}`;
+    // まだ ない施設のうち、ほしがっている人が多いもの
+    const w = {};
+    for (const f of F) if (!happy(f)) w[f.wish] = (w[f.wish] || 0) + 1;
+    h += Object.entries(w)
+      .sort((p, q) => q[1] - p[1])
+      .slice(0, 5)
+      .map(([k, n]) => `<div class="q"><b>「${wishN(k)}」が ほしい</b><small>${n}人</small></div>`)
+      .join('');
+    h += F.slice(0, folkAll ? 400 : 12)
+      .map((f) => `<div class="q ${happy(f) ? '' : 'done'}"><b>${f.n}</b><small>${WISHW(f.wish, happy(f))}</small></div>`)
+      .join('');
+    if (F.length > 12 && !folkAll) h += `<button class="mini w" id="tall">ぜんいん見る（${F.length}人）</button>`;
   } else
-    h += `<p>各地で「？」マークの 動物に話しかけて、町へ さそおう。</p>${Object.entries(RES)
+    h += `<p>各地で「？」マークの 動物に話しかけて、町へ さそおう。とくぎを もっています。</p>${Object.entries(RES)
       .filter(([k, r]) => r.at && (!r.when || r.when() || living(k)))
       .map(
         ([k, r]) =>
@@ -1100,41 +1260,11 @@ MORE.town = (b) => {
       .join('')}`;
   b.innerHTML = h;
   const on = (q, f) => b.querySelectorAll(q).forEach((e) => (e.onclick = () => f(e, Object.values(e.dataset)[0])));
-  on('[data-tt]', (e, k) => ((twTab = k), Snd.play('ui'), drawPanel(), ($('#pb').scrollTop = 0)));
+  on('[data-tt]', (e, k) => ((twTab = k), (folkAll = 0), Snd.play('ui'), drawPanel(), ($('#pb').scrollTop = 0)));
   on('#tshop', () => openPanel('myshop'));
-  on('#tgo', () => ((S.way[TOWNWAY] = 1), warp(TOWNWAY)));
-  on('[data-pl]', (e, i) => {
-    i = +i;
-    const q = T_.b.find((c) => c.p == i);
-    if (G.mvFac != null && !q) {
-      T_.b.find((c) => c.p == G.mvFac).p = i;
-      G.mvFac = null;
-      twSel = i;
-      Snd.play('got');
-      drawTown();
-      save(1);
-      return redraw();
-    }
-    G.mvFac = null;
-    twSel = i;
-    Snd.play('ui');
-    if (!q) twTab = 'build';
-    drawPanel();
-  });
-  on('#tmv', () => ((G.mvFac = twSel), toast('うごかす先の あき地（＋）を さわってね'), Snd.play('ui')));
-  let sure = 0;
-  on('#tdel', (e) => {
-    if (!sure++) return void (e.textContent = 'もういちど');
-    const q = T_.b.find((c) => c.p == twSel);
-    if (q.k == 'house' && Object.keys(T_.r).length > homesCap() - 2) return toast('住人が すんでいるので、こわせないよ');
-    T_.b.splice(T_.b.indexOf(q), 1);
-    for (const [m, n] of Object.entries(FAC[q.k][2])) addMat(m, Math.floor(n / 2)); // 素材は半分もどる
-    twSel = null;
-    drawTown();
-    save(1);
-    redraw();
-  });
-  on('[data-bd]', (e, k) => buildFac(k));
+  on('#tall', () => ((folkAll = 1), redraw()));
+  on('#tgo', () => (here_ ? startTed() : ((S.way[TOWNWAY] = 1), warp(TOWNWAY))));
+  if ($('#tmap')) townMap($('#tmap'));
   const tn = $('#tn');
   if (tn)
     tn.onchange = () => {
@@ -1146,39 +1276,10 @@ MORE.town = (b) => {
     };
   thumbQ = [...b.querySelectorAll('[data-y]')];
 };
-function buildFac(k) {
-  const T_ = S.town;
-  if (!canBuild(k)) return;
-  let p = twSel != null && !T_.b.some((q) => q.p == twSel) ? twSel : -1;
-  if (p < 0) p = PLOTS.findIndex((_, i) => !T_.b.some((q) => q.p == i));
-  if (p < 0) return;
-  const [c, m] = facCost(k),
-    r0 = townRank();
-  S.pearls -= c;
-  for (const [q, n] of Object.entries(m)) S.mat[q] -= n;
-  T_.b.push({ k, p });
-  twSel = null;
-  closePanel();
-  drawTown();
-  Snd.play('win');
-  const at = plotAt(p);
-  for (let i = 0; i < 3; i++)
-    setTimeout(
-      () => puff(V3(at.x, at.y + 1 + i, at.z), 40, ['#fff', '#ffe27a', '#ffb8d8', '#8be8ff'], { s: 6, vy: 6, l: 1.5 }),
-      i * 260,
-    );
-  if (inTown(P.pos.x, P.pos.z, 60)) {
-    if (hyp(P.pos.x - at.x, P.pos.z - at.z) < 5) P.pos.set(at.x - PLOTS[p][0] * 0.4, at.y + 0.3, at.z - PLOTS[p][1] * 0.4);
-    Cam.zoom = Math.atan2(P.pos.x - at.x, P.pos.z - at.z) || 0.001;
-  }
-  toast(`「${FAC[k][0]}」が できた！`);
-  if (townRank() > r0) rankUp();
-  save(1);
-}
 function rankUp() {
-  const r = townRank(),
-    pay = [0, 150, 400, 800, 2000][r];
-  if (r <= (S.town.top || 0)) return;
+  const r = (S.town.top || 0) + 1, // 1段ずつ おいわいする
+    pay = [0, 150, 400, 800, 2000, 5000, 10000][r];
+  if (r > townRank()) return;
   S.town.top = r;
   S.pearls += pay;
   const it = ['', '', 'mayor', '', 'crown2'][r];
@@ -1186,7 +1287,7 @@ function rankUp() {
     popup({
       lead: '町が 大きくなった！',
       title: `「${RANKS[r][0]}」に なりました！`,
-      text: `おいわいに しんじゅ ${pay}！ お店のたなと、建てられる施設が ふえたよ。`,
+      text: `おいわいに しんじゅ ${pay}！${Object.values(FAC).some((f) => f[4] == r) ? ' 建てられる施設が ふえたよ。' : ''}`,
       btn: 'ばんざーい！',
       done: () => (it && giveItem(it), hud()),
     });
@@ -1202,20 +1303,23 @@ function townNear(c, D) {
     const p = resM[k].g.position;
     if (resM[k].g.visible) c(D(p.x, p.y, p.z), RES[k].n + 'と話す', () => talkRes(k));
   }
-  if (!inTown(P.pos.x, P.pos.z, 50)) return;
+  if (!inTown(P.pos.x, P.pos.z, 64)) return;
+  for (const m of folkM) {
+    const p = m.g.position,
+      ok = happy(m.f);
+    c(D(p.x, p.y, p.z) + 0.3, m.f.n + 'と話す', () =>
+      say(m.f.n, [WISHW(m.f.wish, ok), ok ? '町長さん、ありがとう！' : 'まちづくり、がんばってね！'], null),
+    );
+  }
   const s = shopAt(0, 0, 1.6),
     Y = townY();
   c(D(s.x, Y, s.z), 'お店をひらく（商品をならべる）', () => ((shTab = 'put'), openPanel('myshop')));
-  c(D(TOWN.x + 6, Y, TOWN.z + 3.2), '町をつくる', () => ((twSel = null), (twTab = 'map'), openPanel('town')));
-  PLOTS.forEach(([x, z], i) => {
-    const b = S.town.b.find((q) => q.p == i),
-      d = D(TOWN.x + x, Y, TOWN.z + z);
-    if (!b) return c(d + 0.4, 'ここに 建てる', () => ((twSel = i), (twTab = 'build'), openPanel('town')));
+  c(D(TOWN.x + 6, Y, TOWN.z + 3.2), '町をつくる', () => startTed());
+  for (const b of S.town.b) {
     const u = FAC[b.k][7],
-      l = hyp(x, z),
-      e = D(TOWN.x + x - (x / l) * 3.6, Y, TOWN.z + z - (z / l) * 3.6);
-    if (u) c(e, `「${FAC[b.k][0]}」に 入る`, u);
-  });
+      f = FOOT[b.k] + 0.1;
+    if (u) c(D(TOWN.x + b.x + Math.sin(b.a) * f, Y, TOWN.z + b.z + Math.cos(b.a) * f), `「${FAC[b.k][0]}」に 入る`, u);
+  }
 }
 Object.assign(ITEMS, {
   mayor: {
@@ -1262,7 +1366,8 @@ Object.assign(NPCS, {
       '素材は、場所によって ちがうものが 落ちてるよ。海、雪山、砂丘……いろいろ歩いてみて！',
       '住人は、各地の「？」マークが 目じるし！ とくぎを もっているんだ。',
       'お店の「はやり」は、毎日かわるよ。はやりの商品は 高く売れるんだ！',
-      '施設は、町の けいじばんから 建てられるよ。',
+      '町の けいじばんから「まちづくりモード」に 入れるよ。建物も 道も、好きな場所に 置けるんだ！',
+      'あいている おうちがあると、住人が どんどん 引っこしてくるよ。アパートや タワーなら、いっぺんに たくさん！',
     ],
   },
 });
@@ -1292,14 +1397,14 @@ Object.assign(Qs, {
   town2: {
     npc: 'toma',
     n: 'さいしょの いっけん',
-    goal: '町のけいじばんから「住人のおうち」を 建てる',
-    chk: () => S.town.b.some((b) => b.k == 'house'),
+    goal: '町のけいじばんで「おうち」を 建てる',
+    chk: () => homesCap() > 0,
     at: () => townP(6, 3),
     need: ['town1'],
     pearls: 60,
     a: [
       'まずは「住人のおうち」を 建てよう！ 1けんで 2人すめるよ。',
-      'お店のとなりの けいじばんか、「＋」の あき地に近づいて えらんでね。',
+      'お店のとなりの けいじばんを しらべて、好きな場所に 置いてね。向きや 色も かえられるよ！',
     ],
     b: ['わあ、りっぱな おうち！ これで 住人を よべるね！'],
   },
@@ -1376,26 +1481,21 @@ ONS.town1 = () => {
     toast('素材を もらった！ もくざい14、いし8、はなびら6、もめん4');
   }, 500);
 };
-const freshTown = () => ({ town: { n: '', b: [], r: {}, ok: {}, gt: 0, top: 0, song: null, aq: 0 } });
+const freshTown = () => ({
+  town: { v: 2, n: '', b: [], d: [], g: {}, f: [], dy: {}, r: {}, ok: {}, gt: 0, top: 0, song: null, aq: 0 },
+});
 function cleanTown(o, f, num, obj) {
   Object.assign(f, freshTown());
   const t = obj(o.town),
-    int = (v, hi) => Math.round(num(v, 0, hi, 0)),
-    used = {};
+    int = (v, hi) => Math.round(num(v, 0, hi, 0));
   f.town.n = cleanName(t.n, 12);
-  if (Array.isArray(t.b))
-    for (const b of t.b.slice(0, 30)) {
-      if (!b || !Object.keys(FAC).includes(b.k) || !Number.isInteger(b.p) || b.p < 0 || b.p >= PLOTS.length || used[b.p])
-        continue;
-      used[b.p] = 1;
-      f.town.b.push({ k: b.k, p: b.p });
-    }
+  cleanBuild(t, f.town, num, !!o.make);
   for (const k in RES) {
     if (obj(t.r)[k]) f.town.r[k] = 1;
     if (obj(t.ok)[k]) f.town.ok[k] = 1;
   }
   f.town.gt = Math.min(nowS(), int(t.gt, 1e11));
-  f.town.top = int(t.top, 4);
+  f.town.top = int(t.top, 6);
   f.town.aq = int(t.aq, 1e6);
   if (typeof t.song == 'string' && Object.keys(THEMES).includes(t.song)) f.town.song = t.song;
 }
@@ -1406,26 +1506,34 @@ function stepTown(dt, t) {
   if (tick % 15 == 7) {
     drawTown();
     if (near_) drawShelf();
-    for (const m of townM) m.visible = !P.room && hyp(TOWN.x - cam.position.x, TOWN.z - cam.position.z) < 420;
+    const v = !P.room && hyp(TOWN.x - cam.position.x, TOWN.z - cam.position.z) < 420;
+    for (const k in chunks) for (const m of chunks[k].m) m.visible = v;
+    for (const m of [...(baseM || []), roadM, ...tmv.map((q) => q.m)]) if (m) m.visible = v;
     if (shopM) shopM.visible = near_;
-    const i = inTown(P.pos.x, P.pos.z, 44) && !P.room;
+    const i = inTown(P.pos.x, P.pos.z, 56) && !P.room && !te;
     if (i && !twIn && !talk.on && !panel) townGift();
     twIn = i;
   }
+  if (tick % 60 == 9 && near_ && !te && !talk.on && !panel && !P.ride && $('#get').hidden && townRank() > (S.town.top || 0))
+    rankUp();
   stepRes(dt, t);
+  stepFolk(dt, t);
   stepWheel(t);
+  if (near_ || te)
+    for (const m of tmv) {
+      m.f(t, dt);
+      if (m.m.c && P.ride?.tw && !te) m.m.updateMatrixWorld();
+    }
+  // ふんすいの 水しぶき
+  if (near_ && Math.random() < dt * 14) {
+    const L = S.town.d.filter((d) => d.k == 'fount'),
+      d = L[(Math.random() * L.length) | 0];
+    if (d)
+      puff(V3(TOWN.x + d.x, townY() + 3, TOWN.z + d.z), 3, ['#ffffff', '#c4f2ff'], { s: 1.6, vy: 2.4, g: 7, l: 0.9, sz: 0.3 });
+  }
 }
-const facGeo = (k) => {
-  const [, r, r2] = ROOFS[0],
-    G_ = FAC[k][6]({ r, r2, w: WCOL[0][1], w2: WCOL[0][2], d: DCOL[0][1], d2: DCOL[0][2] });
-  return k == 'wheel'
-    ? [
-        ...G_,
-        part(tor(3.4, 0.2, 8, 40), { c: '#ff8fb5', p: [0, 6.4, 0] }),
-        ...range(8).map((i) =>
-          part(sph(0.6, 10, 8), { c: BLOOM[i % 6], p: [Math.sin(i * 0.785) * 3.4, 6.4 + Math.cos(i * 0.785) * 3.4, 0] }),
-        ),
-      ]
-    : G_;
-};
+const facGeo = (k) =>
+  DEC[k]
+    ? DEC[k][4]()
+    : [...FAC[k][6](tintOf({ r: k.length % 6, w: k.length % 3 })), ...(k == 'wheel' || TANI[k] ? aniStill(k) : [])];
 const dimAt = () => dimOf(P.pos.x); // 地下や月にいるとき、その名前
