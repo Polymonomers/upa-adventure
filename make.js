@@ -123,7 +123,7 @@ const placeKey = () => (P.biome == 'home' ? 'meadow' : P.biome);
 function stepMats(dt, t) {
   if ((matT -= dt) <= 0) {
     matT = 0.6;
-    if (matM.length < 12 && !P.room && !P.ride && S.make) {
+    if (matM.length < 12 && !hole && !P.room&& !P.ride && S.make) {
       const b = placeKey(),
         L = Object.keys(MAT).filter((k) => MAT[k][3].split(' ').includes(b)),
         W = L.map((k) => [0, 6, 4, 1.6][MAT[k][4]]);
@@ -154,6 +154,14 @@ function stepMats(dt, t) {
       p = c.m.position,
       d = hyp(p.x - P.pos.x, p.z - P.pos.z),
       get = (d < (P.mt?.d.nose ? 7 : 1.7) && Math.abs(p.y - P.pos.y) < 3.2) || p2near(p.x, p.y, p.z, 1.7);
+    if (c.suck) continue; // ブラックホールに すわれているところ
+    if (c.pop != null) {
+      c.pop = Math.min(1, c.pop + dt * 1.7);
+      p.lerpVectors(c.a, c.b, c.pop);
+      p.y += Math.sin(c.pop * Math.PI) * 3;
+      if (c.pop < 1) continue;
+      c.pop = null;
+    }
     p.y = c.y + Math.abs(Math.sin(t * 1.8 + c.o)) * 0.14;
     c.m.rotation.y = t * 0.7 + c.o;
     if (Math.random() < dt * 0.8) puff(V3(p.x, p.y + 0.8, p.z), 1, ['#fff6c0'], { s: 0.4, vy: 0.8, g: 0, sz: 0.16, l: 0.9 });
@@ -166,7 +174,7 @@ function stepMats(dt, t) {
       if (first) toast(`あたらしい素材「${MAT[c.k][0]}」を 見つけた！`);
       else matSay(c.k, n);
     }
-    if (get || d > 52 || P.room || P.ride) {
+    if (get || d > (hole ? 90 : 52) || P.room || P.ride) {
       scene.remove(c.m);
       c.m.geometry.dispose();
       matM.splice(i, 1);

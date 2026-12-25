@@ -1366,7 +1366,7 @@ function say(name, lines, end) {
     talk.next = null;
     talk.cool = 0.3;
     canvas.focus({ preventScroll: true });
-    f?.();
+    if (f) f();
   };
   const btns = () => {
     const last = i == lines.length - 1,
@@ -1402,6 +1402,7 @@ function talkTo(k) {
     d = NPCS[k];
   n.hop = 1;
   if (d.ferry) return ferry(k);
+  if (d.sugo) return sgTalk();
   if (d.boat) return boatTalk(k);
   {
     const g = n.g.position,
@@ -1602,6 +1603,7 @@ function stepPlayer(dt, t) {
   P.hot = hot;
   const dvk = S.abil.dive && !busy && (K.KeyC || K.ControlLeft || In.dive || GP[0].dive);
   mountDive(dvk);
+  mountSkill(!busy && !!(K.KeyC || K.ControlLeft || In.dive || GP[0].dive));
   const g0 = footing(p.x, p.z, p.y),
     wasSwim = P.swim;
   P.swim = g0 < -0.85 && p.y < -0.35;
@@ -1730,27 +1732,28 @@ function stepPlayer(dt, t) {
   }
   const hx = Math.floor(nx / 8) + 200,
     hz = Math.floor(nz / 8) + 200;
-  for (let a = -1; a < 2; a++)
-    for (let b = -1; b < 2; b++)
-      for (const c of HASH.get((hx + a) * 1000 + hz + b) || []) {
-        const dx = nx - c.x,
-          dz = nz - c.z,
-          d = hyp(dx, dz),
-          R = c.r + 0.38;
-        if (
-          d < R &&
-          p.y < c.top &&
-          p.y > (c.bot ?? -1e9) &&
-          p.y > height(c.x, c.z) - 3 &&
-          (c.top < 1e8 || p.y < height(c.x, c.z) + 9)
-        ) {
-          nx = c.x + (dx / (d || 1)) * R;
-          nz = c.z + (dz / (d || 1)) * R;
+  if (!P.mt?.dig)
+    for (let a = -1; a < 2; a++)
+      for (let b = -1; b < 2; b++)
+        for (const c of HASH.get((hx + a) * 1000 + hz + b) || []) {
+          const dx = nx - c.x,
+            dz = nz - c.z,
+            d = hyp(dx, dz),
+            R = c.r + 0.38;
+          if (
+            d < R &&
+            p.y < c.top &&
+            p.y > (c.bot ?? -1e9) &&
+            p.y > height(c.x, c.z) - 3 &&
+            (c.top < 1e8 || p.y < height(c.x, c.z) + 9)
+          ) {
+            nx = c.x + (dx / (d || 1)) * R;
+            nz = c.z + (dz / (d || 1)) * R;
+          }
         }
-      }
   const g1 = footing(nx, nz, p.y),
     run = hyp(nx - p.x, nz - p.z);
-  if (P.ground && g1 - g0 > run * 1.35 + 0.02 && g1 > g0 + 0.05 && g1 - g0 > 0.12) {
+  if (P.ground && !P.mt?.dig && g1 - g0 > run * 1.35 + 0.02 && g1 > g0 + 0.05 && g1 - g0 > 0.12) {
     nx = p.x;
     nz = p.z;
     v.x *= 0.3;
@@ -1765,7 +1768,7 @@ function stepPlayer(dt, t) {
   p.y += v.y * dt;
   const was = P.ground,
     minY = P.swim ? g + 0.12 : g;
-  if (p.y <= minY || (was && !P.swim && v.y <= 0 && p.y - g < (P.mt ? 1.1 : 0.45))) {
+  if (p.y <= minY || (was && !P.swim && v.y <= 0 && p.y - g < (P.mt?.dig ? 4 : P.mt ? 1.1 : 0.45))) {
     if (!was && !P.swim) {
       if (v.y < -7) {
         hero.sqv = -Math.min(5, -v.y * 0.28);
@@ -1980,7 +1983,7 @@ function stepCam(dt, snap) {
   if (hv)
     _v.set(HOMES[curHome()].x, height(HOMES[curHome()].x, HOMES[curHome()].z) + 2.6 * houseView() ** 1.4, HOMES[curHome()].z);
   else if (placing) _v.copy(placing.aim);
-  else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomY + 0.6, HOMES[tidy.n].z);
+  else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomY + 0.6, HOMES[tidy.n].z);  if (sg) (_v.x = lerp(p.x, SGP.x, 0.3)), (_v.z -= 4.5);
   if (two) _v.lerp(_s2.set(P2.pos.x, P2.pos.y + 1.35, P2.pos.z), 0.5);
   if (snap) Cam.at.copy(_v), (Cam.d = want);
   else {
@@ -2196,19 +2199,24 @@ function closePanel() {
 function wearAll() {
   for (const s in SLOTS) if (hero.eq[s] !== S.eq[s]) hero.equip(s, S.eq[s]);
 }
-let tryId = null;
+let tryId = null,
+  shopSlot = 'face';
 function drawPanel() {
   const b = $('#pb');
   thumbQ = [];
   if (MORE[panel]) return MORE[panel](b);
   if (panel == 'wear' || panel == 'shop') {
     const shop = panel == 'shop',
-      L = Object.entries(ITEMS).filter(([k, i]) => (shop ? i.price : i.s == wslot)),
+      L = Object.entries(ITEMS).filter(([k, i]) => (shop ? i.price && i.s == shopSlot : i.s == wslot)),
       own = Object.keys(S.items).length,
       all = Object.keys(ITEMS).length;
     b.innerHTML =
       (shop
-        ? `<h2>ポンのおみせ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><button class="btn" id="buy" disabled>えらんでね</button></div>`
+        ? `<h2>ポンのおみせ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><button class="btn" id="buy" disabled>えらんでね</button></div><div class="slots">${Object.entries(
+            SLOTS,
+          )
+            .map(([k, n]) => `<button data-s="${k}" aria-pressed="${k == shopSlot}">${n}</button>`)
+            .join('')}</div>`
         : favBar() +
           `<h2>きせかえ <small>${own} / ${all}</small></h2><div class="slots">${Object.entries(SLOTS)
             .map(([k, n]) => `<button data-s="${k}" aria-pressed="${k == wslot}">${n}</button>`)
@@ -2225,7 +2233,8 @@ function drawPanel() {
     else bindFav(b);
     for (const s of b.querySelectorAll('[data-s]'))
       s.onclick = () => {
-        wslot = s.dataset.s;
+        if (shop) (shopSlot = s.dataset.s), (tryId = null), wearAll();
+        else wslot = s.dataset.s;
         Snd.play('ui');
         drawPanel();
       };
@@ -2987,6 +2996,8 @@ function bindButtons() {
     );
   }
   $('#mtb').onclick = mountKey;
+  $('#sgr').onclick = sgRoll;
+  $('#sgq').onclick = () => sg?.st == 'idle' && sgEnd(1);
   $('#bd').onclick = () => {
     In.dash = !In.dash;
     $('#bd').classList.toggle('on', In.dash);
@@ -3099,7 +3110,12 @@ function step(dt, draw = true) {
     if (!panel) drawMini();
     $('#place').textContent = P.room ? RMS[here()][0] : BIOME_NAME[P.biome];
     $('#heat').style.opacity = P.hot ? 1 : 0;
-    $('#bc').hidden = !canDive();
+    {
+      const k = skillName();
+      $('#bc').hidden = !canDive() && !k;
+      $('#bc').textContent = k || 'もぐる';
+      $('#bc').classList.toggle('sk', k.length > 5);
+    }
     $('#frost').style.opacity = P.cold ? 1 : 0;
     const r = $('#timer');
     r.hidden = !race && !ta && !G.mini?.txt;

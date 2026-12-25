@@ -18,6 +18,12 @@
 </head>
 <body>
 <div id="fade"></div>
+<div id="sugo" hidden>
+  <div id="sgt"></div>
+  <div id="sgp"></div>
+  <div id="sgm" role="status"></div>
+  <div id="sgb"><p id="sgk"></p><button class="btn" id="sgr">さいころを ふる</button><button class="btn" id="sgq">やめて かえる</button></div>
+</div>
 <canvas id="view" tabindex="0" aria-label="ゲーム画面"></canvas>
 
 <!-- 題名画面 -->
@@ -164,9 +170,12 @@ addEventListener('error', (e) => { if (e.target.tagName == 'SCRIPT') document.ge
 <script src="make.js"></script>
 <script src="town.js"></script>
 <script src="duo.js"></script>
+<script src="wardrobe.js"></script>
 <script src="reef.js"></script>
 <script src="dims.js"></script>
+<script src="earth.js"></script>
 <script src="mini.js"></script>
+<script src="sugo.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

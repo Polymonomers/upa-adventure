@@ -394,3 +394,22 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 .dbgb { margin-top: 12px; font-size: 15px; background: #fff; color: var(--deep); box-shadow: 0 4px 0 #b9d4d2; }
 #dbg { position: fixed; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); z-index: 6; min-height: 38px; padding: 4px 18px; border-radius: 19px; background: #3a2f5a; color: #fff; font-weight: 900; font-size: 14px; }
 .talking #dbg { bottom: auto; top: calc(10px + var(--st)); }
+#bc.sk { font-size: 13px; line-height: 1.25; padding: 0; white-space: pre-line; }
+/* すごろく */
+#sugo { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+#sgt { position: absolute; left: 50%; top: calc(12px + var(--st)); transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 22px; border-radius: 26px; background: var(--deep); color: #fff; font-weight: 700; font-size: 15px; white-space: nowrap; }
+#sgt > b { font-size: 26px; color: var(--lemon); display: flex; align-items: center; gap: 6px; }
+#sgt span b { font-size: 20px; color: var(--lemon); }
+#sgt .ch { background: var(--lemon); color: var(--ink); border-radius: 12px; padding: 1px 10px; }
+#sgp { position: absolute; left: 50%; top: calc(66px + var(--st)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(88vw, 480px); font-weight: 900; font-size: 14px; color: #fff; -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; white-space: nowrap; }
+#sgp i { flex: 1; height: 12px; border-radius: 6px; background: var(--deep); padding: 2px; box-sizing: border-box; }
+#sgp u { display: block; height: 100%; min-width: 8px; border-radius: 4px; background: var(--lemon); transition: width .3s; }
+#sgm { position: absolute; left: 50%; top: calc(104px + var(--st)); transform: translateX(-50%); font-weight: 900; font-size: 20px; color: #fff; -webkit-text-stroke: 6px var(--deep); paint-order: stroke fill; text-align: center; width: min(92vw, 720px); animation: rise .3s; }
+#sgm.big { font-family: "Mochiy Pop One", sans-serif; font-weight: 400; font-size: 32px; color: var(--lemon); }
+#sgb { position: absolute; left: 50%; bottom: calc(22px + var(--sb)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: min(94vw, 640px); }
+#sgb p { width: 100%; margin: 0; text-align: center; font-weight: 900; color: #fff; -webkit-text-stroke: 5px var(--deep); paint-order: stroke fill; min-height: 1.5em; }
+#sgb p.dg { color: #ffd0d8; -webkit-text-stroke-color: #a01f3a; }
+#sgb .btn { pointer-events: auto; min-width: 210px; font-size: 19px; }
+#sgq { background: #fff; color: var(--deep); box-shadow: 0 4px 0 #b9d4d2; }
+#sgb .btn:disabled { opacity: .45; }
+@media (max-width: 600px) { #sgt { gap: 9px; padding: 7px 14px; font-size: 12px; } #sgt > b { font-size: 20px; } #sgt span b { font-size: 16px; } #sgm.big { font-size: 24px; } #sgb .btn { min-width: 0; flex: 1; font-size: 16px; padding-inline: 8px; } }

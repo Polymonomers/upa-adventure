@@ -657,7 +657,11 @@ function drawSkyPets() {
     key: L.join(),
     L: L.map((k, i) => {
       const m = mythModel(k, k == 'x_kujira' ? 1.2 : 1.3),
-        [x, y, z] = cp(2, Math.cos(i * 1.047 + 0.5) * 9.5, Math.sin(i * 1.047 + 0.5) * 9.5);
+        [x, y, z] = cp(
+          2,
+          Math.cos((i / Math.max(6, L.length)) * TAU + 0.5) * 9.8,
+          Math.sin((i / Math.max(6, L.length)) * TAU + 0.5) * 9.8,
+        );
       m.q.position.set(x, y, z);
       m.y = y;
       m.k = k;

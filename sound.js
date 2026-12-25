@@ -358,6 +358,10 @@ const Snd = {
       this.mg = x.createGain();
       this.mg.gain.value = this.bg;
       this.mg.connect(this.fx);
+      // 低い音と打楽器は、こだまを通さない（こだまが拍とずれて、別の曲のように聞こえるため）
+      this.bs = x.createGain();
+      this.bs.gain.value = this.bg;
+      this.bs.connect(g);
       this.wave();
       this.next = x.currentTime + 0.3;
       this.i = 0;
@@ -415,17 +419,17 @@ const Snd = {
   cur: null,
   setBgm(v) {
     this.bg = v;
-    if (this.x) this.mg.gain.setTargetAtTime(v, this.x.currentTime, 0.1);
+    if (this.x) for (const g of [this.mg, this.bs]) g.gain.setTargetAtTime(v, this.x.currentTime, 0.1);
   },
   bg: 1,
-  mnote(f, t, d, v, w, to) {
+  mnote(f, t, d, v, w, to, dry) {
     const fx = this.fx;
-    this.fx = this.mg;
+    this.fx = dry ? this.bs : this.mg;
     this.note(f, t, d, v, w, to);
     this.fx = fx;
   },
   hit(k, t, v = 1) {
-    if (k == 'k') return this.mnote(120, t, 0.16, 0.13 * v, 'sine', 42);
+    if (k == 'k') return this.mnote(95, t, 0.12, 0.06 * v, 'sine', 40, 1);
     const x = this.x,
       s = x.createBufferSource(),
       f = x.createBiquadFilter(),
@@ -444,7 +448,7 @@ const Snd = {
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     s.connect(f);
     f.connect(g);
-    g.connect(this.mg);
+    g.connect(this.bs);
     s.start(t);
     s.stop(t + d + 0.02);
   },
@@ -527,8 +531,12 @@ const Snd = {
       if (s == 0) for (const n of c) this.mnote(hz(n), t, d * 16.5, M.pad || 0.02, 'sine');
       if (M.bass)
         [...M.bass].forEach((q, k) => {
-          if (k == s && q != '.')
-            this.mnote(hz(c[q == '5' ? 2 : q == '3' ? 1 : 0] - 12 - (q == '8' ? -12 : 0)), t, d * (M.bl || 3), 0.075, 'triangle');
+          if (k == s && q != '.') {
+            // 低音: 主旋律より ひかえめに、低い高さへ そろえる
+            let f = hz(c[q == '5' ? 2 : q == '3' ? 1 : 0] - 12);
+            while (f > 150) f /= 2;
+            this.mnote(q == '8' ? f * 2 : f, t, d * Math.min(2.4, M.bl || 2.4), 0.034, 'triangle', 0, 1);
+          }
         });
       if (M.arp && s % M.arp == 0 && !(ni && s % 4))
         this.mnote(hz(c[(s / M.arp) % c.length] + 12), t, d * 2.4, M.av || 0.022, M.aw || 'sine');

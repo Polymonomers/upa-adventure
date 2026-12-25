@@ -45,6 +45,7 @@ const freshMore = () => ({
   ...freshMake(),
   ...freshTown(),
   mini: {},
+  sg: { n: 0, best: 0, sum: 0 }, // すごろくの記録
   ...freshNew(),
 });
 function cleanMore(o, f, num, obj) {
@@ -130,6 +131,11 @@ function cleanMore(o, f, num, obj) {
   cleanFav(o, f, obj);
   cleanMake(o, f, num, obj);
   cleanTown(o, f, num, obj);
+  f.sg = {
+    n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
+    best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
+    sum: Math.round(num(obj(o.sg).sum, -1e9, 1e9, 0)),
+  };
   for (const k of [...Object.keys(MG), 'moon']) if (obj(o.mini)[k]) f.mini[k] = 1;
   f.mini.lit = Math.round(num(obj(o.mini).lit, 0, 7, 0));
 } // ---- 建物 ----
@@ -317,6 +323,7 @@ function buildMore() {
   scene.add(turtle);
   buildHome();
   buildCraftShop();
+  buildSugoShop();
   buildPot();
   buildRod();
   buildRain();
@@ -490,6 +497,7 @@ function ride(to) {
   Snd.play('splash');
 }
 function stepRide(dt, t) {
+  if (P.ride.sug) return stepSugo(dt, t);
   if (P.ride.dim) return stepTrip(dt, t);
   if (P.ride.sky) return stepBoat(dt, t);
   if (P.ride.fer) return stepFerris(dt, t);
@@ -971,6 +979,7 @@ function stepCrit(dt, t) {
       if (c.f == 'fly' || c.f == 'bat') c.m.scale.x = 1.45 * (0.3 + 0.7 * Math.abs(Math.sin(t * (c.f == 'bat' ? 9 : 7) + o)));
     } else p.y = critY(p.x, p.z) + (c.go ? Math.abs(Math.sin(t * 8)) * 0.12 : 0);
     if (c.f == 'crab') c.m.rotation.y = c.a + Math.PI / 2; // よこ歩き
+    holeLift(c, dt);
     if (d > 48 || P.room || (c.y0 != null && P.biome != 'cloud')) {
       scene.remove(c.m);
       c.m.geometry.dispose();
@@ -1859,6 +1868,7 @@ function stepMore(dt, t) {
   stepTidy(dt, t);
   stepMount(dt, t);
   stepEgg(dt);
+  stepEarth(dt, t);
   if (P.mt) seat(hero.g);
   stepDuo(dt, t);
   stepFarm(dt);

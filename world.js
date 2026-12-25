@@ -389,6 +389,7 @@ function buildHeights() {
 }
 
 const U = {
+  stars: { value: 1 },
   time: { value: 0 },
   hero: { value: V3() },
   glow: { value: 0 },
@@ -536,14 +537,15 @@ function makeSky(scene) {
         dusk: U.dusk,
         rb: U.rainbow,
         cl: U.cloud,
+        st: U.stars,
       },
       vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 d;uniform float t,night,dusk,rb,cl;uniform vec3 sun,sc,zen,hor;${GLSL_NOISE}
+      fragmentShader: `varying vec3 d;uniform float t,night,dusk,rb,cl,st;uniform vec3 sun,sc,zen,hor;${GLSL_NOISE}
     void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,zen,pow(smoothstep(0.,.75,y),.62));
     float s=max(dot(v,sun),0.);c+=sc*(pow(s,6.)*.12+pow(s,60.)*.35)*(1.-night)+sc*smoothstep(.9992,.9996,s)*6.*(1.-night);
     c=mix(c,vec3(1.,.52,.38),dusk*pow(max(dot(normalize(vec3(v.x,0.,v.z)),normalize(vec3(sun.x,0.,sun.z))),0.),3.)*smoothstep(.45,0.,y)*.75);
     float m=max(dot(v,-sun),0.);c+=night*vec3(.75,.85,1.)*(smoothstep(.9985,.999,m)*1.6+pow(m,90.)*.25);
-    if(night>.02&&v.y>0.){vec2 q=v.xz/(1.+v.y)*150.;vec2 i=floor(q);float h=h21(i);vec2 f=fract(q)-.5-(vec2(h21(i+3.),h21(i+7.))-.5)*.6;c+=night*step(.93,h)*smoothstep(.13,.0,length(f))*(1.3+sin(t*2.+h*90.))*smoothstep(.02,.25,v.y);
+    if(night>.02&&v.y>0.){vec2 q=v.xz/(1.+v.y)*150.;vec2 i=floor(q);float h=h21(i);vec2 f=fract(q)-.5-(vec2(h21(i+3.),h21(i+7.))-.5)*.6;c+=st*night*step(.93,h)*smoothstep(.13,.0,length(f))*(1.3+sin(t*2.+h*90.))*smoothstep(.02,.25,v.y);
       vec2 a=v.xz/(v.y+.25);float r=smoothstep(.45,.0,abs(a.y+.9+sin(a.x*1.7+t*.08)*.35))*vn(vec2(a.x*9.+t*.25,1.));c+=night*r*mix(vec3(.1,.9,.55),vec3(.55,.3,.95),vn(a*2.))*.32;}
     if(v.y>.01){vec2 p=v.xz/(v.y+.12)*1.15+t*.006;float n=fb(p+fb(p*1.7)*.5);float k=smoothstep(.47-cl*.3,.72-cl*.22,n)*smoothstep(.01,.2,v.y);float l=smoothstep(.45,.85,fb(p+normalize(sun.xz+.001)*.12));
       vec3 w=mix(vec3(1.02,1.03,1.06),vec3(.72,.79,.92),l);w=mix(w,mix(vec3(1.15,.72,.62),vec3(.6,.5,.75),l),dusk);w=mix(w,vec3(.12,.17,.32),night);c=mix(c,w,k*.9);}

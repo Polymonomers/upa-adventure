@@ -54,8 +54,8 @@ function mythModel(k, s) {
     q = new T.Group(),
     mat = M_('#ffffff', {
       v: 1,
-      e: f == 'kujira' || f == 'kyubi' ? 0.3 : 0.14,
-      ec: f == 'fuji' ? '#ff7a2a' : f == 'kujira' ? '#5a6ad0' : '#fff0f8',
+      e: f == 'kujira' || f == 'kyubi' || f == 'nuru' ? 0.3 : 0.14,
+      ec: f == 'fuji' ? '#ff7a2a' : f == 'kujira' || f == 'nuru' ? '#5a6ad0' : '#fff0f8',
     }),
     add = (g) => {
       const m = new T.Mesh(g, mat);
@@ -111,6 +111,8 @@ function mountOff(quiet) {
   const m = P.mt;
   if (!m) return;
   P.mt = null;
+  if (m.dig) (P.vel.y = 8), (P.ground = false), dirtPuff(P.pos, 24, 4);
+  if (hole) endHole(1);
   scene.remove(m.q);
   m.q.traverse((o) => o.geometry?.dispose());
   if (!quiet) {
@@ -149,6 +151,7 @@ function mountDive(on) {
 function gallop(dt, mag) {
   const m = P.mt;
   m.run = clamp((m.run || 0) + (mag > 0.6 && Math.abs(P.turn || 0) < 0.9 ? (P.ground ? dt / 2.5 : 0) : -dt * 1.6), 0, 1);
+  if (m.dig) return m.d.dig;
   if (overWater() && P.pos.y < 2) return m.d.w;
   return m.d.top ? lerp(m.d.sp, m.d.top, m.run) : m.d.sp;
 }

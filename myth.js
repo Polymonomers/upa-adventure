@@ -31,6 +31,28 @@ const MYTH = {
   x_fuji: ['ふしちょう', 'volcano', '', '', '', 'fuji', '#ff6a2a', '#ffd84d', '火山の炎から、うまれる鳥'],
   x_kujira: ['ほしぞらクジラ', 'beach', 'n', 's', '', 'kujira', '#2f3a86', '#fff3b8', '晴れた夜のなぎさに、ふわりと空から'],
   x_tsuchi: ['ツチノコ', 'marsh', '', 'r', '', 'tsuchi', '#b08a4a', '#5f4626', '雨の湿地の草むらに、まるいおなか'],
+  x_nuru: [
+    '星くいバクのヌル',
+    'moon',
+    '',
+    '',
+    '',
+    'nuru',
+    '#4a3aa8',
+    '#8f7af0',
+    '月の「しずかの クレーター」。星が消えていく夜に',
+  ],
+  x_gaia: [
+    '大地の竜ガイア',
+    'valley',
+    '',
+    '',
+    '',
+    'gaia',
+    '#a07850',
+    '#ffe6bc',
+    'きょうりゅうの谷で、もこもこ動く土。顔を出すまで そっと待とう',
+  ],
 };
 const isMyth = (k) => k.startsWith('x_');
 BOOKGOAL.push([Object.keys(FISH).filter((k) => !isLeg(k)).length + Object.keys(CRIT).length, 'halo']);
@@ -553,8 +575,8 @@ function spawnMyth(k, x, z) {
     q = new T.Group(),
     glow = M_('#ffffff', {
       v: 1,
-      e: f == 'kujira' || f == 'kyubi' ? 0.3 : 0.14,
-      ec: f == 'fuji' ? '#ff7a2a' : f == 'kujira' ? '#5a6ad0' : '#fff0f8',
+      e: f == 'kujira' || f == 'kyubi' || f == 'nuru' ? 0.3 : 0.14,
+      ec: f == 'fuji' ? '#ff7a2a' : f == 'kujira' || f == 'nuru' ? '#5a6ad0' : '#fff0f8',
     }),
     m = new T.Mesh(merge(FORMS[f](k, MYTH[k][6], MYTH[k][7])), glow),
     w = [];
@@ -569,14 +591,20 @@ function spawnMyth(k, x, z) {
       q.add(c);
       w.push(c);
     }
-  q.scale.setScalar(f == 'kujira' ? 1.5 : f == 'tsuchi' ? 1.2 : 1.35);
+  q.scale.setScalar(f == 'kujira' || f == 'nuru' || f == 'gaia' ? 1.5 : f == 'tsuchi' ? 1.2 : 1.35);
   g.add(q);
   place(g, x, height(x, z), z, Math.random() * TAU);
   const b = new T.Mesh(beamG, beamM);
   b.scale.set(3.4, 7, 3.4);
   g.add(b);
   myth = { k, f, g, q, w, b, a: g.rotation.y, calm: 0, scare: 0, flee: 0, t: 0, go: 0, st: 'wild' };
-  toast('どこかに ふしぎな光が… ゆっくり歩いて 近づいてみよう');
+  toast(
+    f == 'gaia'
+      ? '地面が もこもこ 動いている……？ 顔を出すまで、そっと待ってみよう'
+      : f == 'nuru'
+        ? '空の星が、すいこまれるように 消えていく……。クレーターを のぞいてみよう'
+        : 'どこかに ふしぎな光が… ゆっくり歩いて 近づいてみよう',
+  );
   Snd.play('bell');
 }
 function endMyth(msg) {
@@ -595,18 +623,27 @@ function stepMyth(dt, t) {
   if (!myth) {
     if ((mythT -= dt * (fxOn('friend') ? 2.5 : 1)) > 0) return;
     mythT = 15;
-    if (P.room || P.ride || P.mt || P.fish || bs || ta || race || placing || tidy || talk.on || panel || shoot) return;
+    if (P.room || P.ride || P.mt || P.fish || bs || ta || race || placing || tidy || talk.on || panel || shoot || G.mini) return;
     const L = Object.keys(MYTH).filter(mythPlace);
     if (!L.length) return;
     // 会えない時間が長いほど、出やすくなる。もう会った子は少しめずらしい
     const k = L[0];
-    if (Math.random() > (0.03 + 0.012 * mythN++) * (S.book[k] ? 0.5 : 1)) return;
+    const at = mythSpot(k);
+    if (at === 0) return;
+    if (Math.random() > (0.03 + 0.012 * mythN++) * (S.book[k] ? 0.5 : 1) * (at ? 3 : k == 'x_gaia' ? 1.6 : 1)) return;
+    if (at) return (mythN = 0), spawnMyth(k, at.x, at.z);
     for (let i = 0; i < 24; i++) {
       const a = Math.random() * TAU,
         d = 24 + Math.random() * 12,
         x = P.pos.x + Math.cos(a) * d,
         z = P.pos.z + Math.sin(a) * d;
-      if (biomeAt(x, z) != P.biome || height(x, z) < 0.4 || slopeAt(x, z) > 0.6 || hyp(x - VILLAGE.x, z - VILLAGE.z) < 48)
+      if (
+        biomeAt(x, z) != P.biome ||
+        height(x, z) < 0.4 ||
+        slopeAt(x, z) > 0.6 ||
+        (k == 'x_gaia' && !farRex(x, z)) ||
+        hyp(x - VILLAGE.x, z - VILLAGE.z) < 48
+      )
         continue;
       mythN = 0;
       return spawnMyth(k, x, z);
@@ -621,6 +658,7 @@ function stepMyth(dt, t) {
   y.t += dt;
   if (P.room || P.ride || d > 95) return endMyth();
   if (y.st == 'wild' && y.t > 200 && d > 12) return endMyth('ふしぎな光は きえてしまった…');
+  if (y.f == 'gaia' && y.st == 'wild') return stepGaia(y, dt, t, d, sp), mythBar(y);
   let v = 0;
   if (y.st == 'bye') {
     // おわかれ: くるりと回って、空へ
@@ -683,10 +721,15 @@ function stepMyth(dt, t) {
       y.f == 'fuji' ? ['#ff8a3c', '#ffe27a'] : ['#fff', '#ffe27a', '#ffc4e6'],
       { s: 0.7, r: 0.9, vy: 0.8, g: 0, l: 1.4 },
     );
-  // なかよしメーター
-  const e = $('#mbar'),
+  mythBar(y);
+}
+// なかよしメーター
+function mythBar(y) {
+  const p = y.g.position,
+    d = hyp(p.x - P.pos.x, p.z - P.pos.z),
+    e = $('#mbar'),
     q = V3(p.x, p.y + ({ kujira: 3.6, tsuchi: 1.6 }[y.f] || 2.9), p.z).project(cam);
-  e.hidden = d > 14 || q.z > 1 || y.st != 'wild' || !!panel || talk.on;
+  e.hidden = d > 14 || y.under || q.z > 1 || y.st != 'wild' || !!panel || talk.on;
   if (!e.hidden) {
     e.style.transform = `translate(${clamp((q.x * 0.5 + 0.5) * VW, 70, VW - 70)}px, ${clamp((0.5 - q.y * 0.5) * VH, 70, VH - 90)}px) translate(-50%, -100%)`;
     e.firstElementChild.firstElementChild.style.width = y.calm * 100 + '%';
