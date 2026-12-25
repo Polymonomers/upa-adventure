@@ -1965,20 +1965,26 @@ function stepCam(dt, snap) {
       ? 5.2
       : talk.on
         ? 6
-        : P.ride
-          ? Math.max(11, Cam.dist)
-          : P.fish?.st == 'land'
-            ? Math.max(5.2, P.fish.len * (VW < VH ? 2.6 : 1.7) + 3.2)
-            : bs && !shoot
-              ? Math.max(11, Cam.dist)
-              : P.mt
-                ? Math.max(P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
-                : two
-                  ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
-                  : Cam.dist;
+        : P.ride?.bal
+          ? (VW < VH ? 31 : 24) * (Cam.dist / 9.5) ** 0.5
+          : P.ride
+            ? Math.max(11, Cam.dist)
+            : P.fish?.st == 'land'
+              ? Math.max(5.2, P.fish.len * (VW < VH ? 2.6 : 1.7) + 3.2)
+              : bs && !shoot
+                ? Math.max(11, Cam.dist)
+                : P.mt
+                  ? Math.max(P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
+                  : two
+                    ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
+                    : Cam.dist;
   if (showHouse()) want = (VH > VW ? 21 : 17) * houseView();
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
-  _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? 2.3 : 1.35), p.z);
+  _v.set(
+    p.x,
+    p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? 2.3 : P.ride?.bal ? 4.6 : 1.35),
+    p.z,
+  );
   const hv = showHouse();
   if (hv != !!Cam.hv) {
     // 増改築の画面: 家を正面から見て、閉じたらもとの向きへ
@@ -2012,7 +2018,7 @@ function stepCam(dt, snap) {
       break;
     }
     // 町の建物のかげに入るときは、少しだけ寄る
-    if (!P.fish && q > 4 && inTownB(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
+    if (!P.fish && !P.ride?.bal && q > 4 && inTownB(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
       D = Math.max(4, q - D / 8);
       break;
     }
@@ -2080,6 +2086,8 @@ function stepLight(dt) {
     P.sn = lerp(P.sn || 0, 1, 0.01);
   } else P.sn = lerp(P.sn || 0, 0, 0.01);
   fd += P.sn * 0.0014;
+  P.clr = lerp(P.clr || 0, P.ride?.bal ? 1 : 0, 0.02); // 気球からは、遠くまで見える
+  fd *= 1 - P.clr * 0.5;
   if (un) {
     f.color.copy(UNDER).lerp(UNDERN, night);
     fd = 0.03;
@@ -2179,7 +2187,7 @@ function openPanel(t) {
   $('#panel').hidden = false;
   $('#hud').hidden = true;
   if (shoot || P.fish || placing || P.ride)
-    return void ((panel = null), ($('#panel').hidden = true), ($('#hud').hidden = !!(shoot || P.ride)));
+    return void ((panel = null), ($('#panel').hidden = true), ($('#hud').hidden = !!(shoot || (P.ride && !P.ride.bal))));
   if (dressing()) {
     mountOff();
     for (const k in npcs) {
@@ -2755,6 +2763,7 @@ function bindInput() {
   bindKeys();
   bindCanvas();
   teBind();
+  bindBal();
   bindButtons();
   new ResizeObserver(() => (resized = true)).observe(canvas);
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // Safariのページ拡大を止める

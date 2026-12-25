@@ -186,7 +186,8 @@ function stepDuo(dt, t) {
     });
   };
   if (P.ride) {
-    p.set(P.pos.x - Math.sin(P.yaw) * 1.1, P.pos.y, P.pos.z - Math.cos(P.yaw) * 1.1);
+    const bk = P.ride.bal ? 1.15 : 1.1;
+    p.set(P.pos.x - Math.sin(P.yaw) * bk, P.pos.y, P.pos.z - Math.cos(P.yaw) * bk);
     P2.yaw = P.yaw;
     v.set(0, 0, 0);
     return end({ speed: 0, dance: P.dance > 0 });

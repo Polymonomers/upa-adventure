@@ -1114,12 +1114,12 @@ function stepPet(dt, t) {
     tx = sh
       ? P.pos.x + Math.sin(Cam.yaw + 1.15) * 1.25
       : P.ride
-        ? P.pos.x - Math.sin(P.yaw) * 0.9
+        ? P.pos.x - Math.sin(P.yaw + (P.ride.bal ? 1.5 : 0)) * 0.9
         : P.pos.x - Math.sin(P.yaw - 0.5) * 1.7,
     tz = sh
       ? P.pos.z + Math.cos(Cam.yaw + 1.15) * 1.25
       : P.ride
-        ? P.pos.z - Math.cos(P.yaw) * 0.9
+        ? P.pos.z - Math.cos(P.yaw + (P.ride.bal ? 1.5 : 0)) * 0.9
         : P.pos.z - Math.cos(P.yaw - 0.5) * 1.7,
     dx = tx - p.x,
     dz = tz - p.z,
@@ -1714,6 +1714,7 @@ function fishGeo(k) {
 function moreNear(c, D) {
   if (P.ride || P.fish || shoot || placing) return;
   townNear(c, D);
+  balNear(c, D);
   miniNear(c, D);
   if (bs && bs.carry >= bs.need) {
     const p = live[bs.id].pts[0];
@@ -1865,6 +1866,7 @@ function stepMore(dt, t) {
   stepMatSay(dt);
   stepShop(dt);
   stepTown(dt, t);
+  stepBal(dt, t);
   stepDims(dt, t);
   stepTidy(dt, t);
   stepMount(dt, t);
@@ -1903,6 +1905,7 @@ function applyMore() {
   endTidy();
   if (shoot) closePhoto();
   P.ride = null;
+  clearBal();
   P.room = 0;
   turtle.visible = boat.visible = false;
   mountOff(1);

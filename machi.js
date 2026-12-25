@@ -495,14 +495,14 @@ Object.assign(FAC, {
     { ki: 30, wata: 24 },
     14,
     2,
-    'いろいろな場所へ ひとっとび',
+    '空の旅で、すきな場所へ とんでいける',
     () => [
       part(cyl(3.2, 3.5, 0.4, 26), { c: '#c08a5e', t: '#e8c8a0', p: [0, 0.2, 0] }),
       part(tor(2.2, 0.1, 6, 34), { c: '#ffffff', p: [0, 0.42, 0], r: [Math.PI / 2, 0, 0] }),
       ...range(3).map((i) => part(box(1.8, 0.2, 0.5), { c: '#e8c8a0', p: [0, 0.12 + i * 0.12, 3.9 - i * 0.4] })),
       ...LR((s) => [...flagP(s * 2.6, 1.2, 1.4, s < 0 ? '#ff6f91' : '#ffd34d')]),
     ],
-    () => openPanel('map'),
+    () => openFly(),
   ],
   merry: [
     'メリーゴーランド',
@@ -1407,7 +1407,9 @@ const TANI = {
       b,
       m,
       f: (t) => (
-        m.position.set(TOWN.x + b.x, Y + 0.3 + Math.abs(Math.sin(t * 0.5 + b.x)) * 1.1, TOWN.z + b.z), (m.rotation.y = t * 0.12)
+        m.scale.setScalar(P.ride?.bal || balAt ? 0.001 : 1), // 飛んでいるあいだは、のりばに いない
+        m.position.set(TOWN.x + b.x, Y + 0.3 + Math.abs(Math.sin(t * 0.5 + b.x)) * 1.1, TOWN.z + b.z),
+        (m.rotation.y = t * 0.12)
       ),
     };
   },

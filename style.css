@@ -464,3 +464,19 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 .flo .fl { display: inline-flex; align-items: center; background: var(--mist); border-radius: 18px; padding: 2px 11px 2px 4px; font-weight: 900; font-size: 14px; }
 .flo canvas { width: 38px; height: 38px; }
 .it.kn:disabled canvas { filter: none; opacity: .45; }
+
+/* ききゅう */
+#hud.bal > :not(#rt, #stick, #stick2), #hud.bal #menu { display: none !important; }
+#bal { position: fixed; inset: 0; z-index: 4; pointer-events: none; color: #fff; font-weight: 900; -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
+#balt { position: absolute; left: calc(16px + var(--sl, 0px)); top: calc(14px + var(--st)); right: 170px; font-size: 21px; }
+#balh { position: absolute; left: calc(16px + var(--sl, 0px)); top: calc(46px + var(--st)); font-size: 15px; }
+#balb { position: absolute; right: calc(16px + var(--sr)); bottom: calc(18px + var(--sb)); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(300px, 56vw); }
+#balb button { pointer-events: auto; color: var(--deep); touch-action: none; min-height: 58px; border-radius: 29px; background: var(--paper); font-weight: 900; font-size: 16px; -webkit-text-stroke: 0; box-shadow: 0 4px 0 #0b4f5c33; }
+#balb button:active { transform: translateY(3px); box-shadow: none; }
+#balb button:disabled { opacity: .45; }
+#balb [aria-pressed=true] { background: var(--lemon); }
+#balb #balf { grid-column: 1 / 3; min-height: 48px; }
+#balb #bald { grid-column: 1 / 3; background: var(--pink); color: #fff; }
+.nw { font-style: normal; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--pink); color: #fff; font-size: 11px; }
+#fgo, #ffree { margin: 10px 0 0; }
+.fhint { text-align: center; font-weight: 700; }

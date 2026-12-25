@@ -345,6 +345,7 @@ function bgmKey() {
   if (ta || race) return 'race';
   if (panel == 'shop' || panel == 'craft') return 'shop';
   if (sg) return { 10: 'village', 100: 'city', 1000: 'race' }[sg.fee];
+  if (P.ride?.bal) return 'sky';
   if (P.room) return 'home';
   const b = P.biome;
   if (G.bgm) {
