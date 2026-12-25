@@ -61,7 +61,8 @@ const LEG = {
 Object.assign(FISH, LEG);
 const isLeg = (k) => k.startsWith('l_');
 const bookCount = () => Object.keys(S.book).filter((k) => !isLeg(k) && !isMyth(k)).length;
-const TANK_LEN = (cm) => clamp(0.42 + cm * 0.0115, 0.42, cm > 500 ? 4.8 + (cm - 500) * 0.003 : 4.8); // 画面の中での長さ
+// 画面の中での長さ。うぱ（60cm、高さ1.5）と 同じ比率。小さすぎる魚だけは、見えるように大きめ
+const TANK_LEN = (cm) => Math.max(0.3, cm / 40);
 const SIZES = ['ちいさめ', 'ふつう', 'おおきめ', 'ビッグ！', '王さま級！！', '巨大！！！', '怪獣級！！！！'];
 // 大きさ: ふだんも大小の差を大きく、まれに 図鑑の大きさをこえる 巨大(1)・怪獣級(2)が かかる
 const GIANT = [0.045, 0.008];
@@ -163,7 +164,8 @@ function hookOf(k, u, gi) {
     dif: F ? F[5] : 1,
     kind: F ? F[9] : k,
     g,
-    len: g ? clamp(TANK_LEN(cm) * (1 + g * 0.2), [0, 2.3, 5][g], leg ? 8.5 : 7.5) : TANK_LEN(cm),
+    len: TANK_LEN(cm),
+    wl: Math.min(TANK_LEN(cm), 6), // 水の中の かげ（岸に のりあげない長さまで）
     // 引きあいの せいげん時間（びょう）。大きい魚ほど長い
     lim: Math.round((lerp(15, 30, w) + (leg ? 10 : 0) + g * 7) * (skill('fish') ? 1.25 : 1)),
     band: F ? 0.19 - w * 0.032 - Math.min(F[5], 4) * 0.005 : 0.19,
@@ -236,7 +238,7 @@ function castRod(e, pick, u, gi) {
     mt: 2.2 + Math.random() * 1.5,
   };
   shade.geometry.dispose();
-  shade.geometry = sized(h.k, h.len);
+  shade.geometry = sized(h.k, h.wl);
   shade.scale.set(1, 0.02, 1);
   shade.material.opacity = 0;
   rod.visible = bob.visible = line.visible = shade.visible = true;
@@ -259,6 +261,7 @@ function endFish() {
     f.m.geometry.dispose();
   }
   if (f?.st == 'land') {
+    if (f.len > 5) (Cam.pitch = f.pit), (Cam.d = 9);
     hero.pose = null;
     poseReset();
     P.dance = 0;
@@ -342,7 +345,7 @@ function stepFish(dt, t) {
   if (f.st == 'wait') {
     // かげが、うきのまわりをまわりながら近づく
     const near = clamp(f.t / (f.nib[0] ?? f.hit)),
-      r = lerp(3.4, 0.45 + f.len * 0.5, near * near) + Math.sin(t * 1.7) * 0.15;
+      r = lerp(3.4, 0.45 + f.wl * 0.5, near * near) + Math.sin(t * 1.7) * 0.15;
     f.a += dt * lerp(1.1, 0.45, f.w);
     sx = f.x + Math.cos(f.a) * r;
     sz = f.z + Math.sin(f.a) * r;
@@ -358,7 +361,7 @@ function stepFish(dt, t) {
           : f.k == 'box'
             ? 'なにか 光っている……？'
             : ['ちいさな かげ', 'ふつうの かげ', '大きな かげ！', 'とても大きな かげ！！'][
-                f.len < 0.6 ? 0 : f.len < 1 ? 1 : f.len < 1.9 ? 2 : 3
+                f.cm < 20 ? 0 : f.cm < 50 ? 1 : f.cm < 120 ? 2 : 3
               ];
       fmsg(T_, f.leg || f.g ? 'leg' : '');
       if (f.leg || f.g) Snd.note(98, 0, 1.2, 0.12, 'triangle', 73);
@@ -455,8 +458,8 @@ function stepFish(dt, t) {
     bx = f.bx;
     bz = f.bz;
     sy = Math.atan2(-hx, -hz) + Math.sin(t * (rush ? 16 : 7)) * 0.35;
-    sx = bx + Math.sin(sy) * f.len * 0.45;
-    sz = bz + Math.cos(sy) * f.len * 0.45;
+    sx = bx + Math.sin(sy) * f.wl * 0.45;
+    sz = bz + Math.cos(sy) * f.wl * 0.45;
     f.dip = 0.1 + Math.sin(t * 14) * 0.08;
     if (Math.random() < 0.25 + f.w * 0.5 + (rush ? 0.5 : 0))
       puff(V3(bx, f.wy, bz), (1 + f.w * 3) | 0, ['#fff'], { s: 1.5 + f.w * 2, vy: 2 + f.w * 2, g: 8 });
@@ -464,8 +467,9 @@ function stepFish(dt, t) {
     if (f.jt > 0) {
       f.jt -= dt;
       const j = 1 - f.jt / 0.9;
-      f.m.position.set(sx, f.wy + Math.sin(j * Math.PI) * (0.9 + f.len * 0.7) - 0.2, sz);
+      f.m.position.set(sx, f.wy + Math.sin(j * Math.PI) * (0.9 + f.wl * 0.7) - 0.2, sz);
       f.m.rotation.set(lerp(-1, 1, j), sy, Math.sin(t * 20) * 0.2);
+      f.m.scale.setScalar(f.wl / f.len);
       f.m.visible = f.jt > 0;
       if (f.jt <= 0) puff(V3(sx, f.wy, sz), 40, ['#fff', '#bdf3ff'], { s: 5, vy: 5, g: 9, r: 1.4 }), Snd.play('splash');
     }
@@ -503,6 +507,7 @@ function land(f) {
   puff(f.from, 30 + f.w * 50, ['#fff', '#bdf3ff', '#8fe0ff'], { s: 4 + f.w * 3, vy: 6 + f.w * 3, g: 9, r: 1.6 });
   Cam.idle = 0;
   f.yaw = Cam.yaw;
+  f.pit = Cam.pitch;
   Cam.zoom = 0;
   f.get = prize(f);
   hero.pose = (t) => holdPose(f, t);
@@ -522,22 +527,30 @@ function stepLand(f, dt, t) {
   f.t += dt;
   const T0 = 0.85,
     j = clamp(f.t / T0),
-    top = P.pos.y + 1.72 + f.h * 0.85,
+    top = P.pos.y + 1.72 + f.h * (f.len > 5 ? 1 : 0.85),
     e = 1 - (1 - j) ** 2;
   // うぱは、カメラのほうへふりむく
   const d = ((f.yaw + 0.12 - P.yaw + Math.PI * 5) % TAU) - Math.PI;
   P.yaw += d * Math.min(1, dt * 6);
+  // 大きな魚は、低い所から。下で もちあげている うぱも見えるように
+  if (f.len > 5) Cam.pitch = lerp(Cam.pitch, f.len > 10 ? 0.05 : 0.14, Math.min(1, dt * 3));
   rod.visible = f.t < 0.4;
   const hold = f.t > T0,
     sq = hold ? Math.max(0, 1 - (f.t - T0) * 0.5) : 1;
   f.m.position.set(
     lerp(f.from.x, P.pos.x, e),
-    lerp(f.from.y, top, j) + Math.sin(j * Math.PI) * (2 + f.len * 0.5) + (hold ? Math.sin(t * 5) * 0.03 : 0),
+    lerp(f.from.y, top, j) + Math.sin(j * Math.PI) * (2 + Math.min(f.len, 14) * 0.5) + (hold ? Math.sin(t * 5) * 0.03 : 0),
     lerp(f.from.z, P.pos.z, e),
   );
   const flat = FISH[f.k] ? Math.PI / 2 : 0;
-  f.m.rotation.set(hold ? 0 : (1 - j) * 5, P.yaw + flat, hold ? Math.sin(t * 22) * 0.16 * sq + Math.sin(t * 5) * 0.03 : 0);
-  f.m.scale.setScalar(hold ? 1 + Math.sin(clamp((f.t - T0) * 4) * Math.PI) * 0.18 : 1);
+  f.m.rotation.set(
+    hold ? 0 : (1 - j) * 5,
+    P.yaw + flat,
+    hold ? (Math.sin(t * 22) * 0.16 * sq + Math.sin(t * 5) * 0.03) / Math.max(1, f.len / 5) : 0,
+  );
+  f.m.scale.setScalar(
+    !hold ? lerp(f.wl / f.len, 1, e) : 1 + Math.sin(clamp((f.t - T0) * 4) * Math.PI) * (f.len > 8 ? 0.05 : 0.18),
+  );
   if (f.shake > 0) {
     f.shake -= dt;
     Cam.at.y += Math.sin(t * 55) * 0.16 * f.shake;
@@ -688,7 +701,8 @@ function sizeArt(f, r) {
     upa = r.cm >= 22, // くらべる相手
     ref = upa ? 60 : 2,
     aspect = H / L,
-    span = Math.max(r.cm, r.old, 8) + (upa ? 60 : 4),
+    old = r.old < r.cm * 2.5 ? r.old : 0, // 前の記録が けたちがいなら、線は出さない
+    span = Math.max(r.cm, old, 8) + (upa ? 60 : 4),
     k = Math.min((CW - 50) / span, (base - 14) / Math.max(r.cm * aspect, upa ? 60 : 2)),
     fw = r.cm * k,
     x0 = 24;
@@ -733,15 +747,15 @@ function sizeArt(f, r) {
   }
   x.fillStyle = '#0b4f5c';
   x.fillText(upa ? 'うぱ' : 'しんじゅ', Math.min(cx, CW - 40), upa ? Math.max(20, base - 60 * k - 6) : base - 2 * k - 8);
-  if (r.old && Math.abs(r.old - r.cm) > 0.05) {
+  if (old && Math.abs(old - r.cm) > 0.05) {
     x.strokeStyle = '#0b4f5c';
     x.setLineDash([6, 5]);
     x.beginPath();
-    x.moveTo(x0 + r.old * k, 26);
-    x.lineTo(x0 + r.old * k, base);
+    x.moveTo(x0 + old * k, 26);
+    x.lineTo(x0 + old * k, base);
     x.stroke();
     x.setLineDash([]);
-    x.fillText('これまで', clamp(x0 + r.old * k, 44, CW - 44), 20);
+    x.fillText('これまで', clamp(x0 + old * k, 44, CW - 44), 20);
   }
 }
 function register(k, v) {

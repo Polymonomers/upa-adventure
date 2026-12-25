@@ -1963,7 +1963,7 @@ function stepCam(dt, snap) {
         : P.ride
           ? Math.max(11, Cam.dist)
           : P.fish?.st == 'land'
-            ? Math.max(5.2, P.fish.len * 1.7 + 3.2)
+            ? Math.max(5.2, P.fish.len * (VW < VH ? 2.6 : 1.7) + 3.2)
             : bs && !shoot
               ? Math.max(11, Cam.dist)
               : P.mt
