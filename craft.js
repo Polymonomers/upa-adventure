@@ -690,8 +690,10 @@ MORE.craft = (b) => {
       for (const h of S.homes) {
         delete h.own[k];
         h.items = h.items.filter((i) => i.k != k);
-        if (h.wall == k) h.wall = 'w0';
-        if (h.floor == k) h.floor = 'g0';
+        for (const r of [h, ...Object.values(h.rm)]) {
+          if (r.wall == k) r.wall = 'w0';
+          if (r.floor == k) r.floor = 'g0';
+        }
       }
     Snd.play('ui');
     mineChanged();

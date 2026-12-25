@@ -350,3 +350,43 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 .now { flex: none; background: var(--lemon); border-radius: 12px; padding: 4px 12px; font-size: 14px; }
 .slots button em { font-style: normal; margin-left: 6px; }
 .slots .dot { box-shadow: 0 0 0 1.5px rgba(20, 70, 80, .28); }
+/* 見た目のお気に入り */
+.favs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.fv { position: relative; display: grid; gap: 4px; padding: 6px; border-radius: 16px; background: #dff2f0; }
+.fv[aria-pressed=true] { background: var(--lemon); }
+.fv > button:first-child { padding: 0; border-radius: 12px; overflow: hidden; }
+.fv canvas { width: 100%; display: block; background: #c9e9e6; border-radius: 12px; }
+.fv .fx { position: absolute; right: 2px; top: 2px; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; background: rgba(255, 255, 255, .9); font-weight: 900; font-size: 13px; }
+.fv.add { place-content: center; min-height: 132px; font-weight: 900; font-size: 13px; border: 2px dashed #7fbdb7; background: transparent; }
+.fv.add b { font-size: 28px; line-height: 1; }
+/* お店と町 */
+.hot { background: #ffe3ec; border-radius: 14px; padding: 8px 14px; }
+.nd .ng { color: #d0405a; }
+.prs { display: flex; gap: 5px; margin-top: 6px; }
+.prs .mini { min-height: 34px; padding: 2px 9px; }
+.prs .mini[aria-pressed=true] { background: var(--lemon); }
+.own { margin-left: 6px; padding: 1px 8px; border-radius: 9px; background: #ffd0e4; font-size: 11px; }
+.no2 { opacity: .7; }
+.qq { width: 54px; height: 54px; flex: none; display: grid; place-content: center; border-radius: 12px; background: #c9d8d6; font-size: 24px; font-weight: 900; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.trio button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 104px; border-radius: 18px; background: #fff; border: 2px dashed #7fbdb7; font-weight: 900; font-size: 13px; }
+.trio canvas { width: 64px; height: 64px; }
+.trio b { font-size: 26px; line-height: 1; }
+.grid.g5 { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.proto { text-align: center; }
+#proto { width: 220px; max-width: 100%; display: block; margin: 0 auto 6px; background: #c9e9e6; border-radius: 16px; }
+.spark { color: #c04a8a; font-weight: 900; margin: 4px 0; }
+.st5 { display: block; color: #e09a10; font-size: 24px; letter-spacing: 2px; }
+.bar { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; margin: 3px 0; }
+.bar i { height: 12px; border-radius: 6px; background: #c9dedc; overflow: hidden; display: block; }
+.bar u { display: block; height: 100%; background: var(--pink); border-radius: 6px; }
+.tmap2 { position: relative; width: 100%; aspect-ratio: 1; border-radius: 24px; margin-bottom: 10px; background: radial-gradient(circle, #e8dcc4 0 12%, #a9d885 12.5% 26%, #e6d3a4 26.5% 31%, #a9d885 31.5%); }
+.tmap2 button { position: absolute; width: 15%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(255, 255, 255, .75); border: 2px dashed #b98a60; font-weight: 900; font-size: 18px; padding: 0; overflow: hidden; }
+.tmap2 button.on { border: 2px solid #fff; background: #dff2f0; }
+.tmap2 button[aria-pressed=true] { box-shadow: 0 0 0 4px var(--pink); }
+.tmap2 canvas { width: 100%; display: block; }
+.tmap2 .ctr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-weight: 900; font-size: 13px; }
+/* 地下と月 */
+#fade { position: fixed; inset: 0; background: #0b1420; opacity: 0; pointer-events: none; z-index: 3; }
+#beat { left: 50%; top: calc(13% + var(--st)); transform: translateX(-50%); pointer-events: none; }
+#beat canvas { display: block; width: min(520px, 88vw); }

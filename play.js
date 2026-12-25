@@ -31,6 +31,7 @@ const freshMore = () => ({
     lv: 0,
     lvm: 0,
     out: freshOut(),
+    rm: {}, // ふやした部屋
   })),
   hs: {}, // 買った家の形・かざり・さく
   deco: {}, // 買った壁紙と床
@@ -40,6 +41,10 @@ const freshMore = () => ({
   season: null,
   daily: '',
   bookN: 0,
+  fav: [], // 見た目のお気に入り
+  ...freshMake(),
+  ...freshTown(),
+  mini: {},
   ...freshNew(),
 });
 function cleanMore(o, f, num, obj) {
@@ -83,6 +88,7 @@ function cleanMore(o, f, num, obj) {
     t.roof = Math.round(num(h.roof, 0, ROOFS.length - 1, t.roof));
     t.name = cleanName(h.name, HNAME);
     cleanHouse(t, h, num, obj);
+    cleanRooms(t, h, obj, okDeco, num);
     if (okDeco(h.wall, WALLS, 'wallp')) t.wall = h.wall;
     if (okDeco(h.floor, FLOORS, 'floorp')) t.floor = h.floor;
     t.win = Math.round(num(h.win, 0, 2, 0));
@@ -90,8 +96,14 @@ function cleanMore(o, f, num, obj) {
     if (Array.isArray(h.items))
       t.items = h.items
         .filter((i) => i && typeof i.k == 'string' && kinds.includes(i.k))
-        .slice(0, 120 + t.lv * 40)
-        .map((i) => ({ k: i.k, x: num(i.x, -20, 20, 0), z: num(i.z, -20, 20, 5), r: num(i.r, -99, 99, 0), i: i.i ? 1 : 0 }))
+        .slice(0, HCAP(t))
+        .map((i) => ({
+          k: i.k,
+          x: num(i.x, -20, 20, 0),
+          z: num(i.z, -20, 20, 5),
+          r: num(i.r, -99, 99, 0),
+          i: hasRoom(t, Math.round(num(i.i, 0, 6, 0))) ? Math.round(num(i.i, 0, 6, 0)) : i.i ? 1 : 0,
+        }))
         .map((q, j, L, s = h.items.filter((i) => i && typeof i.k == 'string' && kinds.includes(i.k))[j]) => {
           const y = num(s.y, 0, 4, 0),
             w = Math.round(num(s.w, 0, 4, 0)),
@@ -112,9 +124,12 @@ function cleanMore(o, f, num, obj) {
   f.bookN = Math.round(num(o.bookN, 0, 9, 0));
   if (f.board && obj(o.board).day) f.board.day = 1;
   cleanNew(o, f, num, obj);
-}
-
-// ---- 建物 ----
+  cleanFav(o, f, obj);
+  cleanMake(o, f, num, obj);
+  cleanTown(o, f, num, obj);
+  for (const k of [...Object.keys(MG), 'moon']) if (obj(o.mini)[k]) f.mini[k] = 1;
+  f.mini.lit = Math.round(num(obj(o.mini).lit, 0, 7, 0));
+} // ---- 建物 ----
 let roomY = 300,
   turtle,
   boxM,
@@ -308,10 +323,11 @@ const furnM = [];
 let furnC = [];
 function buildHome() {
   buildRoom(); // 壁は内側からだけ見える
-  for (const h of HOMES) homeP.push({ x: h.x, z: h.z, y: roomY, w: 6, d: 5, a: 0 });
+  for (const h of HOMES)
+    for (const k of [1, 2, 3, 4, 5, 6]) homeP.push({ x: h.x, z: h.z, y: roomY + (k - 1) * 30, w: 6, d: 5, a: 0 });
   platforms.push(...homeP);
 }
-const oy = (n, i) => (i ? roomY : height(HOMES[n].x, HOMES[n].z));
+const oy = (n, i) => (i ? roomY + (i - 1) * 30 : height(HOMES[n].x, HOMES[n].z));
 let homeCols = [];
 const homeP = []; // 部屋の床
 const signT = []; // 表札の文字
@@ -373,8 +389,7 @@ function drawHome() {
         furnM.push(m);
       };
     drawOutside(n);
-    homeP[n].w = LV[h.lv][1];
-    homeP[n].d = LV[h.lv][2];
+    for (const q of homeP.slice(n * 6, n * 6 + 6)) (q.w = LV[h.lv][1]), (q.d = LV[h.lv][2]);
     for (const [x, z, r] of houseCircles(h)) homeCols.push(addCollider(H.x + x, H.z + z, r, Y + 8));
     homeCols.push(addCollider(H.x + SIGN.x, H.z + SIGN.z, 0.35, Y + 1.7));
     put(
@@ -397,11 +412,7 @@ function drawHome() {
     S.way[n ? 13 : 11] = 1;
     for (const [room, side] of [
       [0, 0],
-      [1, 0],
-      [1, 1],
-      [1, 2],
-      [1, 3],
-      [1, 4],
+      ...[1, ...Object.keys(h.rm).map(Number)].flatMap((r) => [0, 1, 2, 3, 4].map((q) => [r, q])),
     ]) {
       const m = furnBatch(n, room, side);
       if (m) scene.add(m), furnM.push(m);
@@ -417,8 +428,7 @@ function drawHome() {
 }
 const roomSee = () => {
   for (const o of outM) for (const m of o?.L || []) m.visible = !P.room;
-  for (const m of furnM)
-    m.visible = m.userData.room == (P.room || 0) && !(m.userData.side && !walls[m.userData.side - 1].visible);
+  for (const m of furnM) m.visible = m.userData.room == roomNow() && !(m.userData.side && !walls[m.userData.side - 1].visible);
 };
 // カメラが おうちの中へ めりこむ場所か
 const inHouse = (x, y, z) =>
@@ -431,8 +441,9 @@ const inHouse = (x, y, z) =>
 function enterRoom(inn, n = curHome()) {
   const H = HOMES[n];
   mountOff(1);
-  if (inn) setRoom(n);
   P.room = inn ? n + 1 : 0;
+  P.fl = 1;
+  if (inn) setRoom(n);
   roomM.position.set(H.x, roomY, H.z);
   P.pos.set(H.x, inn ? roomY + 0.1 : oy(n, 0) + 0.2, H.z + (inn ? HD - 2 : Math.max(4.6, doorZ(S.homes[n]) + 1.6)));
   P.yaw = inn ? Math.PI : 0;
@@ -476,7 +487,9 @@ function ride(to) {
   Snd.play('splash');
 }
 function stepRide(dt, t) {
+  if (P.ride.dim) return stepTrip(dt, t);
   if (P.ride.sky) return stepBoat(dt, t);
+  if (P.ride.fer) return stepFerris(dt, t);
   const r = P.ride,
     sp = 34 + (r.len > 500 ? 40 : 0);
   r.t = Math.min(1, r.t + (dt * sp * Math.min(1, 0.3 + r.t * 9, 0.3 + (1 - r.t) * 9)) / r.len);
@@ -884,7 +897,7 @@ function stepCrit(dt, t) {
           );
         }),
         nw = L.filter((k) => !S.book[k]),
-        l = nw.length && Math.random() < 0.7 ? nw : L,
+        l = nw.length && Math.random() < (skill('book') ? 0.92 : 0.7) ? nw : L,
         k = l[(Math.random() * l.length) | 0];
       if (k)
         for (let i = 0; i < 16; i++) {
@@ -970,7 +983,7 @@ const rainAt = (n) => {
   return v < 0.56 ? 0 : v < 0.72 ? 1 : 2;
 };
 const weather = () => G.wx ?? rainAt(Math.floor(U.time.value / 170) + new Date().getDate() * 40),
-  wet = () => weather() == 2;
+  wet = () => weather() == 2 && !dimOf(P.pos.x);
 function buildRain() {
   AMB.rain = ['#dcecff', '#ffffff', 0.5, [1.2, -19, 0.6], 0.62, 0, 0.05, 0.9, 0, 1];
   AMB.leaf = ['#ff8a3c', '#ffc84d', 0.95, [1.1, -1, 0.4], 0.2, 0, 1.4, 0.35, 1];
@@ -986,6 +999,7 @@ function ambKind() {
     s = season(),
     n = U.night.value > 0.6;
   if (P.room) return 'none';
+  if (dimOf(P.pos.x)) return P.pos.x > 0 ? 'marsh' : 'night';
   if (b == 'city' && cam.position.y < 0) return 'city';
   if (cam.position.y < 0) return 'under';
   const warm = b == 'volcano' || b == 'desert' || b == 'jungle';
@@ -1029,16 +1043,21 @@ function stepWeather(dt, snap) {
     sun.color.lerp(_c.set('#fff2dc'), 0.7);
     hemi.intensity += 0.5;
   }
-  if (P.room) {
+  if (P.room && !openAir()) {
     scene.background = ROOMBG;
     sky.visible = false;
     scene.fog.color.copy(ROOMBG);
-    scene.fog.density = U.fogD.value = 0.02;
+    scene.fog.density = U.fogD.value = 0.12 / HW;
     hemi.intensity = 2.6;
     sun.intensity = 0.8;
   }
+  if (openAir()) {
+    // 屋上と温室は、空の下。下の世界は かすませる
+    scene.fog.density = U.fogD.value = 0.009;
+    hemi.intensity += 0.6;
+  }
   water.visible = !P.room;
-  if (Snd.x && Snd.sea && wet() && !P.room && P.pos.y > -2) Snd.sea.gain.setTargetAtTime(0.3, Snd.x.currentTime, 0.8);
+  if (Snd.x && Snd.sea && wet() && !P.room && P.pos.y > -2) Snd.sea.gain.setTargetAtTime(0.13, Snd.x.currentTime, 0.8);
 }
 
 // ---- ついてくる赤ちゃん ----
@@ -1578,9 +1597,9 @@ function moreThumb(c) {
   if (!thumbX[k]) {
     const o = hq?.split(',').map(Number),
       L = hq
-        ? houseParts({ lv: 0, roof: o[1], out: { s: o[0], w: o[2], d: o[3], f: 4, x: {} } })
+        ? houseParts({ lv: 0, rm: {}, roof: o[1], out: { s: o[0], w: o[2], d: o[3], f: 4, x: {} } })
         : y
-          ? (y[0] == 'd' ? dishGeo : cropIcon)(y.slice(2))
+          ? ({ d: dishGeo, m: matGeo, g: goodGeo, f: facGeo }[y[0]] || cropIcon)(y.slice(2))
           : x
             ? FISH[x]
               ? fishGeo(x)
@@ -1607,6 +1626,7 @@ function moreThumb(c) {
   c.getContext('2d').drawImage(thumbX[k], 0, 0);
 }
 function fishGeo(k) {
+  if (FISHG[FISH[k][9]]) return FISHG[FISH[k][9]](FISH[k][7], FISH[k][8]);
   const [, , , , , , , a, b, f] = FISH[k],
     S3 = {
       slim: [0.42, 0.62, 1.5],
@@ -1678,13 +1698,17 @@ function fishGeo(k) {
 // ---- 近くのもの ----
 function moreNear(c, D) {
   if (P.ride || P.fish || shoot || placing) return;
+  townNear(c, D);
+  miniNear(c, D);
   if (bs && bs.carry >= bs.need) {
     const p = live[bs.id].pts[0];
     c(hyp(p[0] - P.pos.x, p[2] - P.pos.z) < 11 ? 0 : 9, 'うたって しずめる', sing);
   }
   if (P.room) {
     const H = HOMES[P.room - 1];
-    c(D(H.x, roomY, H.z + HD - 0.6), 'そとへ出る', () => enterRoom(0));
+    if (here() == 1) c(D(H.x, roomY, H.z + HD - 0.6), 'そとへ出る', () => enterRoom(0));
+    for (const [to, x, z] of roomLinks(S.homes[P.room - 1], here()))
+      c(D(H.x + x, P.pos.y, H.z + z) - 0.3, RMS[to][0] + 'へ', () => goFloor(to));
     c(3.2, 'もようがえ', () => (hTab == 'house' && (hTab = 'seat'), openPanel('home')));
   } else if (homeOpen()) {
     HOMES.forEach((H, n) =>
@@ -1697,7 +1721,7 @@ function moreNear(c, D) {
   const hn = curHome();
   if (hn >= 0)
     for (const f of S.homes[hn].items) {
-      if (!f.i != !P.room) continue;
+      if ((f.i || 0) != here()) continue;
       const d = D(HOMES[hn].x + f.x, oy(hn, f.i), HOMES[hn].z + f.z);
       if (FURN[f.k]?.bed)
         c(d - 0.4, U.night.value > 0.5 ? '朝までねむる' : '夜までねむる', () => {
@@ -1802,7 +1826,8 @@ function stepMore(dt, t) {
   if (P.room)
     for (const m of walls) {
       const w = m.userData;
-      m.visible = (cam.position.x - roomM.position.x - w.x) * w.nx + (cam.position.z - roomM.position.z - w.z) * w.nz > 0;
+      m.visible =
+        P.fl != 5 && (cam.position.x - roomM.position.x - w.x) * w.nx + (cam.position.z - roomM.position.z - w.z) * w.nz > 0;
     }
   if (P.room) roomSee();
   if (medley) {
@@ -1820,6 +1845,12 @@ function stepMore(dt, t) {
   stepPlace(dt);
   stepHouse(dt);
   stepChests(dt);
+  stepBgm(dt);
+  stepMats(dt, t);
+  stepMatSay(dt);
+  stepShop(dt);
+  stepTown(dt, t);
+  stepDims(dt, t);
   stepTidy(dt, t);
   stepMount(dt, t);
   stepEgg(dt);
@@ -1867,12 +1898,16 @@ function applyMore() {
   syncMine(1);
   wearAll();
   drawHome();
+  drawTown();
+  if (ways[TOWNWAY]) ways[TOWNWAY].n = S.town.n || 'じぶんの町';
+  if (G.playing) awayShop();
   drawPet();
   petSnap();
   if (petG) petG.visible = !!S.pet && G.playing;
   stepWeather(0, 1);
 }
 function onReward(id) {
+  ONR[id]?.();
   if (id == 'home') {
     drawHome();
     toast('おうちが 2けん できた！ ちずから飛んでいけるよ');

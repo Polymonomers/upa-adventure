@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="fade"></div>
 <canvas id="view" tabindex="0" aria-label="ゲーム画面"></canvas>
 
 <!-- 題名画面 -->
@@ -59,6 +60,7 @@
   <div id="mark" hidden><svg viewBox="0 0 24 24"><path d="M12 23 4 11a8 8 0 1 1 16 0z" fill="#ffe066" stroke="#0b4f5c" stroke-width="2"/><circle cx="12" cy="9" r="3" fill="#ff6f91"/></svg><span></span></div>
   <div id="boss" hidden></div>
   <div id="timer" class="pop" hidden></div>
+  <div id="beat" class="pop" hidden><canvas width="640" height="150"></canvas></div>
   <button id="prompt" hidden><kbd>E</kbd><span></span></button>
   <button id="prompt2" hidden><kbd>/</kbd><span></span></button>
   <div id="stick" class="t"><i></i></div>
@@ -80,6 +82,7 @@
     <div>
       <button role="tab" data-tab="wear">きせかえ</button>
       <button role="tab" data-tab="bag">リュック</button>
+      <button role="tab" data-tab="town">まち</button>
       <button role="tab" data-tab="duo">ふたりで</button>
       <button role="tab" data-tab="pets">なかま</button>
       <button role="tab" data-tab="task">タスク</button>
@@ -148,6 +151,7 @@ addEventListener('error', (e) => { if (e.target.tagName == 'SCRIPT') document.ge
 <script src="fish.js"></script>
 <script src="decor.js"></script>
 <script src="house.js"></script>
+<script src="rooms.js"></script>
 <script src="play.js"></script>
 <script src="craft.js"></script>
 <script src="myth.js"></script>
@@ -156,8 +160,13 @@ addEventListener('error', (e) => { if (e.target.tagName == 'SCRIPT') document.ge
 <script src="treasure.js"></script>
 <script src="sky.js"></script>
 <script src="life.js"></script>
+<script src="wow.js"></script>
+<script src="make.js"></script>
+<script src="town.js"></script>
 <script src="duo.js"></script>
 <script src="reef.js"></script>
+<script src="dims.js"></script>
+<script src="mini.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

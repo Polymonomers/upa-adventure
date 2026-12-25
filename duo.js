@@ -300,7 +300,7 @@ function stepDuo(dt, t) {
       Snd.play('dbl');
       puff(p, 14, ['#8be8ff', '#fff'], { s: 2.4, vy: 0.5, y: 0.2 });
     }
-    v.y -= (v.y > 0 && !hold ? 34 : 25) * dt;
+    v.y -= (v.y > 0 && !hold ? 34 : 25) * (P.biome == 'moon' ? 0.36 : 1) * dt;
     if (S.abil.glide && hold && v.y < 0 && !P2.ground && P2.air > 0.2) {
       P2.glide = true;
       v.y = Math.max(v.y, -1.7);

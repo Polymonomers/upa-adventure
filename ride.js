@@ -47,6 +47,7 @@ const MOUNTS = {
   },
 };
 const CEIL = 250; // 飛べる高さ
+const flyTop = () => (dimOf(P.pos.x) == 'ruin' ? 40 : dimOf(P.pos.x) ? 90 : CEIL);
 const friends = () => Object.keys(MOUNTS).filter((k) => S.book[k]);
 function mythModel(k, s) {
   const f = MYTH[k][5],

@@ -4,8 +4,10 @@ const LV = [
   ['ふつう', 6, 5, 1, 0],
   ['ひろい', 8, 6.5, 1.1, 200],
   ['とても ひろい', 10, 8, 1.2, 500],
+  ['おやしき', 12, 9.5, 1.32, 2000],
+  ['大宮殿', 14, 11, 1.45, 5000],
 ];
-const HCAP = (h) => 120 + h.lv * 40; // 置ける数
+const HCAP = (h) => 120 + h.lv * 40 + Object.keys(h.rm).length * 30; // 置ける数
 const WCOL = [
   ['クリーム', '#fff0d8', '#fffaf0'],
   ['しろ', '#eef2f6', '#ffffff'],
@@ -237,11 +239,17 @@ const colOf = (h) => {
 const WING = [
   [-3.5, -1.1, 0.66],
   [3.6, -1.5, 0.74],
+  [-1.7, -4, 0.7],
+  [2.4, -4.5, 0.8],
 ];
 // 家のぶつかる場所: [x, z, 半径]
 const houseCircles = (h) => {
   const k = LV[h.lv][3];
-  return [[0, 0, 2.75 * k], ...WING.slice(0, h.lv).map(([x, z, s]) => [x * k, z * k, 2.6 * s * k])];
+  return [
+    [0, 0, 2.75 * k],
+    ...(h.rm[6] ? [[5.2 * k, 1.6 * k, 1.8 * k]] : []),
+    ...WING.slice(0, h.lv).map(([x, z, s]) => [x * k, z * k, 2.6 * s * k]),
+  ];
 };
 const doorZ = (h) => HSHAPE[h.out.s][3] * LV[h.lv][3];
 function houseParts(h) {
@@ -249,7 +257,7 @@ function houseParts(h) {
     [, , top, dz, f] = HSHAPE[h.out.s],
     k = LV[h.lv][3],
     x = h.out.x,
-    main = [...f(o), ...(dz > 2.6 ? porch(o, dz) : doorPart(o, dz))];
+    main = [...f(o), ...(dz > 2.6 ? porch(o, dz) : doorPart(o, dz)), ...roomOutside(h, o, f, top)];
   if (x.smoke)
     main.push(
       part(cyl(0.3, 0.34, 1.7, 12), { c: '#c98a6a', t: '#e0b090', p: [1.35, top - 0.9, -0.75] }),
@@ -283,6 +291,7 @@ function houseParts(h) {
       }
     });
   const z = doorZ(h);
+  L.push(...bigDeco(h, k, z, top));
   if (x.lamp)
     for (const s of [-1, 1])
       L.push(
@@ -391,7 +400,8 @@ const outM = [null, null];
 function drawOutside(n) {
   const h = S.homes[n],
     H = HOMES[n],
-    k = JSON.stringify([h.lv, h.roof, h.out]);
+    k = JSON.stringify([h.lv, h.roof, h.out, Object.keys(h.rm)]);
+  drawMovers(n);
   if (outM[n]?.k == k) return;
   for (const m of outM[n]?.L || []) scene.remove(m), m.geometry.dispose();
   const Y = oy(n, 0),
@@ -421,6 +431,7 @@ function drawOutside(n) {
 }
 let smokeT = 0;
 function stepHouse(dt) {
+  if (!P.room) stepMovers(U.time.value);
   if (P.room || !homeOpen() || (smokeT -= dt) > 0) return;
   smokeT = 0.45;
   HOMES.forEach((H, n) => {
@@ -490,7 +501,7 @@ const housePanel = (h) =>
               ? `<button class="mini w buy" data-lv="${i}" ${S.pearls < pr ? 'disabled' : ''}><i class="pl"></i>${pr}</button>`
               : '<small>ひとつ前の増築のあとで</small>'
       }</div>`,
-  ).join('')}<h2>おうちの形</h2><div class="grid">${HSHAPE.map(
+  ).join('')}${roomsPanel(h)}<h2>おうちの形</h2><div class="grid">${HSHAPE.map(
     ([t, pr], i) =>
       `<button class="it" data-hs="${i}" aria-pressed="${h.out.s == i}" ${lock2('s' + i, pr)}><canvas data-hq="${[i, h.roof, h.out.w, h.out.d]}" width="160" height="160"></canvas>${t}${priceTag('s' + i, pr)}</button>`,
   ).join(
@@ -507,6 +518,7 @@ const housePanel = (h) =>
       `<button data-hf="${i}" aria-pressed="${h.out.f == i}" ${lock2('f' + i, pr)}>${t}${priceTag('f' + i, pr)}</button>`,
   ).join('')}</div><p>形・かざり・さくは、1回買うと 2けんのおうちで 何度でも使えます。増築は 1けんずつです。</p>`;
 function bindHouse(on, h, n, done) {
+  bindRooms(on, h, n, done);
   const buy = (k, pr) => {
     if (owned(k, pr)) return true;
     if (S.pearls < pr) return false;
@@ -523,7 +535,8 @@ function bindHouse(on, h, n, done) {
       S.pearls -= LV[i][4];
       h.lvm = i;
     }
-    if (h.items.length > 120 + i * 40) return toast('家具が多すぎるみたい。すこし しまってからにしてね');
+    if (h.items.length > 120 + i * 40 + Object.keys(h.rm).length * 30)
+      return toast('家具が多すぎるみたい。すこし しまってからにしてね');
     h.lv = i;
     refit(n);
     done();
@@ -562,3 +575,13 @@ function pushOut(n) {
 }
 // 外で増改築の画面をひらいているあいだは、家を正面から写す
 const showHouse = () => panel == 'home' && hTab == 'house' && !P.room && curHome() >= 0;
+// 家の大きさに合わせて、カメラを引く
+function houseView() {
+  const h = S.homes[curHome()],
+    x = h.out.x;
+  return (
+    LV[h.lv][3] *
+    clamp((HSHAPE[h.out.s][2] * (h.rm[2] ? 1.4 : 1)) / 6.6, 1, 1.75) *
+    (x.wheel || x.arch || x.fount || x.gold || x.slide || x.ballo ? 1.25 : 1)
+  );
+}

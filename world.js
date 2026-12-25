@@ -81,6 +81,7 @@ const VILLAGE = { x: 110, z: 215 },
   ICE = { x: 618, z: -690 },
   CITY = { x: -640, z: -560 }, // みなもの都（海底）
   SAND = { x: 385, z: 14 }; // 砂あらしの精の広場
+const TOWN = { x: 60, z: 385 }; // 自分の町をつくる、南の海べの空き地
 const nearIsle = (x, z, r = 330) => hyp(x - ISLE.x, z - ISLE.z) < r;
 const riverX = (z) => -40 + 28 * Math.sin(z / 45);
 const BRIDGE = { x: riverX(170), z: 170 };
@@ -117,6 +118,11 @@ const PATHS = [
   ],
   [
     [110, 215],
+    [98, 285],
+    [TOWN.x, TOWN.z - 46],
+  ],
+  [
+    [110, 215],
     [200, 270],
     [300, 300],
     [375, 270],
@@ -133,6 +139,11 @@ function pathDist(x, z) {
         t = clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz));
       d = Math.min(d, hyp(x - ax - ux * t, z - az - uz * t));
     }
+  // 町の道: 広場、内まわり、入口
+  const tx = x - TOWN.x,
+    tz = z - TOWN.z,
+    tr = hyp(tx, tz);
+  if (tr < 60) d = Math.min(d, Math.abs(tr - 24) + 1.2, Math.max(0, tr - 9), tz < 0 && tr < 48 ? Math.abs(tx) + 0.6 : 1e9);
   return d + noise(x / 14, z / 14) * 2;
 }
 const NOW = { snow: 0, forest: 0, desert: 0, marsh: 0, volc: 0, ice: 0 };
@@ -168,6 +179,7 @@ function rawHeight(x, z) {
   let h = mainHeight(x, z);
   h = lerp(h, 6.4, sstep(30, 21, hyp(x - HOME.x, z - HOME.z)));
   h = lerp(h, 7.4, sstep(30, 21, hyp(x - HOME2.x, z - HOME2.z)));
+  h = lerp(h, 5.4, sstep(64, 44, hyp(x - TOWN.x, z - TOWN.z)));
   return lerp(h, 11, sstep(38, 27, hyp(x - SAND.x, z - SAND.z)));
 }
 function isleHeight(x, z) {
@@ -218,7 +230,7 @@ const H = new Float32Array(M * M),
   FLOWER = new Float32Array(M * M),
   LAVA = new Float32Array(M * M);
 function height(x, z) {
-  // メッシュの三角形と一致する高さ
+  if (x > 2000 || x < -2000) return dimH(x, z); // 地下と月// メッシュの三角形と一致する高さ
   const gx = clamp((x + HALF) / CELL, 0, N - 0.001),
     gz = clamp((z + HALF) / CELL, 0, N - 0.001),
     i = gx | 0,
@@ -238,6 +250,7 @@ const slopeAt = (x, z) => {
 };
 const sampleG = (A, x, z) => A[clamp(Math.round((z + HALF) / CELL), 0, N) * M + clamp(Math.round((x + HALF) / CELL), 0, N)];
 function biomeAt(x, z) {
+  if (x > 2000 || x < -2000) return dimBiome(x, z);
   const h = height(x, z),
     b = weights(x, z);
   if (nearIsle(x, z)) return h < -0.6 ? 'sea' : b.volc > 0.5 ? 'volcano' : b.ice > 0.5 ? 'icev' : 'jungle';
@@ -309,7 +322,8 @@ function buildHeights() {
       if (h < -8 && hyp(x, z) > 620) {
         // 深い海の底は色だけ
         c.copy(pal.u1).lerp(pal.u2, clamp(0.85 + n * 0.5));
-        c.lerp(pal.cy, 0.85 * sstep(215, 150, hyp(x - CITY.x, z - CITY.z)));COL.set([c.r, c.g, c.b], k * 3);
+        c.lerp(pal.cy, 0.85 * sstep(215, 150, hyp(x - CITY.x, z - CITY.z)));
+        COL.set([c.r, c.g, c.b], k * 3);
         continue;
       }
       const sl = hyp(H[k + (i < N ? 1 : 0)] - H[k - (i ? 1 : 0)], H[k + (j < N ? M : 0)] - H[k - (j ? M : 0)]) / (2 * CELL);
@@ -1274,10 +1288,11 @@ function plantIsle(put, r) {
       h = height(x, z),
       q = r();
     if (q < 0.42) put('weed', x, h, z, 1 + r() * 1.8);
-    else if (q < 0.5) put('coral', x, h, z, 1.2 + r() * 2.2);else if (q > 0.75 && q < 0.86) put('glow', x, h - 0.1, z, 0.4 + r() * 1.1);
+    else if (q < 0.5) put('coral', x, h, z, 1.2 + r() * 2.2);
+    else if (q > 0.75 && q < 0.86) put('glow', x, h - 0.1, z, 0.4 + r() * 1.1);
     else if (q > 0.86 && q < 0.93) put('rock', x, h, z, 0.8 + r() * 2);
   }
-}// 区画ごとに、遠すぎる草木はかくし、遠めの木は軽い形にする
+} // 区画ごとに、遠すぎる草木はかくし、遠めの木は軽い形にする
 function cullSectors(p, k) {
   for (const c of terrainG.children) c.visible = hyp(c.userData.x - p.x, c.userData.z - p.z) < 860;
   for (const s of sectors) {

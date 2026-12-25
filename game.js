@@ -19,7 +19,7 @@ const KEY = 'upa-adventure-v1',
     track: null,
     board: null,
     boardN: 0,
-    set: { q: 'auto', vol: 0.6, sens: 1 },
+    set: { q: 'auto', vol: 0.6, bgm: 1, sens: 1 },
     ...freshMore(),
   });
 let S = fresh();
@@ -61,11 +61,16 @@ function clean(o) {
   cleanChest(f, o, obj);
   f.way = { 0: 1, ...flags(o.way) };
   if (Array.isArray(o.pos) && o.pos.length == 3 && o.pos.every((v) => typeof v == 'number' && isFinite(v)))
-    f.pos = [clamp(o.pos[0], -950, 950), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
+    f.pos = [clamp(o.pos[0], -3150, 3150), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
   if (Object.keys(f.q).includes(o.track)) f.track = o.track;
   cleanMore(o, f, num, obj);
   const c = obj(o.set);
-  f.set = { q: ['high', 'mid', 'low'].includes(c.q) ? c.q : 'auto', vol: num(c.vol, 0, 1, 0.6), sens: num(c.sens, 0.4, 2, 1) };
+  f.set = {
+    q: ['high', 'mid', 'low'].includes(c.q) ? c.q : 'auto',
+    vol: num(c.vol, 0, 1, 0.6),
+    bgm: num(c.bgm, 0, 1, 1),
+    sens: num(c.sens, 0.4, 2, 1),
+  };
   return f;
 }
 const adopt = (o) => {
@@ -1264,8 +1269,14 @@ function stepQuests(dt, t) {
 // 海をはさんだ向こうへ行くときは、おおガメのマルを案内する
 function target() {
   if (P.room || P.ride) return null;
+  if (G.mini) return { id: st(G.mini.id) == 1 ? G.mini.id : null, p: G.mini.tgt || P.pos, y: 2.4 };
   const g = goal();
   if (!g || !seaOpen()) return g;
+  // 地下や月との行き来は、ドリル博士
+  const d0 = dimOf(P.pos.x);
+  if (d0 != dimOf(g.p.x))
+    return { ...g, p: npcs[d0 == 'ruin' ? 'doril2' : d0 ? 'doril3' : 'doril'].g.position, y: 2.6, ferry: 'もぐらの ドリル博士' };
+  if (d0) return g;
   const at = zone,
     a = at(P.pos);
   // 雲の王国との行き来は、雲の船
@@ -1410,6 +1421,7 @@ function talkTo(k) {
     });
   const rd = ids.find((i) => who(Qs[i]) == k && ready(i));
   if (rd) return say(d.n, Qs[rd].b, () => reward(rd));
+  if (d.gate && ruinOn() && !ids.some((i) => Qs[i].npc == k && canTake(i))) return gateTalk(k);
   const ac = ids.find((i) => Qs[i].npc == k && st(i) == 1);
   if (ac) {
     const q = Qs[ac];
@@ -1564,7 +1576,8 @@ function findNear() {
 // ---- 動き ----
 function stepPlayer(dt, t) {
   if (P.ride) return stepRide(dt, t);
-  const busy = talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home' || placing;
+  const busy =
+    talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home' || placing || G.mini?.hold;
   let ix = 0,
     iy = 0;
   if (!busy) {
@@ -1677,7 +1690,7 @@ function stepPlayer(dt, t) {
       Snd.play('dbl');
       puff(p, 14, P.mt?.d.n ? ['#ffb14a', '#ff6a5a', '#fff0b8'] : ['#8be8ff', '#fff'], { s: 2.4, vy: 0.5, y: 0.2 });
     }
-    v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * dt;
+    v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * (bio == 'moon' ? 0.36 : 1) * dt;
     if (S.abil.glide && hold && v.y < 0 && !P.ground && P.air > 0.2) {
       P.glide = true;
       v.y = Math.max(v.y, fxOn('glide') ? -1 : -1.7);
@@ -1686,9 +1699,9 @@ function stepPlayer(dt, t) {
   }
   if (P.mt?.d.fly && !P.swim && !P.ground && P.air > 0.12) {
     v.y = hold ? lerp(v.y, 9, 1 - Math.exp(-dt * 4)) : Math.max(v.y, -3.4);
-    if (p.y > CEIL) v.y = Math.min(v.y, 0);
+    if (p.y > flyTop()) v.y = Math.min(v.y, 0);
   }
-  if (P.mt?.d.n && p.y > CEIL) v.y = Math.min(v.y, 0);
+  if (P.mt?.d.n && p.y > flyTop()) v.y = Math.min(v.y, 0);
   if (P.glide || (P.air > 0.1 && S.abil.glide && hold))
     for (const d of drafts)
       if (hyp(p.x - d.x, p.z - d.z) < d.r + 0.6 && p.y > d.y - 2 && p.y < d.top) {
@@ -1704,6 +1717,10 @@ function stepPlayer(dt, t) {
     const h = HOMES[P.room - 1];
     nx = h.x + clamp(nx - h.x, 0.5 - HW, HW - 0.5);
     nz = h.z + clamp(nz - h.z, 0.5 - HD, HD - 0.5);
+  } else if (dimOf(p.x)) {
+    const c = DIM[dimOf(p.x)].x,
+      d = hyp(nx - c, nz);
+    if (d > DR) (nx = c + ((nx - c) * DR) / d), (nz *= DR / d);
   } else if (seaOpen()) {
     nx = clamp(nx, -940, 940);
     nz = clamp(nz, -940, 940);
@@ -1951,7 +1968,7 @@ function stepCam(dt, snap) {
                 : two
                   ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
                   : Cam.dist;
-  if (showHouse()) want = VH > VW ? 21 : 17;
+  if (showHouse()) want = (VH > VW ? 21 : 17) * houseView();
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
   _v.set(p.x, p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? 2.3 : 1.35), p.z);
   const hv = showHouse();
@@ -1960,7 +1977,8 @@ function stepCam(dt, snap) {
     if (hv) (Cam.hv = [Cam.yaw, Cam.pitch]), (Cam.yaw = 0.42), (Cam.pitch = 0.2);
     else ([Cam.yaw, Cam.pitch] = Cam.hv), (Cam.hv = null);
   }
-  if (hv) _v.set(HOMES[curHome()].x, height(HOMES[curHome()].x, HOMES[curHome()].z) + 2.6, HOMES[curHome()].z);
+  if (hv)
+    _v.set(HOMES[curHome()].x, height(HOMES[curHome()].x, HOMES[curHome()].z) + 2.6 * houseView() ** 1.4, HOMES[curHome()].z);
   else if (placing) _v.copy(placing.aim);
   else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomY + 0.6, HOMES[tidy.n].z);
   if (two) _v.lerp(_s2.set(P2.pos.x, P2.pos.y + 1.35, P2.pos.z), 0.5);
@@ -2191,7 +2209,8 @@ function drawPanel() {
     b.innerHTML =
       (shop
         ? `<h2>ポンのおみせ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><button class="btn" id="buy" disabled>えらんでね</button></div>`
-        : `<h2>きせかえ <small>${own} / ${all}</small></h2><div class="slots">${Object.entries(SLOTS)
+        : favBar() +
+          `<h2>きせかえ <small>${own} / ${all}</small></h2><div class="slots">${Object.entries(SLOTS)
             .map(([k, n]) => `<button data-s="${k}" aria-pressed="${k == wslot}">${n}</button>`)
             .join('')}</div>`) +
       `<div class="grid">${shop || wslot == 'skin' ? '' : `<button class="it" data-i="" aria-pressed="${!S.eq[wslot]}"><canvas width="8" height="8"></canvas>なし</button>`}${L.map(
@@ -2203,6 +2222,7 @@ function drawPanel() {
         '',
       )}</div>${!shop && ITEMS[S.eq[wslot]]?.mine ? `<div class="row"><label>なまえ</label>${nameBox('w', S.eq[wslot])}</div>` : ''}`;
     if (shop) for (const c of b.querySelectorAll('.it:disabled canvas')) c.style.filter = 'none';
+    else bindFav(b);
     for (const s of b.querySelectorAll('[data-s]'))
       s.onclick = () => {
         wslot = s.dataset.s;
@@ -2248,7 +2268,7 @@ function drawPanel() {
         else Cam.zoom = P.yaw + 0.25;
         upd();
       };
-    thumbQ = [...b.querySelectorAll('[data-t]')];
+    thumbQ = [...b.querySelectorAll('[data-fs],[data-t]')];
   } else if (panel == 'task') {
     const ac = active(),
       ca = Object.keys(Qs).filter(canTake),
@@ -2280,7 +2300,7 @@ function drawPanel() {
         drawPanel();
       };
   } else if (panel == 'map') {
-    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
+    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) || (i == 5 && !ruinOn()) || (i == 6 && !moonOn()) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
     drawBig();
     for (const e of b.querySelectorAll('[data-v]'))
       e.onclick = () => {
@@ -2298,7 +2318,7 @@ function drawPanel() {
     };
   } else {
     const o = (k, n) => `<button data-q="${k}" aria-pressed="${S.set.q == k}">${n}</button>`;
-    b.innerHTML = `<h2>せってい</h2><div class="row"><label for="vol">おとの大きさ</label><input id="vol" type="range" min="0" max="1" step=".05" value="${S.set.vol}"></div><div class="row"><label for="sens">カメラの速さ</label><input id="sens" type="range" min=".4" max="2" step=".1" value="${S.set.sens}"></div><p>グラフィック</p><div class="slots">${o('auto', 'おまかせ') + o('high', 'きれい') + o('mid', 'ふつう') + o('low', 'かるい')}</div><h2>そうさ</h2><div class="keys">${(touch
+    b.innerHTML = `<h2>せってい</h2><div class="row"><label for="vol">おとの大きさ</label><input id="vol" type="range" min="0" max="1" step=".05" value="${S.set.vol}"></div><div class="row"><label for="bgmv">音楽の大きさ</label><input id="bgmv" type="range" min="0" max="1" step=".05" value="${S.set.bgm}"></div><div class="row"><label for="sens">カメラの速さ</label><input id="sens" type="range" min=".4" max="2" step=".1" value="${S.set.sens}"></div><p>グラフィック</p><div class="slots">${o('auto', 'おまかせ') + o('high', 'きれい') + o('mid', 'ふつう') + o('low', 'かるい')}</div><h2>そうさ</h2><div class="keys">${(touch
       ? [
           ['左がわ', 'さわった所がスティックになって移動'],
           ['右がわ', 'なぞってカメラをまわす'],
@@ -2332,6 +2352,7 @@ function drawPanel() {
       S.set.vol = +e.target.value;
       Snd.set(S.set.vol);
     };
+    $('#bgmv').oninput = (e) => ((S.set.bgm = +e.target.value), Snd.setBgm(S.set.bgm));
     $('#sens').oninput = (e) => (S.set.sens = +e.target.value);
     for (const e of b.querySelectorAll('[data-q]'))
       e.onclick = () => {
@@ -2416,6 +2437,7 @@ function bindCode() {
 function warp(i) {
   const w = ways[i];
   if (P.fish || P.ride) return;
+  G.mini?.end();
   closePanel();
   P.room = 0;
   P.pos.set(w.x + 1.8, w.y + 1, w.z + 1.8);
@@ -2453,6 +2475,7 @@ function stepThumb() {
   const c = thumbQ.shift();
   if (!c) return;
   if (!thumbs) openThumbs();
+  if (c.dataset.fs) return favThumb(c);
   if (c.dataset.x || c.dataset.hq || c.dataset.u || c.dataset.y) return moreThumb(c);
   const k = c.dataset.t;
   if (!thumbC[k]) {
@@ -2573,6 +2596,7 @@ function drawMini() {
   g.fillRect(0, 0, w, w);
   g.imageSmoothingEnabled = true;
   g.drawImage(mapImg, (-HALF - P.pos.x + R) * k, (-HALF - P.pos.z + R) * k, M * f, M * f);
+  drawDimMap(g, P.pos.x, P.pos.z, R, w);
   cloudIcons(g, (x, z) => [(x - P.pos.x + R) * k, (z - P.pos.z + R) * k], k);
   icons(g, (x, z) => [(x - P.pos.x + R) * k, (z - P.pos.z + R) * k], 11);
   const v = target();
@@ -2602,8 +2626,15 @@ const VIEWS = [
   ['ぜんたい', 85, -150, 870],
   ['雲の王国', CLOUD.x + 5, CLOUD.z - 45, 130],
 ];
+VIEWS.push(['ちていの いせき', DIM.ruin.x, 0, 156], ['月', DIM.moon.x, 0, 156]);
 let mapI = null;
-const mapV = () => VIEWS[seaOpen() ? (mapI ?? (zone(P.pos) == 3 && skyOn() ? 4 : nearIsle(P.pos.x, P.pos.z, 330) ? 1 : 0)) : 0];
+const mapV = () =>
+  VIEWS[
+    seaOpen()
+      ? (mapI ??
+        (dimOf(P.pos.x) ? (P.pos.x > 0 ? 5 : 6) : zone(P.pos) == 3 && skyOn() ? 4 : nearIsle(P.pos.x, P.pos.z, 330) ? 1 : 0))
+      : 0
+  ];
 function drawBig() {
   const c = $('#big');
   if (!c) return;
@@ -2614,6 +2645,7 @@ function drawBig() {
   g.fillStyle = '#125c80';
   g.fillRect(0, 0, 800, 800);
   g.drawImage(mapImg, (-HALF - mx + R) * k, (-HALF - mz + R) * k, M * CELL * k, M * CELL * k);
+  drawDimMap(g, mx, mz, R, 800);
   const X = (x, z) => [(x - mx + R) * k, (z - mz + R) * k];
   g.font = (all ? '900 21px' : '900 25px') + ' "Zen Maru Gothic",sans-serif';
   g.textAlign = 'center';
@@ -2642,6 +2674,7 @@ function drawBig() {
             ['かざぐるまの丘', CLOUD.x - 72, CLOUD.z - 24],
           ]
       : []),
+    ...DIMNAMES,
   ]) {
     if (all && x > 400 && z < -400 && n != 'にじの島') continue;
     const [a, b] = X(x, z);
@@ -2864,7 +2897,7 @@ function bindCanvas() {
     if (fr.length > 1) {
       const [a, b] = fr.map((k) => pt[k]),
         d = hyp(a.x - b.x, a.y - b.y);
-      if (pinch) Cam.dist = clamp((Cam.dist * pinch) / d, shoot ? 2 : 3.5, P.room ? 22 : 16);
+      if (pinch) Cam.dist = clamp((Cam.dist * pinch) / d, shoot ? 2 : 3.5, P.room ? 32 : 16);
       pinch = d;
       return;
     }
@@ -2889,7 +2922,7 @@ function bindCanvas() {
     'wheel',
     (e) => {
       e.preventDefault();
-      Cam.dist = clamp(Cam.dist * (1 + Math.sign(e.deltaY) * 0.1), shoot ? 2 : 3.5, P.room ? 22 : 16);
+      Cam.dist = clamp(Cam.dist * (1 + Math.sign(e.deltaY) * 0.1), shoot ? 2 : 3.5, P.room ? 32 : 16);
     },
     { passive: false },
   );
@@ -3064,13 +3097,14 @@ function step(dt, draw = true) {
     p.hidden = !near;
     if (near) p.lastChild.textContent = near.t;
     if (!panel) drawMini();
-    $('#place').textContent = P.room ? 'おうちのなか' : BIOME_NAME[P.biome];
+    $('#place').textContent = P.room ? RMS[here()][0] : BIOME_NAME[P.biome];
     $('#heat').style.opacity = P.hot ? 1 : 0;
     $('#bc').hidden = !canDive();
     $('#frost').style.opacity = P.cold ? 1 : 0;
     const r = $('#timer');
-    r.hidden = !race && !ta;
+    r.hidden = !race && !ta && !G.mini?.txt;
     if (race) r.textContent = Math.ceil(race.t);
+    else if (G.mini) r.textContent = G.mini.txt;
     else if (ta) r.textContent = ta.t.toFixed(1);
     if (Snd.sea)
       Snd.sea.gain.setTargetAtTime(
@@ -3124,6 +3158,7 @@ G.applySave = () => {
   }
   Cam.yaw = P.yaw + Math.PI;
   Snd.set(S.set.vol);
+  Snd.setBgm(S.set.bgm);
   applyMore();
   hud();
 };
@@ -3189,9 +3224,10 @@ async function boot() {
   } catch (e) {}
   MK.n = markTex('!', '#ff6f91');
   MK.q = markTex('？', '#f0a020');
+  buildRes();
   for (const k in NPCS) {
     const n = NPCS[k],
-      g = critter(n.look),
+      g = n.make ? n.make() : critter(n.look),
       [x, z] = n.pos;
     g.position.set(x, n.y ?? height(x, z), z);
     const yaw = k == 'tanu' ? -2.3 : n.show ? 0 : Math.atan2(103 - x, 243 - z);
@@ -3278,6 +3314,7 @@ async function boot() {
     stepCam(0, 1);
     cullSectors(P.pos, ql.far);
     Snd.vol = S.set.vol;
+    Snd.bg = S.set.bgm;
     Snd.init();
     Snd.x?.resume();
     $('#title').style.cssText = 'opacity:0;pointer-events:none';

@@ -60,20 +60,6 @@ Object.assign(FISH, {
     '晴れた日の「そらの いずみ」に、ごくまれに',
   ],
 });
-LEG.l_cloud = [
-  'あまのがわ大エイ',
-  'cloud',
-  'n',
-  '',
-  '',
-  5,
-  [260, 480],
-  '#2f2f7a',
-  '#fff0a8',
-  'ray',
-  '夜の「そらの いずみ」に、星空がうつるとき',
-];
-FISH.l_cloud = LEG.l_cloud;
 Object.assign(HOVER, { sunfish: 2.4, jelly: 0.25 });
 Object.assign(FORMS, {
   toucan: (k, a, b) => [
@@ -236,15 +222,15 @@ function pondAhead() {
 // 生き物の足もとの高さ
 const critY = (x, z) => (P.biome == 'cloud' ? ground(x, z, P.pos.y + 1.2) : height(x, z));
 
-// ---- 宝箱の復活 ---- あけてから30分たつと、また入っている（ゲームをとじているあいだも進む）
-const CHEST_MIN = 30;
+// ---- 宝箱の復活 ---- 1つずつ、ばらばらに。あけてから4〜20時間のどこかで、そっと元にもどる（とじているあいだも進む）
 const nowS = () => Math.floor(Date.now() / 1000);
+const chestDue = (i, t) => t + Math.floor((4 + rng(i * 97 + (t % 100003))() * 16) * 3600 * (hasFac('tower') ? 0.5 : 1));
 let chestT = 6;
 function openChest(h) {
   S.chest[h.i] = 1;
   S.ct[h.i] = nowS();
   Snd.play('win');
-  const big = Math.random() < 0.12,
+  const big = Math.random() < (skill('luck') ? 0.28 : 0.12),
     n = h.amt * (big ? 4 : 1) * (fxOn('pearl') ? 2 : 1);
   puff(V3(h.x, h.y + 0.8, h.z), big ? 70 : 30, ['#ffe27a', '#fff', '#ffb8d8'], { s: big ? 6 : 3, vy: big ? 7 : 5 });
   S.pearls += n;
@@ -255,25 +241,24 @@ function openChest(h) {
 }
 function stepChests(dt) {
   if ((chestT -= dt) > 0) return;
-  chestT = 5;
-  let n = 0;
-  const now = nowS();
-  for (const h of chests)
-    if (S.chest[h.i] && now - (S.ct[h.i] || 0) >= CHEST_MIN * 60) {
-      delete S.chest[h.i];
-      delete S.ct[h.i];
-      n++;
-      if (hyp(h.x - P.pos.x, h.z - P.pos.z) < 60) puff(V3(h.x, h.y + 0.8, h.z), 24, ['#ffe27a', '#fff'], { s: 2.5, vy: 4 });
-    }
-  if (!n) return;
-  toast(`宝箱が ${n}こ 復活したよ！ また さがしてみよう`);
-  save(1);
+  chestT = 20;
+  const now = nowS(),
+    L = chests.filter((h) => S.chest[h.i] && now >= chestDue(h.i, S.ct[h.i] || 0));
+  if (!L.length) return;
+  // 長くあけて もどってきたときも、いちどに全部は もどさない
+  const h = L[(Math.random() * L.length) | 0];
+  for (const q of L) if (q != h) S.ct[q.i] = now - Math.floor((1 + Math.random() * 11) * 3600);
+  delete S.chest[h.i];
+  delete S.ct[h.i];
+  if (hyp(h.x - P.pos.x, h.z - P.pos.z) < 60) puff(V3(h.x, h.y + 0.8, h.z), 24, ['#ffe27a', '#fff'], { s: 2.5, vy: 4 });
+  save();
 }
 function cleanChest(f, o, obj) {
   const now = nowS();
   f.ct = {};
   // 時計がずれていても、先の時刻にはしない
-  for (const k in f.chest) f.ct[k] = Math.min(now, Math.max(0, Math.floor(+obj(o.ct)[k] || 0)));
+  for (const k in f.chest)
+    f.ct[k] = Math.min(now, Math.max(0, Math.floor(+obj(o.ct)[k] || 0))) || now - Math.floor(Math.random() * 7200);
 }
 // 新しい生き物もふくめて、ぜんぶそろったときのごほうび
 ITEMS.lifecrown = {

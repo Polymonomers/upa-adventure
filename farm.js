@@ -227,8 +227,8 @@ function drawFarm(force) {
   }
   if (!key) return;
   S.homes.forEach((h, n) => {
-    for (const room of [0, 1]) {
-      const L = h.items.filter((f) => f.c && FURN[f.k] && !f.i == !room);
+    for (const room of [0, 1, 2, 3, 4, 5, 6]) {
+      const L = h.items.filter((f) => f.c && FURN[f.k] && (f.i || 0) == room);
       if (!L.length) continue;
       const m = new T.Mesh(
         merge(
@@ -248,7 +248,7 @@ function drawFarm(force) {
       );
       m.castShadow = true;
       m.position.set(HOMES[n].x, oy(n, room), HOMES[n].z);
-      m.userData.room = room ? n + 1 : 0;
+      m.userData.room = roomKey(n, room);
       scene.add(m);
       farmM.push(m);
     }
@@ -335,7 +335,7 @@ function cook(k) {
 function eat(k) {
   if (!S.dish[k]) return;
   if (!--S.dish[k]) delete S.dish[k];
-  for (const e of DISH[k][2]) P.fx[e] = Math.max(P.fx[e] || 0, DISH[k][3]);
+  for (const e of DISH[k][2]) P.fx[e] = Math.max(P.fx[e] || 0, DISH[k][3] * (skill('cook') ? 2 : 1));
   hero.sqv = 4;
   P.dance = 1.4;
   puff(V3(P.pos.x, P.pos.y + 1.1, P.pos.z), 26, ['#ff9cc0', '#ffe27a', '#fff'], { s: 2.4, vy: 3 });
@@ -481,7 +481,7 @@ function stepFarm(dt) {
     e.hidden = !L.length;
     e.innerHTML = L.map((k) => `<span>${FXN_[k][0]} ${Math.ceil(P.fx[k])}</span>`).join('');
   }
-  for (const m of farmM) m.visible = m.userData.room == (P.room || 0);
+  for (const m of farmM) m.visible = m.userData.room == roomNow();
   for (const k in P.fx)
     if (P.fx[k] > 0 && !panel && !talk.on && (P.fx[k] -= dt) <= 0) {
       delete P.fx[k];
@@ -529,7 +529,7 @@ function cleanNew(o, f, num, obj) {
     if (!Array.isArray(src)) return;
     for (const i of h.items)
       if (i.k == 'hatake') {
-        const s = src.find((q) => q && q.k == 'hatake' && q.x === i.x && q.z === i.z && !q.i == !i.i);
+        const s = src.find((q) => q && q.k == 'hatake' && q.x === i.x && q.z === i.z && (q.i || 0) == (i.i || 0));
         if (s && Object.prototype.hasOwnProperty.call(CROPS, s.c))
           Object.assign(i, { c: s.c, t: num(s.t, 0, 1e14, Date.now()) }, s.u ? { u: 1 } : {});
       }
@@ -604,6 +604,7 @@ Object.assign(Qs, {
   },
 });
 function onStart(id) {
+  ONS[id]?.();
   if (id == 'farm') {
     for (const h of S.homes) h.own.hatake = (h.own.hatake || 0) + 2;
     toast('「はたけ」を もらった！（おうちに2つずつ）');

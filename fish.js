@@ -2,6 +2,32 @@
 'use strict';
 // 水べごとに1ぴきずつ、まぼろしのヌシ
 const LEG = {
+  l_cloud: [
+    'あまのがわ大エイ',
+    'cloud',
+    'n',
+    '',
+    '',
+    5,
+    [260, 480],
+    '#2f2f7a',
+    '#fff0a8',
+    'ray',
+    '夜の「そらの いずみ」に、星空がうつるとき',
+  ],
+  l_ruin: [
+    'ダンクルオステウス',
+    'ruin',
+    '',
+    '',
+    '',
+    5,
+    [400, 900],
+    '#5f7f8a',
+    '#c4d6cc',
+    'dunk',
+    '地下の みずうみに、恐竜より むかしから',
+  ],
   l_lake: ['千年ニシキ', 'lake', '', '', '', 5, [150, 240], '#ffd98a', '#ff3d2e', 'round', '湖のそこに、千年生きる大ゴイ'],
   l_river: [
     'たきのぼり銀王',
@@ -35,7 +61,7 @@ const LEG = {
 Object.assign(FISH, LEG);
 const isLeg = (k) => k.startsWith('l_');
 const bookCount = () => Object.keys(S.book).filter((k) => !isLeg(k) && !isMyth(k)).length;
-const TANK_LEN = (cm) => clamp(0.42 + cm * 0.0115, 0.42, 4.8); // 画面の中での長さ
+const TANK_LEN = (cm) => clamp(0.42 + cm * 0.0115, 0.42, cm > 500 ? 4.8 + (cm - 500) * 0.003 : 4.8); // 画面の中での長さ
 const SIZES = ['ちいさめ', 'ふつう', 'おおきめ', 'ビッグ！', '王さま級！！'];
 const sizeRank = (u) => (u > 0.95 ? 4 : u > 0.8 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0);
 let rod, line, bob, shade;
@@ -74,17 +100,19 @@ const waterAhead = () => {
   return null;
 };
 const fishPlaces = (x, z, y) =>
-  y
-    ? ['cloud']
-    : nearIsle(x, z, 320)
-      ? ['south', P.biome]
-      : hyp(x, z) < 170
-        ? ['lake']
-        : z > 60 && Math.abs(x - riverX(z)) < 26 && hyp(x, z) < 500
-          ? ['river']
-          : hyp(x + 270, z - 290) < 185
-            ? ['marsh']
-            : ['sea', 'beach'];
+  dimOf(x)
+    ? ['ruin']
+    : y
+      ? ['cloud']
+      : nearIsle(x, z, 320)
+        ? ['south', P.biome]
+        : hyp(x, z) < 170
+          ? ['lake']
+          : z > 60 && Math.abs(x - riverX(z)) < 26 && hyp(x, z) < 500
+            ? ['river']
+            : hyp(x + 270, z - 290) < 185
+              ? ['marsh']
+              : ['sea', 'beach'];
 const okWhen = (time, wea, sea) =>
   (!time || (U.night.value > 0.5 ? time == 'n' : time == 'd')) &&
   (!wea || (wea == 'r') == wet()) &&
@@ -96,7 +124,7 @@ function drawLots(pl) {
     leg = all.find(([k]) => isLeg(k)),
     r = Math.random();
   if (S.fc >= 3) {
-    if (leg && r < Math.min(0.25, 0.025 + S.fn * 0.007)) return leg[0];
+    if (leg && r < Math.min(0.25, 0.025 + S.fn * 0.007) * (skill('fish') ? 1.7 : 1)) return leg[0];
     if (r > 0.92) return 'box';
     if (r > 0.88) return 'boot';
   }
@@ -481,10 +509,16 @@ function stepLand(f, dt, t) {
   const flat = FISH[f.k] ? Math.PI / 2 : 0;
   f.m.rotation.set(hold ? 0 : (1 - j) * 5, P.yaw + flat, hold ? Math.sin(t * 22) * 0.16 * sq + Math.sin(t * 5) * 0.03 : 0);
   f.m.scale.setScalar(hold ? 1 + Math.sin(clamp((f.t - T0) * 4) * Math.PI) * 0.18 : 1);
+  if (f.shake > 0) {
+    f.shake -= dt;
+    Cam.at.y += Math.sin(t * 55) * 0.16 * f.shake;
+    Cam.at.x += Math.cos(t * 47) * 0.12 * f.shake;
+  }
   if (!f.hit2 && hold) {
     f.hit2 = 1;
     hero.sqv = -5 - f.w * 5;
     Snd.play('win');
+    wow(f);
     puff(f.m.position, 26, ['#ffe27a', '#fff', '#ff9cc0', '#8fe6ff'], { s: 5, vy: 3, g: 3, l: 1.2 });
     if (f.leg)
       for (let i = 0; i < 3; i++)
@@ -544,8 +578,8 @@ function prize(f) {
   S.pearls += pay;
   let text = `しんじゅ +${pay + (nw ? 5 : 0)}`;
   if (f.leg && nw) {
-    add('tr' + f.k.slice(1));
-    text += '　「' + FURN['tr' + f.k.slice(1)][0] + '」をもらった！（おうちに1つずつ）';
+    if (FURN['tr' + f.k.slice(1)]) add('tr' + f.k.slice(1));
+    text += !FURN['tr' + f.k.slice(1)] ? '' : '　「' + FURN['tr' + f.k.slice(1)][0] + '」をもらった！（おうちに1つずつ）';
     if (Object.keys(LEG).every((k) => S.book[k])) giveItem('nushi');
   }
   save(1);
@@ -629,7 +663,7 @@ function sizeArt(f, r) {
   s.remove(m);
   h.g.visible = true;
   // 目もり
-  const step = [1, 2, 5, 10, 20, 50, 100].find((v) => (CW - 50) / k / v <= 11) || 100;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200].find((v) => (CW - 50) / k / v <= 11) || 200;
   x.fillStyle = x.strokeStyle = '#5a4326';
   x.font = '700 18px "Zen Maru Gothic",sans-serif';
   x.textAlign = 'center';

@@ -744,7 +744,17 @@ function stepBoat(dt, t) {
 }
 // いまの場所: 0 さくらの島、1 にじの島、2 都、3 雲の王国
 const zone = (p) =>
-  nearCloud(p.x, p.z) && p.y > 90 ? 3 : nearIsle(p.x, p.z, 330) ? 1 : hyp(p.x - CITY.x, p.z - CITY.z) < 220 ? 2 : 0;
+  dimOf(p.x)
+    ? p.x > 0
+      ? 4
+      : 5
+    : nearCloud(p.x, p.z) && p.y > 90
+      ? 3
+      : nearIsle(p.x, p.z, 330)
+        ? 1
+        : hyp(p.x - CITY.x, p.z - CITY.z) < 220
+          ? 2
+          : 0;
 
 function stepSky(dt, t) {
   const on = skyOn();
