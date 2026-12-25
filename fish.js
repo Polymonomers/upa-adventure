@@ -62,8 +62,11 @@ Object.assign(FISH, LEG);
 const isLeg = (k) => k.startsWith('l_');
 const bookCount = () => Object.keys(S.book).filter((k) => !isLeg(k) && !isMyth(k)).length;
 const TANK_LEN = (cm) => clamp(0.42 + cm * 0.0115, 0.42, cm > 500 ? 4.8 + (cm - 500) * 0.003 : 4.8); // 画面の中での長さ
-const SIZES = ['ちいさめ', 'ふつう', 'おおきめ', 'ビッグ！', '王さま級！！'];
-const sizeRank = (u) => (u > 0.95 ? 4 : u > 0.8 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0);
+const SIZES = ['ちいさめ', 'ふつう', 'おおきめ', 'ビッグ！', '王さま級！！', '巨大！！！', '怪獣級！！！！'];
+// 大きさ: ふだんも大小の差を大きく、まれに 図鑑の大きさをこえる 巨大(1)・怪獣級(2)が かかる
+const GIANT = [0.045, 0.008];
+const giantRoll = (r = Math.random()) => (r < GIANT[1] ? 2 : r < GIANT[1] + GIANT[0] ? 1 : 0);
+const sizeRank = (u) => (u > 2 ? 6 : u > 1 ? 5 : u > 0.95 ? 4 : u > 0.8 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0);
 let rod, line, bob, shade;
 function buildRod() {
   rod = mesh(cyl(0.012, 0.03, 2.2, 6).translate(0, 1.1, 0), '#a8754f', [0, -0.25, 0.06], [1.15, 0, 0]);
@@ -135,11 +138,22 @@ function drawLots(pl) {
   return L[W.findIndex((x) => q < x)][0];
 }
 // 魚ごとの性質: 大きさから、重さ・引きの長さ・帯のはばを決める
-function hookOf(k, u = Math.pow(Math.random(), 1.35)) {
+function hookOf(k, u, gi) {
   const F = FISH[k],
-    cm = F ? +(F[6][0] + (F[6][1] - F[6][0]) * u).toFixed(1) : k == 'box' ? 70 : 26,
-    w = F ? clamp(Math.log(cm / 5) / Math.log(60)) : k == 'box' ? 0.75 : 0.1,
-    leg = isLeg(k);
+    leg = isLeg(k),
+    g = F ? (gi ?? (u == null ? giantRoll() : 0)) : 0;
+  u ??= Math.pow(Math.random(), 1.45);
+  let cm = k == 'box' ? 70 : 26;
+  if (F) {
+    const lo = F[6][0] * 0.6,
+      hi = F[6][1] * 1.15,
+      q = Math.random();
+    cm = +(
+      g ? F[6][1] * (leg ? [0, 1.35 + q * 0.35, 1.9 + q * 0.6][g] : [0, 1.7 + q * 1.3, 4 + q * 3][g]) : lo + (hi - lo) * u
+    ).toFixed(1);
+    if (g) u = g + 0.5;
+  }
+  const w = F ? clamp(Math.log(cm / 5) / Math.log(60) + g * 0.18) : k == 'box' ? 0.75 : 0.1;
   return {
     k,
     u,
@@ -148,12 +162,15 @@ function hookOf(k, u = Math.pow(Math.random(), 1.35)) {
     leg,
     dif: F ? F[5] : 1,
     kind: F ? F[9] : k,
-    len: TANK_LEN(cm),
+    g,
+    len: g ? clamp(TANK_LEN(cm) * (1 + g * 0.2), [0, 2.3, 5][g], leg ? 8.5 : 7.5) : TANK_LEN(cm),
+    // 引きあいの せいげん時間（びょう）。大きい魚ほど長い
+    lim: Math.round((lerp(15, 30, w) + (leg ? 10 : 0) + g * 7) * (skill('fish') ? 1.25 : 1)),
     band: F ? 0.19 - w * 0.032 - Math.min(F[5], 4) * 0.005 : 0.19,
     gain: lerp(0.42, 0.19, w) * (leg ? 0.85 : 1),
     loss: lerp(0.12, 0.155, w),
-    wild: leg ? 1 : F ? clamp(w * 0.75 + (F[5] - 1) * 0.12 + u * 0.15) : 0,
-    jumps: leg ? [0.35, 0.6, 0.82] : F && w > 0.55 ? [0.6] : F && u > 0.8 ? [0.55] : [],
+    wild: leg ? 1 : F ? clamp(w * 0.75 + (F[5] - 1) * 0.12 + Math.min(u, 1) * 0.15) : 0,
+    jumps: leg || g == 2 ? [0.35, 0.6, 0.82] : g ? [0.45, 0.75] : F && w > 0.55 ? [0.6] : F && u > 0.8 ? [0.55] : [],
   };
 }
 const itemGeo = (k) =>
@@ -190,11 +207,11 @@ const fmsg = (t, c = '') => {
   if (e.textContent != t) e.textContent = t;
   e.className = c;
 };
-function castRod(e, pick, u) {
+function castRod(e, pick, u, gi) {
   const w = waterAhead();
   if (!w) return;
   mountOff(1);
-  const h = hookOf(pick || drawLots(fishPlaces(...w)), u),
+  const h = hookOf(pick || drawLots(fishPlaces(...w)), u, gi),
     n = (Math.random() * (h.leg ? 3.4 : 2.6)) | 0, // つつくだけで、まだかかっていない回数
     t0 = 1.6 + Math.random() * 1.6;
   P.fish = {
@@ -207,6 +224,7 @@ function castRod(e, pick, u) {
     nib: Array.from({ length: n }, (_, i) => t0 + i * (0.8 + Math.random() * 0.7)),
     hit: t0 + n * 1.2 + 0.7 + Math.random() * 1.4,
     p: 0.36,
+    rl: 0, // 引きあっている時間
     b: 0.3,
     v: 0,
     f: 0.5,
@@ -269,7 +287,7 @@ function fishPress() {
     if (f.t < 0.38) {
       f.p = 0.5;
       say2(f, 'ばっちり！', 'good');
-    } else say2(f, f.leg ? 'ヌシだ！！' : f.w > 0.6 ? 'おもい！' : 'かかった！', '');
+    } else say2(f, f.leg ? 'ヌシだ！！' : f.g ? 'なんだ この 重さは！！' : f.w > 0.6 ? 'おもい！' : 'かかった！', '');
     Snd.play('dbl');
   }
 }
@@ -333,13 +351,17 @@ function stepFish(dt, t) {
       f.told = 1;
       const T_ = f.leg
         ? 'ヌシの けはいがする……！'
-        : f.k == 'box'
-          ? 'なにか 光っている……？'
-          : ['ちいさな かげ', 'ふつうの かげ', '大きな かげ！', 'とても大きな かげ！！'][
-              f.len < 0.6 ? 0 : f.len < 1 ? 1 : f.len < 1.9 ? 2 : 3
-            ];
-      fmsg(T_, f.leg ? 'leg' : '');
-      if (f.leg) Snd.note(98, 0, 1.2, 0.12, 'triangle', 73);
+        : f.g
+          ? f.g > 1
+            ? '……！？ とほうもない かげが……！！'
+            : 'み、みたことのない 大きさの かげ……！'
+          : f.k == 'box'
+            ? 'なにか 光っている……？'
+            : ['ちいさな かげ', 'ふつうの かげ', '大きな かげ！', 'とても大きな かげ！！'][
+                f.len < 0.6 ? 0 : f.len < 1 ? 1 : f.len < 1.9 ? 2 : 3
+              ];
+      fmsg(T_, f.leg || f.g ? 'leg' : '');
+      if (f.leg || f.g) Snd.note(98, 0, 1.2, 0.12, 'triangle', 73);
     }
     if (f.nib.length && f.t > f.nib[0]) {
       f.nib.shift();
@@ -364,7 +386,14 @@ function stepFish(dt, t) {
     sy = shade.rotation.y;
     if (f.t > (f.leg ? 0.95 : 1.2)) return lose('にげられちゃった……');
   } else {
-    // 引きあい。大きい魚ほど、あばれて、長くねばる
+    // 引きあい。大きい魚ほど、あばれて、長くねばる。時間をかけすぎると、はりが はずれて にげる
+    f.rl += dt;
+    const left = 1 - f.rl / f.lim;
+    $('#fleft i').style.width = clamp(left) * 100 + '%';
+    $('#fleft').className = left < 0.3 ? 'few' : '';
+    if (left < 0.3 && !f.hurry) (f.hurry = 1), say2(f, 'にげられそう！ いそいで！', 'bad'), Snd.play('no');
+    if (left <= 0)
+      return lose(f.leg ? '時間ぎれ……。ヌシは 糸をふりきって にげてしまった！' : '時間を かけすぎて、にげられちゃった……');
     f.mt -= dt;
     if (f.mt <= 0)
       if (f.mood == 'calm' && Math.random() < f.wild) {
@@ -520,8 +549,8 @@ function stepLand(f, dt, t) {
     Snd.play('win');
     wow(f);
     puff(f.m.position, 26, ['#ffe27a', '#fff', '#ff9cc0', '#8fe6ff'], { s: 5, vy: 3, g: 3, l: 1.2 });
-    if (f.leg)
-      for (let i = 0; i < 3; i++)
+    if (f.leg || f.g)
+      for (let i = 0; i < 3 + f.g * 2; i++)
         setTimeout(() => P.fish == f && puff(f.m.position, 40, ['#ffd84d', '#fff6c9'], { s: 9, vy: 4, g: 3, l: 1.6 }), i * 350);
   }
   if (Math.random() < dt * (f.leg ? 30 : 10))
@@ -572,11 +601,17 @@ function prize(f) {
   }
   const old = S.book[f.k] || 0,
     rk = sizeRank(f.u),
-    pay = f.leg ? 120 : Math.round(f.dif * 3 * (1 + rk * 0.35)),
+    // しんじゅ: 大きさの段階と、じっさいの長さの両方で ふえる
+    base = f.leg ? 300 : f.dif * 3,
+    pay = Math.round(
+      f.leg
+        ? base + f.cm * 0.8 + rk * 60 + [0, 300, 1000][f.g]
+        : base * [1, 1.5, 2.5, 4.5, 8, 16, 40][rk] + Math.max(0, f.cm - 50) * 0.6 + [0, 80, 500][f.g],
+    ),
     nw = register(f.k, f.cm);
   S.bag.sakana = Math.min(99, have('sakana') + (f.cm > 60 ? 2 : 1));
   S.pearls += pay;
-  let text = `しんじゅ +${pay + (nw ? 5 : 0)}`;
+  let text = `しんじゅ +${pay + (nw ? 5 : 0)}${rk > 2 || f.cm > 100 ? `（うち 大物ボーナス ${pay - base}）` : ''}`;
   if (f.leg && nw) {
     if (FURN['tr' + f.k.slice(1)]) add('tr' + f.k.slice(1));
     text += !FURN['tr' + f.k.slice(1)] ? '' : '　「' + FURN['tr' + f.k.slice(1)][0] + '」をもらった！（おうちに1つずつ）';
@@ -586,11 +621,15 @@ function prize(f) {
   return {
     lead: f.leg
       ? 'まぼろしのヌシを つりあげた！！'
-      : nw
-        ? 'あたらしい魚！ ずかんに のったよ'
-        : f.cm > old
-          ? 'じこさいこう記録！'
-          : 'つれた！',
+      : f.g > 1
+        ? 'か、怪獣みたいな 大きさだ！！！！'
+        : f.g
+          ? 'とんでもない 大物だ！！！'
+          : nw
+            ? 'あたらしい魚！ ずかんに のったよ'
+            : f.cm > old
+              ? 'じこさいこう記録！'
+              : 'つれた！',
     name: FISH[f.k][0],
     cm: f.cm,
     old,
@@ -601,7 +640,7 @@ function prize(f) {
 function showCard(f) {
   const g = f.get,
     e = $('#fcard');
-  e.classList.toggle('leg', f.leg);
+  e.classList.toggle('leg', f.leg || f.g > 0);
   $('#fc1').textContent = g.lead;
   $('#fc2').textContent = g.name;
   $('#fc3').hidden = $('#fcv').hidden = g.cm == null;

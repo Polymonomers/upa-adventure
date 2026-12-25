@@ -255,10 +255,10 @@ const WOW = {
   dunkle: 'ガブッ！！ かせき魚だーーっ！！',
 };
 function wow(f) {
-  if (!WOW[f.k]) return;
+  if (!WOW[f.k] && !f.g) return;
   fmsg('');
   $('#toast').innerHTML = '';
-  toast(WOW[f.k]);
+  toast(f.g ? (f.g > 1 ? `な、なにこれーー！！ ${f.cm}cm の ${FISH[f.k][0]}！？` : `でっっっかい！！ ${f.cm}cm！`) : WOW[f.k]);
   f.shake = 1.1;
   Snd.note(70, 0, 0.9, 0.3, 'sawtooth', 36);
   Snd.note(140, 0.02, 0.5, 0.12, 'square', 50);

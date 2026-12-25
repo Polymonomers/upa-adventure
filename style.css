@@ -414,3 +414,12 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 #sgb .btn:disabled { opacity: .45; }
 @media (max-width: 600px) { #sgt { gap: 9px; padding: 7px 14px; font-size: 12px; } #sgt > b { font-size: 20px; } #sgt span b { font-size: 16px; } #sgm.big { font-size: 24px; } #sgb .btn { min-width: 0; flex: 1; font-size: 16px; padding-inline: 8px; } }
 #sgt .few b { color: #ff9aa8; }
+#fleft { position: absolute; left: 0; bottom: calc(100% + 8px); width: 82px; text-align: center; }
+#fleft small { display: block; font-size: 12px; font-weight: 900; color: #fff; -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
+#fleft b { display: block; height: 14px; border: 3px solid #fff; border-radius: 9px; background: #0b4f5ccc; overflow: hidden; }
+#fleft i { display: block; height: 100%; background: #7fe08a; }
+#fleft.few i { background: #ff5a5a; }
+#fleft.few b { animation: shake .12s infinite; }
+#fish:not([data-st=reel]) #fleft { visibility: hidden; }
+#fc3 .r5 { background: #8a4fe0; color: #fff; }
+#fc3 .r6 { background: linear-gradient(90deg, #ff5f8a, #ffb02e, #3fbf7a, #3f9be0, #a05fe0); color: #fff; }
