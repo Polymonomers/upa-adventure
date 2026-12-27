@@ -1635,7 +1635,7 @@ function sgArrive() {
     ),
     bad = () => Snd.play('no'),
     say_ = (t, g) => (sgMsg(t, 1), g ? good() : bad());
-  if (m.t == 'plus') say_(`しんじゅ +${m.v}！`, 1);
+  if (m.t == 'plus') say_(`しんじゅ +${m.v}`, 1);
   else if (m.t == 'big') say_(`大あたり！ +${m.v}！！`, 1), Snd.play('win');
   else if (m.t == 'minus') say_(`しんじゅ ${gain || 0}……`);
   else if (m.t == 'half') say_('もうけが はんぶんに……');
@@ -1647,7 +1647,7 @@ function sgArrive() {
   else if (m.t == 'go') say_(`${m.v}マス すすむ！`, 1);
   else if (m.t == 'back') say_(`${m.v}マス もどる……`);
   else if (m.t == 'luck') {
-    if (s.luck == 'plus') say_(`？ は…… しんじゅ +${s.lv}！`, 1);
+    if (s.luck == 'plus') say_(`？ は…… しんじゅ +${s.lv}`, 1);
     else if (s.luck == 'roll') say_('？ は…… さいころ +1回！', 1);
     else if (s.luck == 'charm') say_('？ は…… おまもり！', 1);
     else say_(`？ は…… しんじゅ ${gain || 0}`);

@@ -909,7 +909,7 @@ const ITEMS = {
     },
   },
   t_petal: { n: 'さくらのかおり', s: 'trail', price: 50, trail: ['#ff9cc0', '#ffd9e6'] },
-  t_star: { n: 'ほしくずのしっぽ', s: 'trail', trail: ['#ffe27a', '#fff8d0'] },
+  t_star: { n: 'ひかりの こなつぶ', s: 'trail', trail: ['#ffe27a', '#fff8d0'] },
   t_bub: { n: 'あわあわ', s: 'trail', price: 50, trail: ['#8be8ff', '#e6fcff'] },
   t_rain: { n: 'にじのあしあと', s: 'trail', trail: ['#ff6d8f', '#ffcf4d', '#6fe08a', '#5fb7ff', '#b98aff'] },
   ...Object.fromEntries(Object.entries(SKINS).map(([k, v]) => [k, { n: v.n, s: 'skin' }])),

@@ -775,10 +775,10 @@ function stepSky(dt, t) {
       if (!m.q.visible) continue;
       const q = m.q.position,
         fl = { kujira: 1, fuji: 0.35, ryu: 0.25 }[m.f] || 0;
-      q.y = m.y + fl + Math.abs(Math.sin(t * 1.4 + q.x)) * 0.18;
+      q.y = m.y + fl + Math.abs(Math.sin(U.time.value * 1.4 + q.x)) * 0.18;
       const w = Math.atan2(P.pos.x - q.x, P.pos.z - q.z);
-      m.q.rotation.y += (((w - m.q.rotation.y + Math.PI * 5) % TAU) - Math.PI) * Math.min(1, dt * 2);
-      flap(m, t, m.f == 'kujira' ? 1.6 : 4);
+      m.q.rotation.y += (((w - m.q.rotation.y + Math.PI * 5) % TAU) - Math.PI) * Math.min(1, (frozen() ? 0 : dt) * 2);
+      flap(m, U.time.value, m.f == 'kujira' ? 1.6 : 4);
     }
   if (P.biome == 'cloud' && P.ground) P.sky = 1;
   else if (P.ride || !nearCloud(P.pos.x, P.pos.z, 230)) P.sky = 0;

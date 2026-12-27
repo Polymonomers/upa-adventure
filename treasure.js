@@ -229,25 +229,89 @@ function dig() {
   save(1);
   popup({ lead: '宝を ほりあてた！', title: `${n + 1}こめの宝`, text, btn: 'やったね' });
 }
+// ツチノコが かぎつけた宝へ、足もとから流れる矢印と、宝の場所の光
+let scent = null;
+const ARN = 9;
+function stepScent(t) {
+  const on = P.mt?.d.nose && S.tre.c && !P.room && !P.ride && !dimOf(P.pos.x) && P.biome != 'cloud',
+    d = on ? treDist() : 0;
+  if (!on) return void (scent && (scent.visible = false));
+  if (!scent) {
+    const s = new T.Shape(
+      [
+        [0, 0.9],
+        [0.8, -0.1],
+        [0.8, -0.65],
+        [0, 0.25],
+        [-0.8, -0.65],
+        [-0.8, -0.1],
+      ].map((q) => new T.Vector2(...q)),
+    );
+    const ge = new T.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }).rotateX(Math.PI / 2);
+    scent = new T.Group();
+    for (let i = 0; i < ARN; i++) {
+      const m = new T.Mesh(ge, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false }));
+      m.rotation.order = 'YXZ';
+      scent.add(m);
+    }
+    const mt = () =>
+      new T.MeshBasicMaterial({ color: '#ffd23e', transparent: true, depthWrite: false, side: T.DoubleSide, fog: false });
+    scent.add(
+      new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 40, 28, 1, true).translate(0, 20, 0), mt()),
+      new T.Mesh(new T.RingGeometry(1.5, 2.1, 40).rotateX(-Math.PI / 2), mt()),
+    );
+    scene.add(scent);
+  }
+  scent.visible = true;
+  const [x, z] = S.tre.c,
+    p = P.pos,
+    yaw = Math.atan2(x - p.x, z - p.z),
+    sx = Math.sin(yaw),
+    sz = Math.cos(yaw),
+    H = (a, b) => Math.max(0, ground(a, b, p.y + 4)) + 0.45,
+    near_ = clamp(1 - d / 120, 0, 1), // 近いほど、赤く 速く
+    c = new T.Color('#ffd23e').lerp(new T.Color('#ff4f7d'), near_),
+    f = (t * (0.5 + near_ * 0.9)) % 1;
+  scent.children.forEach((m, i) => {
+    if (i < ARN) {
+      const q = 3.4 + (i + f) * 2.3,
+        k = Math.min(1, (i + f) * 0.8, (ARN - i - f) * 0.45);
+      m.visible = q < d - 1.5;
+      if (!m.visible) return;
+      const a = p.x + sx * q,
+        b = p.z + sz * q;
+      m.position.set(a, H(a, b), b);
+      m.rotation.set(-Math.atan2(H(a + sx * 0.7, b + sz * 0.7) - H(a - sx * 0.7, b - sz * 0.7), 1.4), yaw, 0);
+      m.scale.setScalar(0.75 + 0.35 * k);
+      m.material.color.copy(c);
+      m.material.opacity = 0.95 * k;
+    } else {
+      m.visible = d < 60;
+      m.position.set(x, H(x, z) - 0.2, z);
+      m.material.opacity = i == ARN ? 0.2 + 0.08 * Math.sin(t * 4) : 0.8;
+      if (i > ARN) m.scale.setScalar(1 + 0.15 * Math.sin(t * 5));
+    }
+  });
+}
 function stepTreasure(dt, t) {
+  stepScent(t);
   digT = Math.max(0, digT - dt);
   if (bottle) {
-    bottle.rotation.z = Math.sin(t * 1.6) * 0.15;
+    bottle.rotation.z = Math.sin(U.time.value * 1.6) * 0.15;
     if (S.tre.c || hyp(bottle.position.x - P.pos.x, bottle.position.z - P.pos.z) > 110) dropBottle();
     return;
   }
   if (S.tre.c) {
     // ツチノコは、宝のにおいがわかる
-    if (P.mt?.d.nose && (P.sniff = (P.sniff || 0) - dt) <= 0) {
-      P.sniff = treDist() < 45 ? 5 : 9;
-      const [x, z] = S.tre.c;
+    if (P.mt?.d.nose && !dimOf(P.pos.x) && (P.sniff = (P.sniff || 0) - dt) <= 0) {
+      const d = treDist();
+      P.sniff = d < 60 ? 8 : 25;
       toast(
-        treDist() < 4
-          ? 'くんくん… ここだ！'
-          : 'くんくん… ' +
-              DIR8[Math.round(((Math.atan2(x - P.pos.x, z - P.pos.z) + TAU) % TAU) / (Math.PI / 4)) % 8] +
-              'から においがする' +
-              (treDist() > 45 ? `（あと ${Math.round(treDist() / 10) * 10}mくらい）` : ''),
+        d < 4
+          ? 'くんくん… ここだ！ ほってみよう'
+          : d < 60
+            ? 'くんくん… ちかいよ！ 光の はしらを さがそう'
+            : 'くんくん… やじるしの ほうに 宝の におい！',
       );
     }
     return;

@@ -347,7 +347,7 @@ function bgmKey() {
   if (sg) return { 10: 'village', 100: 'city', 1000: 'race' }[sg.fee];
   if (P.ride?.bal) return 'sky';
   if (P.ride?.aq) return 'city';
-  if (P.ride?.bye || G.mini?.id == 't9' || (P.biome == 'past' && (st('t8') == 1 || gone()))) return 'wakare';
+  if (P.ride?.bye || G.mini?.id == 't9' || (inPast6() && (st('w5') == 1 || st('t8') == 1 || gone()))) return 'wakare';
   if (G.fes) return 'matsuri';
   if (P.room) return 'home';
   const b = P.biome;
@@ -357,6 +357,7 @@ function bgmKey() {
   }
   if (S.make && inTown(P.pos.x, P.pos.z, 64)) return S.town.song || 'town';
   if (b == 'meadow' && hyp(P.pos.x - VILLAGE.x, P.pos.z - VILLAGE.z) < 62) return 'village';
+  if (OLDB.includes(b)) return 'mukasi';
   return { sea: 'beach', beach: 'beach', lake: 'lake' }[b] || (THEMES[b] ? b : 'meadow');
 }
 let bgmT = 0;

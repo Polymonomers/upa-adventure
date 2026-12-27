@@ -577,7 +577,7 @@ function spawnMyth(k, x, z) {
     q = new T.Group(),
     glow = M_('#ffffff', {
       v: 1,
-      e: f == 'kujira' || f == 'kyubi' || f == 'nuru' ? 0.3 : 0.14,
+      e: f == 'uro' ? 0.03 : f == 'kujira' || f == 'kyubi' || f == 'nuru' ? 0.3 : 0.14,
       ec: f == 'fuji' ? '#ff7a2a' : f == 'kujira' || f == 'nuru' ? '#5a6ad0' : '#fff0f8',
     }),
     m = new T.Mesh(merge(FORMS[f](k, MYTH[k][6], MYTH[k][7])), glow),
@@ -593,7 +593,8 @@ function spawnMyth(k, x, z) {
       q.add(c);
       w.push(c);
     }
-  q.scale.setScalar(f == 'kujira' || f == 'nuru' || f == 'gaia' ? 1.5 : f == 'tsuchi' ? 1.2 : 1.35);
+  if (f == 'uro') q.add(uroPor(0.85), uroHands());
+  q.scale.setScalar(f == 'uro' ? 1.9 : f == 'kujira' || f == 'nuru' || f == 'gaia' ? 1.5 : f == 'tsuchi' ? 1.2 : 1.35);
   g.add(q);
   place(g, x, height(x, z), z, Math.random() * TAU);
   const b = new T.Mesh(beamG, beamM);
@@ -626,7 +627,7 @@ function stepMyth(dt, t) {
     if ((mythT -= dt * (fxOn('friend') ? 2.5 : 1)) > 0) return;
     mythT = 15;
     if (P.room || P.ride || P.mt || P.fish || bs || ta || race || placing || tidy || talk.on || panel || shoot || G.mini) return;
-    const L = Object.keys(MYTH).filter(mythPlace);
+    const L = Object.keys(MYTH).filter((k) => k != 'x_toki' && mythPlace(k));
     if (!L.length) return;
     // 会えない時間が長いほど、出やすくなる。もう会った子は少しめずらしい
     const k = L[0];
@@ -708,7 +709,7 @@ function stepMyth(dt, t) {
     p.x = x;
     p.z = z;
   } else y.a += 1.5;
-  const fl = { kujira: 0.9, fuji: 0.35, ryu: 0.25 }[y.f];
+  const fl = { kujira: 0.9, fuji: 0.35, ryu: 0.25, uro: 0.2 }[y.f];
   p.y = lerp(p.y, height(p.x, p.z), 1 - Math.exp(-dt * 10));
   y.q.position.y = fl ? fl + Math.sin(t * 1.7) * 0.16 : v ? Math.abs(Math.sin(t * (v > 5 ? 11 : 6))) * (v > 5 ? 0.3 : 0.07) : 0;
   y.q.rotation.x = v > 5 && !fl ? Math.sin(t * 11) * 0.08 : 0;
@@ -730,7 +731,7 @@ function mythBar(y) {
   const p = y.g.position,
     d = hyp(p.x - P.pos.x, p.z - P.pos.z),
     e = $('#mbar'),
-    q = V3(p.x, p.y + ({ kujira: 3.6, tsuchi: 1.6 }[y.f] || 2.9), p.z).project(cam);
+    q = V3(p.x, p.y + ({ kujira: 3.6, tsuchi: 1.6, uro: 4 }[y.f] || 2.9), p.z).project(cam);
   e.hidden = d > 14 || y.under || q.z > 1 || y.st != 'wild' || !!panel || talk.on;
   if (!e.hidden) {
     e.style.transform = `translate(${clamp((q.x * 0.5 + 0.5) * VW, 70, VW - 70)}px, ${clamp((0.5 - q.y * 0.5) * VH, 70, VH - 90)}px) translate(-50%, -100%)`;

@@ -61,7 +61,7 @@ function clean(o) {
   cleanChest(f, o, obj);
   f.way = { 0: 1, ...flags(o.way) };
   if (Array.isArray(o.pos) && o.pos.length == 3 && o.pos.every((v) => typeof v == 'number' && isFinite(v)))
-    f.pos = [clamp(o.pos[0], -3150, 9200), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
+    f.pos = [clamp(o.pos[0], -3150, 18150), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
   if (Object.keys(f.q).includes(o.track)) f.track = o.track;
   cleanMore(o, f, num, obj);
   const c = obj(o.set);
@@ -813,6 +813,7 @@ function buildParticles() {
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(FXN * 3), 3));
   g.setAttribute('col', new T.BufferAttribute(new Float32Array(FXN * 4), 4));
   g.setAttribute('sz', new T.BufferAttribute(new Float32Array(FXN), 1));
+  g.setAttribute('sh', new T.BufferAttribute(new Float32Array(FXN), 1));
   fx = new T.Points(
     g,
     new T.ShaderMaterial({
@@ -820,9 +821,21 @@ function buildParticles() {
       depthWrite: false,
       uniforms: { h: { value: 800 } },
       vertexShader:
-        'attribute vec4 col;attribute float sz;varying vec4 c;uniform float h;void main(){c=col;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=sz*h/max(-p.z,.1);gl_Position=projectionMatrix*p;}',
-      fragmentShader:
-        'varying vec4 c;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.32,d)*c.a;if(a<.02)discard;gl_FragColor=vec4(c.rgb*(1.+smoothstep(.3,0.,d)*.6),a);}',
+        'attribute vec4 col;attribute float sz,sh;varying vec4 c;varying float k,w;uniform float h;void main(){c=col;k=floor(sh+.001);w=(sh-k)*6.283;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=sz*h/max(-p.z,.1);gl_Position=projectionMatrix*p;}',
+      fragmentShader: `varying vec4 c;varying float k,w;
+void main(){vec2 p=gl_PointCoord-.5;p.y=-p.y;float d=length(p),a,g=smoothstep(.3,0.,d)*.6;
+if(k<.5){a=smoothstep(.5,.32,d);}else{
+float r=k<1.5||(k>2.5&&k<3.5)||(k>5.5&&k<6.5)?w:k<2.5||k>6.5?sin(w)*.35:0.;p=mat2(cos(r),-sin(r),sin(r),cos(r))*p;vec2 q=abs(p);
+if(k<1.5){float b=atan(p.x,p.y);b=abs(mod(b+.6283,1.2566)-.6283);vec2 u=length(p)*vec2(cos(b),sin(b));vec2 A=vec2(.49,0.),B=.25*vec2(.809,.588);float e=dot(u-A,normalize(vec2(B.y,A.x-B.x)));a=smoothstep(.015,-.02,e);g=smoothstep(-.02,-.16,e)*.55;}
+else if(k<2.5){vec2 u=p*2.35;u.y-=.12;float e=length(vec2(u.x,u.y*1.12-.62*sqrt(abs(u.x))+.1));a=smoothstep(1.,.9,e);g=smoothstep(.85,.2,e)*.35+smoothstep(.13,.03,length(p-vec2(-.17,.17)))*.9;}
+else if(k<3.5){float e=q.x-.26*(.5+p.y)*(1.55-1.7*(p.y+.5)*.55);a=smoothstep(.03,-.02,e)*smoothstep(.5,.46,abs(p.y))*smoothstep(-.01,.03,length(vec2(p.x*1.6,p.y-.5))-.13);g=smoothstep(.3,-.5,p.y)*.35;}
+else if(k<4.5){float e=sqrt(q.x)+sqrt(q.y);a=smoothstep(.72,.58,e);g=smoothstep(.55,.2,e);}
+else if(k<5.5){a=smoothstep(.49,.45,d)*mix(.22,1.,smoothstep(.34,.43,d))+smoothstep(.1,.04,length(p-vec2(-.16,.17)));g=.35;}
+else if(k<6.5){float e=max(length(p-vec2(.3,0.)),length(p+vec2(.3,0.)))-.56;a=smoothstep(.0,-.04,e);g=-smoothstep(.03,.0,q.x)*.3+.15;}
+else if(k<7.5){float e=length(p*vec2(1.5,1.));a=smoothstep(.49,.45,e);g=smoothstep(.37,.4,e)*.5-step(max(q.x,q.y),.1)*.45;}
+else{float e=min(min(length(p-vec2(-.2,-.08))-.2,length(p-vec2(.21,-.09))-.19),length(p-vec2(0.,.06))-.26);a=smoothstep(.02,-.05,e);g=smoothstep(-.2,.3,p.y)*.3;}
+}
+a=clamp(a,0.,1.)*c.a;if(a<.02)discard;gl_FragColor=vec4(c.rgb*(1.+g),a);}`,
     }),
   );
   fx.frustumCulled = false;
@@ -858,11 +871,12 @@ function buildParticles() {
         dens: { value: 1 },
         oval: { value: 0 },
         line: { value: 0 },
+        fz: { value: 0 },
       },
       vertexShader:
-        'attribute float sd;uniform float t,h,size,tw,sway,dens;uniform vec3 c,vel;varying float a,s;void main(){s=sd;vec3 B=vec3(38.,18.,38.);vec3 o=position*B+vel*t*(.6+sd*.8);o.xz+=sway*vec2(sin(t*.9+sd*40.),cos(t*.7+sd*55.));o.y+=sway*.3*sin(t*1.3+sd*70.);vec3 w=mod(o-c+B*.5,B)-B*.5+c;vec4 p=viewMatrix*vec4(w,1.);float d=-p.z;a=smoothstep(.6,2.,d)*smoothstep(20.,13.,length(w.xz-c.xz))*step(sd,dens)*mix(1.,pow(.5+.5*sin(t*2.2+sd*90.),2.),tw);gl_PointSize=size*(.6+sd*.8)*h/max(d,.1);gl_Position=projectionMatrix*p;}',
+        'attribute float sd;uniform float t,h,size,tw,sway,dens,fz;uniform vec3 c,vel;varying float a,s;void main(){s=sd;vec3 B=vec3(38.,18.,38.);vec3 o=position*B+vel*t*(.6+sd*.8);o.xz+=sway*vec2(sin(t*.9+sd*40.),cos(t*.7+sd*55.));o.y+=sway*.3*sin(t*1.3+sd*70.);vec3 w=mod(o-c+B*.5,B)-B*.5+c;vec4 p=viewMatrix*vec4(w,1.);float d=-p.z;a=smoothstep(.6,2.,d)*smoothstep(20.,13.,length(w.xz-c.xz))*step(sd,dens)*mix(1.,pow(.5+.5*sin(t*2.2+sd*90.),2.),tw);gl_PointSize=size*(1.+fz*.8)*(.6+sd*.8)*h/max(d,.1);gl_Position=projectionMatrix*p;}',
       fragmentShader:
-        'uniform vec3 col,col2;uniform float al,oval,t,line;varying float a,s;void main(){vec2 p=gl_PointCoord-.5;if(line>.5){float r=smoothstep(.022,.006,abs(p.x+p.y*.07))*smoothstep(.5,.1,abs(p.y));gl_FragColor=vec4(col,r*a*al);return;}float an=s*50.+t*(s+.4)*1.5;p=mat2(cos(an),-sin(an),sin(an),cos(an))*p;p.y*=1.+oval*(.8+.7*sin(t*2.+s*30.));float v=smoothstep(.5,mix(.1,.4,oval),length(p));gl_FragColor=vec4(mix(col,col2,s),v*a*al);}',
+        'uniform vec3 col,col2;uniform float al,oval,t,line,fz;varying float a,s;void main(){vec2 p=gl_PointCoord-.5;if(line>.5&&fz>.5){float w=mix(.012,.07,smoothstep(-.3,.1,p.y));float r=p.y<.1?step(-.3,p.y)*(1.-smoothstep(w*.55,w,abs(p.x))):smoothstep(.07,.05,length(vec2(p.x,p.y-.1)));float g=smoothstep(.03,.01,length(p-vec2(-.02,.08)));gl_FragColor=vec4(mix(vec3(.55,.8,1.),vec3(1.),g),r*a*.85);return;}if(line>.5){float r=smoothstep(.022,.006,abs(p.x+p.y*.07))*smoothstep(.5,.1,abs(p.y));gl_FragColor=vec4(col,r*a*al);return;}float an=s*50.+t*(s+.4)*1.5;p=mat2(cos(an),-sin(an),sin(an),cos(an))*p;p.y*=1.+oval*(.8+.7*sin(t*2.+s*30.));float v=smoothstep(.5,mix(.1,.4,oval),length(p));gl_FragColor=vec4(mix(col,col2,s),v*a*al);}',
     }),
   );
   amb.frustumCulled = false;
@@ -882,6 +896,7 @@ function puff(p, n, cols, o = {}) {
     e.vz = Math.sin(a) * s;
     e.vy = (o.vy ?? 2) * (0.5 + Math.random());
     e.g = o.g ?? 4;
+    e.sh = (o.sh || 0) + (o.sh ? Math.random() * 0.98 : 0);
     e.sz = (o.sz ?? 0.18) * (0.7 + Math.random() * 0.7);
     e.c = C(cols[(Math.random() * cols.length) | 0]);
   }
@@ -889,7 +904,9 @@ function puff(p, n, cols, o = {}) {
 function stepFx(dt) {
   const p = fx.geometry.attributes.position,
     c = fx.geometry.attributes.col,
-    s = fx.geometry.attributes.sz;
+    s = fx.geometry.attributes.sz,
+    sh = fx.geometry.attributes.sh;
+  sh.needsUpdate = true;
   fxl.forEach((e, i) => {
     if (e.l > 0) {
       e.l -= dt;
@@ -900,6 +917,7 @@ function stepFx(dt) {
       e.vx *= 0.97;
       e.vz *= 0.97;
       p.setXYZ(i, e.x, e.y, e.z);
+      sh.setX(i, e.sh || 0);
       const a = clamp((e.l / e.L) * 2);
       c.setXYZW(i, e.c.r, e.c.g, e.c.b, a);
       s.setX(i, e.sz);
@@ -923,6 +941,7 @@ let ambK = '';
 function stepAmb(dt, k) {
   const u = amb.material.uniforms;
   u.c.value.copy(cam.position);
+  u.fz.value = frozen(); // とまった雨つぶは、しずくの形で見せる
   if (k != ambK) {
     u.al.value -= dt * 1.5;
     if (u.al.value <= 0) {
@@ -1024,7 +1043,7 @@ const _m = new T.Matrix4(),
   _s1 = V3(1, 1, 1),
   _s2 = V3(),
   _v = V3();
-function stepLife(t) {
+function stepLife(t, fz) {
   fish.visible = P.pos.y < 14;
   if (fish.visible) {
     fish.d.forEach((f, i) => {
@@ -1254,6 +1273,7 @@ function stepQuests(dt, t) {
     }
     L.objs.forEach((o, i) => {
       if (!o) return;
+      const t = U.time.value; // 時をとめると、おとしものも とまる
       o.position.y = o.userData.y + Math.sin(t * 2 + i) * 0.14;
       o.rotation.y = t * 1.2 + i;
       if (q.o == 'fly') {
@@ -1276,9 +1296,17 @@ function target() {
   const d0 = dimOf(P.pos.x);
   if (d0 != dimOf(g.p.x)) {
     const d1 = dimOf(g.p.x);
+    const f7 = ferry7(g, d0, d1);
+    if (f7) return f7;
+    if (TK('w7') && g.id == 'w8' && (d0 == 'old' || !d0) && (d1 == 'old' || !d1)) {
+      const x = g.p.x + (d1 ? -OX : OX);
+      return { ...g, p: V3(x, height(x, g.p.z), g.p.z), y: 3, ferry: d1 ? '千年まえの この場所' : '現代の この場所' };
+    }
     if (d0 == 'maze') return null;
+    if (d0 == 'old') return { ...g, p: OL(...OGATE), y: 5, ferry: '都の門' };
+    if (d0 == 'past' && d1 == 'old') return { ...g, p: PA(...CEXIT), y: 5, ferry: '島への 門' };
     if (d0 == 'past') return { ...g, p: PA(...GATE0), y: 5, ferry: '時の門' };
-    if (d1 == 'past' && d0 == 'ruin') return { ...g, p: RU(...GATE0), y: 5, ferry: '時の門' };
+    if (isPast(g.p.x) && d0 == 'ruin') return { ...g, p: RU(...GATE0), y: 5, ferry: '時の門' };
     return { ...g, p: npcs[d0 == 'ruin' ? 'doril2' : d0 ? 'doril3' : 'doril'].g.position, y: 2.6, ferry: 'もぐらの ドリル博士' };
   }
   if (d0) return g;
@@ -1434,6 +1462,7 @@ function talkTo(k) {
   if (ac) {
     const q = Qs[ac];
     S.track = ac;
+    if (ac == 'h10' || ac == 'h11') return say(d.n, [tourWord()], hud);
     if (q.race)
       return say(d.n, q.again, [
         ['スタート！', () => startRace(ac)],
@@ -1557,6 +1586,7 @@ function findNear() {
     D = (x, y, z) => hyp(x - P.pos.x, (y - P.pos.y) * 0.7, z - P.pos.z);
   for (const k in npcs) {
     if (NPCS[k].show && !NPCS[k].show()) continue;
+    if (k == 'uru' && uruDo?.st == 'with' && !Object.keys(Qs).some((i) => who(Qs[i]) == k && ready(i))) continue; // 旅のとちゅうは、ほうこくだけ
     const g = npcs[k].g.position;
     c(D(g.x, g.y, g.z), NPCS[k].n + 'と話す', () => talkTo(k));
   }
@@ -1589,7 +1619,16 @@ function findNear() {
 function stepPlayer(dt, t) {
   if (P.ride) return stepRide(dt, t);
   const busy =
-    talk.on || !G.playing || !$('#get').hidden || P.fish || shoot || dressing() || panel == 'home' || placing || G.mini?.hold;
+    talk.on ||
+    !G.playing ||
+    !$('#get').hidden ||
+    P.fish ||
+    shoot ||
+    dressing() ||
+    panel == 'home' ||
+    placing ||
+    G.mini?.hold ||
+    G.sky6;
   let ix = 0,
     iy = 0;
   if (!busy) {
@@ -1690,7 +1729,7 @@ function stepPlayer(dt, t) {
       puff(p, 7, ['#fff', '#e9e2cf'], { s: 1.6, vy: 0.8 });
     } else if (
       want &&
-      (S.abil.dbl || P.mt?.d.n) &&
+      (P.mt ? P.mt.d.n : S.abil.dbl) && // でんせつは 1回だけ（九尾は 9回）
       !P.mt?.d.fly &&
       P.jumps < (P.mt?.d.n || (S.abil.cjump ? 3 : 2)) &&
       P.air > 0.13
@@ -1703,8 +1742,8 @@ function stepPlayer(dt, t) {
       Snd.play('dbl');
       puff(p, 14, P.mt?.d.n ? ['#ffb14a', '#ff6a5a', '#fff0b8'] : ['#8be8ff', '#fff'], { s: 2.4, vy: 0.5, y: 0.2 });
     }
-    v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * (bio == 'moon' ? 0.36 : 1) * dt;
-    if (S.abil.glide && hold && v.y < 0 && !P.ground && P.air > 0.2) {
+    v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * (bio == 'moon' ? 0.36 : zeroG() ? 0.11 : 1) * dt;
+    if (S.abil.glide && !P.mt && hold && v.y < 0 && !P.ground && P.air > 0.2) {
       P.glide = true;
       v.y = Math.max(v.y, fxOn('glide') ? -1 : -1.7);
     }
@@ -1715,7 +1754,7 @@ function stepPlayer(dt, t) {
     if (p.y > flyTop()) v.y = Math.min(v.y, 0);
   }
   if (P.mt?.d.n && p.y > flyTop()) v.y = Math.min(v.y, 0);
-  if (P.glide || (P.air > 0.1 && S.abil.glide && hold))
+  if (P.glide || (P.air > 0.1 && S.abil.glide && !P.mt && hold))
     for (const d of drafts)
       if (hyp(p.x - d.x, p.z - d.z) < d.r + 0.6 && p.y > d.y - 2 && p.y < d.top) {
         v.y = lerp(v.y, 13, 1 - Math.exp(-dt * 5));
@@ -1731,7 +1770,10 @@ function stepPlayer(dt, t) {
     nx = h.x + clamp(nx - h.x, 0.5 - HW, HW - 0.5);
     nz = h.z + clamp(nz - h.z, 0.5 - HD, HD - 0.5);
   } else if (dimOf(p.x) == 'maze') [nx, nz] = mazeWall(p, nx, nz);
-  else if (dimOf(p.x)) {
+  else if (dimOf(p.x) == 'old') {
+    const d = hyp(nx - OX, nz);
+    if (d > 600) (nx = OX + ((nx - OX) * 600) / d), (nz *= 600 / d);
+  } else if (dimOf(p.x)) {
     const c = DIM[dimOf(p.x)].x,
       d = hyp(nx - c, nz);
     if (d > DR) (nx = c + ((nx - c) * DR) / d), (nz *= DR / d);
@@ -1810,7 +1852,7 @@ function stepPlayer(dt, t) {
     P.tr = (P.tr || 0) + dt;
     if (P.tr > 0.06) {
       P.tr = 0;
-      puff(p, 1, tr, { s: 0.5, vy: 0.7, g: -0.3, sz: 0.2, l: 1.4, y: 0.3 });
+      trailPuff(p, S.eq.trail, P.yaw);
     }
   }
   if (P.swim && p.y > -1.1 && hs > 3 && Math.random() < 0.35)
@@ -1857,16 +1899,15 @@ function stepPlayer(dt, t) {
         q.off = 0;
       }
     } else if (
-      (P.mt?.d.nose && hyp(q.x - p.x, q.z - p.z) < P.mt.d.nose && Math.abs(q.y - p.y) < 9) ||
+      (P.mt?.d.nose && hyp(q.x - p.x, q.z - p.z) < magR() && Math.abs(q.y - p.y) < 16) ||
       (Math.abs(q.x - p.x) < 1.6 && Math.abs(q.z - p.z) < 1.6 && Math.abs(q.y - p.y - 0.6) < 1.7 && G.playing) ||
       p2near(q.x, q.y - 0.6, q.z, 1.7)
     ) {
       q.off = 240;
-      S.pearls += fxOn('pearl') ? 2 : 1;
+      getPearl(fxOn('pearl') ? 2 : 1);
       Snd.play('pearl');
       puff(q, 7, ['#fff', '#ffc7de'], { s: 1.8, sz: 0.15 });
       showPearls();
-      $('#pn').textContent = S.pearls;
     }
   }
   ways.forEach((w, i) => {
@@ -1948,6 +1989,11 @@ function markTex(ch, bg) {
 function stepCam(dt, snap) {
   if (te) return tedCam();
   if (P.ride?.bye) return byeCam();
+  if (G.sky6) {
+    // 画面のよこずれ（パネルの分）を もどしてから うつす
+    if (Cam.ox || Cam.oy) (Cam.ox = Cam.oy = 0), cam.clearViewOffset(), cam.updateProjectionMatrix();
+    return G.sky6.cam(dt);
+  }
   Cam.idle += dt;
   const p = panel == 'duo' && P2.on ? P2.pos : P.pos,
     sh = dressing(),
@@ -2076,7 +2122,7 @@ const PAL = {
 const UNDER = C('#0f7f97'),
   UNDERN = C('#0a2a4a');
 function stepLight(dt) {
-  if (G.playing && !talk.on) S.time = (S.time + dt / 660) % 1;
+  if (G.playing && !talk.on && !frozen()) S.time = (S.time + dt / 660) % 1;
   const a = S.time * TAU,
     e = Math.sin(a);
   U.sunDir.value.set(Math.cos(a) * 0.85, e, 0.42).normalize();
@@ -2155,7 +2201,7 @@ function hud() {
   if (g?.gd) e.innerHTML = `<b>${esc(g.gd)}</b><span>案内中${g.ferry ? `（まずは ${g.ferry}のところへ）` : ''}</span>`;
   else if (g?.id) {
     const q = Q(g.id);
-    e.innerHTML = `<b>${esc(q.n)}</b><span>${g.back ? (q.race && !ready(g.id) ? esc(NPCS[q.npc].n) + 'に話してレース開始' : q.go ? esc(q.goal) : esc(q.npc == 'board' ? 'けいじばん' : NPCS[who(q)].n) + 'に もどろう') : esc(q.goal)}</span>${g.ferry ? `<span>（まずは ${g.ferry}のところへ）</span>` : ''}${q.deliver || q.go || q.boss || q.chk ? '' : ` <span class="n">${count(g.id)} / ${total(g.id)}</span>`}`;
+    e.innerHTML = `<b>${esc(q.n)}</b><span>${g.back ? (q.race && !ready(g.id) ? esc(NPCS[q.npc].n) + 'に話してレース開始' : q.go ? esc(q.goal) : esc(q.npc == 'board' ? 'けいじばん' : NPCS[who(q)].n + 'の ところ') + 'へ もどろう') : esc(q.goal)}</span>${g.ferry ? `<span>（まずは ${g.ferry}のところへ）</span>` : ''}${q.deliver || q.go || q.boss || q.chk ? '' : ` <span class="n">${count(g.id)} / ${total(g.id)}</span>`}`;
   } else
     e.innerHTML = g?.next
       ? `<b>つぎの冒険</b><span>${esc(NPCS[Object.keys(npcs).find((k) => npcs[k] == g.next)].n)}に 会いにいこう</span>`
@@ -2208,6 +2254,7 @@ let panel = null,
 const dressing = () => ['wear', 'shop', 'pets', 'craft', 'duo'].includes(panel); // うぱを見せる画面
 function openPanel(t) {
   if (talk.on || !G.playing) return;
+  if (t != 'debug' && (G.fly7 || G.sky6 || document.body.classList.contains('ride7'))) return; // のりものの とちゅうは 開かない
   panel = t;
   mapI = null;
   $('#panel').hidden = false;
@@ -2358,7 +2405,7 @@ function drawPanel() {
         drawPanel();
       };
   } else if (panel == 'map') {
-    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) || (i == 5 && !ruinOn()) || (i == 6 && !moonOn()) || (i == 7 && !TK('t1')) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
+    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) || (i == 5 && !ruinOn()) || (i == 6 && !moonOn()) || [7, 8, 10].includes(i) != inPast() || (i == 9 && !starOn()) || (i == 10 && !star0On()) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${inPast() ? '<p>いまは 千年まえ。ここから とべるのは、千年まえの中だけです。もとの時代へは、時の門か ウロボロスで もどろう。</p>' : ''}${ways.map((w, i) => (!sameEra(w) ? '' : `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`)).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
     drawBig();
     for (const e of b.querySelectorAll('[data-v]'))
       e.onclick = () => {
@@ -2371,7 +2418,7 @@ function drawPanel() {
       const r = e.target.getBoundingClientRect(),
         x = ((e.clientX - r.left) / r.width - 0.5) * 2 * mapV()[3] + mapV()[1],
         z = ((e.clientY - r.top) / r.height - 0.5) * 2 * mapV()[3] + mapV()[2];
-      const i = ways.findIndex((w, i) => S.way[i] && hyp(w.x - x, w.z - z) < mapV()[3] * 0.075);
+      const i = ways.findIndex((w, i) => S.way[i] && sameEra(w) && hyp(w.x - x, w.z - z) < mapV()[3] * 0.075);
       if (i >= 0) warp(i);
     };
   } else {
@@ -2392,7 +2439,7 @@ function drawPanel() {
           ['Space', 'ジャンプ'],
           ['E', '話す・しらべる'],
           ['Shift', 'ダッシュ'],
-          ['C', 'もぐる'],
+          ['C  T', 'もぐる・なかまの とくぎ、時をとめる（ウロボロス）'],
           ['F', 'エラを光らせる'],
           ['G', 'おどる'],
           ['B  M  Q', 'きせかえ・ちず・タスク'],
@@ -2497,7 +2544,11 @@ function bindCode() {
 }
 function warp(i) {
   const w = ways[i];
-  if (P.fish || P.ride) return;
+  if (P.fish || P.ride || P.mt?.era) return;
+  if (!sameEra(w))
+    return toast(
+      inPast() ? 'いまは 千年まえ。もとの時代へは、時の門か ウロボロスで もどろう' : '千年まえへは、時の門か ウロボロスで',
+    );
   G.mini?.end();
   closePanel();
   P.room = 0;
@@ -2565,9 +2616,15 @@ function stepThumb() {
       const z = rng(k.length * 9);
       for (let n = 0; n < 22; n++) {
         g.fillStyle = i.trail[n % i.trail.length];
-        g.beginPath();
-        g.arc(z() * 160, z() * 160, 4 + z() * 7, 0, TAU);
-        g.fill();
+        const [sh, , sp] = TRS[k] || [0];
+        trailShape(
+          g,
+          sh,
+          z() * 160,
+          z() * 160,
+          (sh ? 5 : k == 't_star' ? 2 : 3) + z() * (sp ? 7 : 4),
+          sh == 2 || sh == 8 ? (z() - 0.5) * 0.7 : z() * TAU,
+        );
       }
     }
   }
@@ -2687,14 +2744,21 @@ const VIEWS = [
   ['ぜんたい', 85, -150, 870],
   ['雲の王国', CLOUD.x + 5, CLOUD.z - 45, 130],
 ];
-VIEWS.push(['ちていの いせき', DIM.ruin.x, 0, 156], ['月', DIM.moon.x, 0, 156], ['千年まえの 都', DIM.past.x, 0, 156]);
+VIEWS.push(
+  ['ちていの いせき', DIM.ruin.x, 0, 156],
+  ['月', DIM.moon.x, 0, 156],
+  ['千年まえの 都', DIM.past.x, 0, 156],
+  ['千年まえの さくらの島', DIM.old.x, 0, 580],
+  ['ひかりの みやこ', DIM.star.x, 0, 156],
+  ['千年まえの 星', DIM.star0.x, 0, 156],
+);
 let mapI = null;
 const mapV = () =>
   VIEWS[
     seaOpen()
       ? (mapI ??
         (dimOf(P.pos.x)
-          ? { ruin: 5, moon: 6, past: 7, maze: 7 }[dimOf(P.pos.x)]
+          ? { ruin: 5, moon: 6, past: 7, maze: 7, old: 8, star: 9, star0: 10 }[dimOf(P.pos.x)]
           : zone(P.pos) == 3 && skyOn()
             ? 4
             : nearIsle(P.pos.x, P.pos.z, 330)
@@ -2887,6 +2951,7 @@ function bindKeys() {
       }
       if (c == 'KeyP') return openPhoto();
       if (c == 'KeyR') return mountKey();
+      if (c == 'KeyT' && (onUro() || G.fly7)) return toggleHold(), void (K[c] = 1);
       if (c == 'Space') In.jump = 0.14;
       if (c == 'KeyE' && near && !panel) near.f();
       if (c == 'KeyF') light();
@@ -3068,6 +3133,8 @@ function bindButtons() {
     $('#d1d').classList.toggle('on', In.dash);
   };
   $('#bl').onclick = () => light();
+  $('#bt').onclick = $('#skt').onclick = () => ($('#skt').blur(), toggleHold());
+  $('#skc').onclick = () => (mountSkill(true), $('#skc').blur());
   hold(
     '#fishb',
     () => {
@@ -3152,16 +3219,21 @@ let last = 0,
   sv = 0;
 function step(dt, draw = true) {
   if (ag) return stepAsobi(dt); // ミニゲームのあいだ、世界は止めておく
-  U.time.value += dt;
-  const t = U.time.value;
+  const fz = frozen();
+  G.dt = dt;
+  if (!fz) U.time.value += dt;
+  U.rt.value = (U.rt.value || U.time.value) + dt;
+  const t = U.rt.value, // うぱたちの時計。時をとめても すすむ
+    w = U.time.value, // 世界の時計
+    dw = fz ? 0 : dt;
   tick++;
   stepPlayer(dt, t);
   stepCam(dt);
   stepLight(dt);
   stepMore(dt, t);
-  stepNpcs(dt, t);
+  stepNpcs(dw, w);
   if (G.playing) stepQuests(dt, t);
-  stepLife(t);
+  stepLife(w, fz);
   stepFx(dt);
   stepAmb(dt, ambKind());
   if (tick % 10 == 1) cullSectors(cam.position, ql.far);
@@ -3173,15 +3245,23 @@ function step(dt, draw = true) {
     p.hidden = !near;
     if (near) p.lastChild.textContent = near.t;
     if (!panel) drawMini();
-    $('#place').textContent = P.room ? RMS[here()][0] : BIOME_NAME[P.biome];
+    $('#place').textContent = (frozen() ? '⏸ ' : '') + (P.room ? RMS[here()][0] : BIOME_NAME[P.biome]);
     $('#heat').style.opacity = P.hot ? 1 : 0;
     {
       const k = skillName();
       $('#bc').hidden = !canDive() && !k;
       $('#bc').textContent = k || 'もぐる';
       $('#bc').classList.toggle('sk', k.length > 5);
+      $('#bt').hidden = !G.fly7 && (!onUro() || !canEra()); // ほかの場所では、もぐるボタンが「時をとめる」になる
+      // マウスとキーボードのときの、なかまの とくぎ
+      $('#skc').hidden = !k || (onUro() && !canEra());
+      $('#skc').lastChild.textContent = k.replace('\n', '');
+      $('#skt').hidden = !onUro() && !G.fly7;
+      if ($('#bt').innerText != holdName()) $('#bt').innerText = holdName();
+      $('#skt').lastChild.textContent = holdName().replace('\n', '');
     }
     $('#frost').style.opacity = P.cold ? 1 : 0;
+    document.body.classList.toggle('held', !!frozen());
     const r = $('#timer');
     r.hidden = !race && !ta && !G.mini?.txt;
     if (race) r.textContent = Math.ceil(race.t);

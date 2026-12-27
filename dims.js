@@ -1,11 +1,32 @@
 // 第4章「ちていの 古代いせき」と第5章「月の ぼうけん」の世界。
 // 島から遠くはなれた所に、それぞれの地形をおいて、のりもので行き来する
-const DIM = { ruin: { x: 3000, z: 0 }, moon: { x: -3000, z: 0 }, past: { x: 6000, z: 0 }, maze: { x: 9000, z: 0 } },
+const DIM = {
+    ruin: { x: 3000, z: 0 },
+    moon: { x: -3000, z: 0 },
+    past: { x: 6000, z: 0 },
+    maze: { x: 9000, z: 0 },
+    old: { x: 12000, z: 0 },
+  },
   DR = 144, // 歩ける半径
   DN = 160,
   DC = 2.2,
   DHF = (DN * DC) / 2;
-const dimOf = (x) => (x > 7500 ? 'maze' : x > 4500 ? 'past' : x > 2000 ? 'ruin' : x < -2000 ? 'moon' : null);
+const dimOf = (x) =>
+  x > 16500
+    ? 'star0'
+    : x > 13500
+      ? 'star'
+      : x > 10500
+        ? 'old'
+        : x > 7500
+          ? 'maze'
+          : x > 4500
+            ? 'past'
+            : x > 2000
+              ? 'ruin'
+              : x < -2000
+                ? 'moon'
+                : null;
 const ruinOn = () => (S.q.u1?.st || 0) > 0,
   moonOn = () => !!S.mini.moon;
 const ULAKE = [-88, 18],
@@ -36,6 +57,7 @@ function dimRaw(k, x, z) {
     flat = (h, [cx, cz], y, r0, r1) => lerp(h, y, sstep(r1, r0, hyp(x - cx, z - cz)));
   let h;
   if (k == 'maze') return mazeRaw(x, z);
+  if (k == 'star' || k == 'star0') return raw7(k, x, z);
   if (k == 'ruin' || k == 'past') {
     h = 3.4 + noise(x / 17 + 50, z / 17) * 1.5 + noise(x / 6, z / 6 + 9) * 0.35;
     h = flat(h, [0, 0], 9, 22, 36);
@@ -74,8 +96,9 @@ const dimGrid = (k) => {
 };
 // world.js の height と biomeAt から呼ばれる
 function dimH(x, z) {
-  const k = dimOf(x),
-    H_ = dimGrid(k),
+  const k = dimOf(x);
+  if (k == 'old') return oldH(x, z);
+  const H_ = dimGrid(k),
     n = DN + 1,
     gx = clamp((x - DIM[k].x + DHF) / DC, 0, DN - 0.001),
     gz = clamp((z - DIM[k].z + DHF) / DC, 0, DN - 0.001),
@@ -91,7 +114,13 @@ function dimH(x, z) {
   return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 const dimBiome = (x, z) =>
-  dimOf(x) != 'ruin' ? dimOf(x) : hyp(x - DIM.ruin.x - VALLEY[0], z - VALLEY[1]) < 60 ? 'valley' : 'ruin';
+  dimOf(x) == 'old'
+    ? oldBiome(x, z)
+    : dimOf(x) != 'ruin'
+      ? dimOf(x)
+      : hyp(x - DIM.ruin.x - VALLEY[0], z - VALLEY[1]) < 60
+        ? 'valley'
+        : 'ruin';
 Object.assign(BIOME_NAME, { ruin: 'ちていの 古代いせき', valley: 'きょうりゅうの谷', moon: '月の うさぎ平' });
 const RU = (x, z, y = 0) => V3(DIM.ruin.x + x, dimH(DIM.ruin.x + x, z) + y, z),
   MO = (x, z, y = 0) => V3(DIM.moon.x + x, dimH(DIM.moon.x + x, z) + y, z);
@@ -103,6 +132,7 @@ const RUWAY = WAYS.length - 3;
 function dimCol(k, x, z, h, sl, o) {
   const n = noise(x / 13 + 7, z / 13) * 0.5 + 0.5,
     m = noise(x / 5, z / 5 + 70) * 0.5 + 0.5;
+  if (k == 'star' || k == 'star0') return col7(k, x, z, h, sl, o);
   if (k == 'maze') {
     o.set(h > 6 ? '#3a4458' : '#5a6a7a').lerp(_c2.set(h > 6 ? '#2a3346' : '#7a8c98'), n);
     o.lerp(_c2.set('#4a7a6a'), sstep(0.6, 0.85, m) * 0.5);
@@ -137,7 +167,7 @@ function dimCol(k, x, z, h, sl, o) {
 }
 const _c2 = new T.Color();
 const dimImgs = {},
-  DSKY = { ruin: '#1c2c38', moon: '#16122e', past: '#4f9a58', maze: '#0a0e18' };
+  DSKY = { ruin: '#1c2c38', moon: '#16122e', past: '#4f9a58', maze: '#0a0e18', old: '#125c80' };
 function dimImg(k) {
   if (dimImgs[k]) return dimImgs[k];
   const c = document.createElement('canvas'),
@@ -168,6 +198,8 @@ function drawDimMap(g, mx, mz, R, w) {
   const s = w / (2 * R);
   g.fillStyle = DSKY[k];
   g.fillRect(0, 0, w, w);
+  if (k == 'old')
+    return void (oldMap && g.drawImage(oldMap, (OX - HALF - mx + R) * s, (-HALF - mz + R) * s, M * CELL * s, M * CELL * s));
   if (k == 'maze') return; // 水路では、地図が 見えない
   g.drawImage(dimImg(k), (DIM[k].x - DHF - mx + R) * s, (-DHF - mz + R) * s, 2 * DHF * s, 2 * DHF * s);
 }
@@ -435,6 +467,7 @@ Object.assign(NPCS, {
 const DG = {};
 let uDim = null;
 function buildDim(k) {
+  if (k == 'old') return buildOld();
   const g = (DG[k] = new T.Group()),
     X = DIM[k].x,
     n = DN + 1,
@@ -477,7 +510,15 @@ function buildDim(k) {
       }
     },
     col_ = (x, z, r, top) => addCollider(X + x, z, r, top);
-  ({ ruin: dressRuin, moon: dressMoon, past: dressPast, maze: dressMaze })[k]({ g, X, put, col: col_, y, solid, glow });
+  ({ ruin: dressRuin, moon: dressMoon, past: dressPast, maze: dressMaze, ...DRESS7 })[k]({
+    g,
+    X,
+    put,
+    col: col_,
+    y,
+    solid,
+    glow,
+  });
   if (solid.length) {
     const s = new T.Mesh(merge(solid), M_('#ffffff', { v: 1, r: 0.9 }));
     s.castShadow = s.receiveShadow = true;
@@ -487,7 +528,11 @@ function buildDim(k) {
     g.add(
       new T.Mesh(
         merge(glow),
-        M_('#ffffff', { v: 1, e: 0.26, ec: { ruin: '#5fc8d0', moon: '#b8a0ff', past: '#ffe0a0', maze: '#5fc8d0' }[k] }),
+        M_('#ffffff', {
+          v: 1,
+          e: 0.26,
+          ec: { ruin: '#5fc8d0', moon: '#b8a0ff', past: '#ffe0a0', maze: '#5fc8d0', star: '#8fb0ff', star0: '#a890ff' }[k],
+        }),
       ),
     );
 }
@@ -994,18 +1039,20 @@ function dimLight(dt) {
   for (const q in DG) DG[q].visible = q == k;
   if (earth) earth.visible = k == 'moon';
   if (terrainG) terrainG.visible = !k;
-  grass.visible = !k;
+  grass.visible = !k || k == 'old';
+  setEra(k == 'old');
   if (!k) return;
   if (!DG[k]) buildDim(k);
   flies.visible = false;
   const f = scene.fog;
-  if (k == 'past') {
+  if (k == 'past' || k == 'old') {
     // 青空のした。時こくは 島と同じように うつる
     sky.visible = true;
     f.color.lerp(_c2.set('#ffe6c0'), 0.18 * (1 - U.night.value));
     lamp.intensity = Math.min(lamp.intensity, lerp(5, 15, U.night.value)); // 昼は まぶしすぎないように
     return;
   }
+  if (k == 'star' || k == 'star0') return light7(k, dt);
   U.cloud.value = -2; // 雲をけす
   U.dusk.value = 0;
   if (k == 'maze') {
@@ -1048,7 +1095,7 @@ function dimLight(dt) {
     U.hor.value.set('#1d1640');
     U.rainbow.value = 0;
     f.color.set('#1d1640');
-    f.density = U.fogD.value = 0.0032;
+    f.density = U.fogD.value = G.fly7 ? 0.0125 : 0.0032;
     hemi.color.set('#cfc8ff');
     hemi.groundColor.set('#9a8fc0');
     hemi.intensity = 1.55;
@@ -1094,12 +1141,17 @@ const rocketP = () => [
   part(tor(1.42, 0.14, 8, 30), { c: '#ffd34d', p: [0, 2.3, 0], r: [Math.PI / 2, 0, 0] }),
   part(cyl(0.8, 1.15, 0.8, 20), { c: '#6a7080', p: [0, 1, 0] }),
 ];
-const LAND = { ruin: () => RU(0, 106), moon: () => MO(0, 112), home: () => V3(137, height(137, 268), 268) };
+const LAND = {
+  star: () => HS(HLAND[0], HLAND[1] + 6),
+  ruin: () => RU(0, 106),
+  moon: () => MO(0, 112),
+  home: () => V3(137, height(137, 268), 268),
+};
 function trip(to) {
   if (G.mini) G.mini.end();
   mountOff(1);
   const from = dimOf(P.pos.x) || 'home',
-    v = to == 'moon' || from == 'moon' ? 'r' : 'd',
+    v = to == 'moon' || from == 'moon' || to == 'star' || from == 'star' ? 'r' : 'd',
     a = from == 'home' ? P.pos.clone() : from == 'ruin' && v == 'r' ? RU(...SILO) : LAND[from]();
   drillG ??= new T.Mesh(merge(drillP()), propMat);
   rocketG ??= new T.Mesh(merge(rocketP()), propMat);
@@ -1174,9 +1226,12 @@ function stepTrip(dt, t) {
     if (r.dim == 'ruin') S.way[RUWAY] = 1;
     if (r.dim == 'moon') (S.way[RUWAY + 2] = 1), (S.mini.moon = 1);
     toast(
-      { ruin: 'ちていの 古代いせきに ついた！', moon: '月に ついた！ からだが ふわふわする！', home: 'さくら村に ついたよ！' }[
-        r.dim
-      ],
+      {
+        ruin: 'ちていの 古代いせきに ついた！',
+        moon: '月に ついた！ からだが ふわふわする！',
+        home: 'さくら村に ついたよ！',
+        star: 'あたらしい星に ついた！',
+      }[r.dim],
     );
     Snd.play('win');
     save(1);
@@ -1184,12 +1239,14 @@ function stepTrip(dt, t) {
 }
 function gateTalk(k) {
   const here = dimOf(P.pos.x) || 'home',
-    n = { home: 'さくら村へ', ruin: '地下の いせきへ', moon: '月へ' };
+    n = { home: 'さくら村へ', ruin: '地下の いせきへ', moon: '月へ', star: 'あたらしい星へ' };
   say(
     NPCS[k].n,
     [here == 'home' ? 'さあ、どこへ行くかね？' : 'つぎは、どこへ行くかね？'],
     [
-      ...['home', 'ruin', 'moon'].filter((q) => q != here && (q != 'moon' || moonOn())).map((q) => [n[q], () => trip(q)]),
+      ...['home', 'ruin', 'moon', 'star']
+        .filter((q) => q != here && (q != 'moon' || moonOn()) && (q != 'star' || starOn()))
+        .map((q) => [n[q], () => trip(q)]),
       ['やめる', 0],
     ],
   );
@@ -1199,23 +1256,27 @@ function stepDims(dt, t) {
   const k = dimOf(P.pos.x);
   if (rocketG && !P.ride?.dim) {
     // とめてあるロケットとドリル
-    rocketG.visible = k == 'ruin' || k == 'moon' || (!k && moonOn());
-    const p = k == 'moon' ? LAND.moon() : k == 'ruin' ? RU(...SILO) : V3(0, -500, 0);
+    rocketG.visible = k == 'ruin' || k == 'moon' || k == 'star' || (!k && moonOn());
+    const p = k == 'star' ? LAND.star() : k == 'moon' ? LAND.moon() : k == 'ruin' ? RU(...SILO) : V3(0, -500, 0);
     rocketG.position.copy(p);
     rocketG.rotation.y = 0;
     drillG.visible = !k || k == 'ruin';
     if (k == 'ruin') drillG.position.copy(RU(13, 108, 2.2));
     else drillG.position.set(140, height(140, 266) + 2.2, 266);
-  } else if (!rocketG && (k == 'ruin' || k == 'moon')) {
+  } else if (!rocketG && (k == 'ruin' || k == 'moon' || k == 'star')) {
     drillG = new T.Mesh(merge(drillP()), propMat);
     rocketG = new T.Mesh(merge(rocketP()), propMat);
     drillG.castShadow = rocketG.castShadow = true;
     scene.add(drillG, rocketG);
   }
   if (ufo && k == 'moon' && !S.mini.ufoRide) {
-    ufo.rotation.y = t * 0.3;
-    ufo.position.y = dimH(DIM.moon.x + 94, -24) + 2.2 + Math.sin(t * 1.3) * 0.4;
+    ufo.rotation.y = U.time.value * 0.3;
+    ufo.position.y = dimH(DIM.moon.x + 94, -24) + 2.2 + Math.sin(U.time.value * 1.3) * 0.4;
   }
   stepMini(dt, t);
   stepToki(dt, t);
+  stepTabi(dt, t);
+  stepStar(dt, t);
+  stepSaikai(dt, t);
+  stepMirai(dt, t);
 }

@@ -15,12 +15,17 @@ DIMNAMES.push(
   ['水路の入口', DIM.past.x + CANAL[0], CANAL[1] - 9],
   ['ロケットの塔', DIM.past.x - 58, -120],
 );
-const freshToki = () => ({ past: { tree: 0, msg: '', bond: 0 } }); // うえた木、うぱの手紙、おそろい
+const freshToki = () => ({ past: { tree: 0, msg: '', bond: 0, hold: 0, mem: 0, z: 0, zo: 0, seen: 0 } }); // うえた木、うぱの手紙、おそろい
 function cleanToki(o, f, num, obj) {
   const p = obj(o.past);
   Object.assign(f, freshToki());
   f.past.tree = Math.round(num(p.tree, 0, 2, 0));
   f.past.bond = Math.round(num(p.bond, 0, 2, 0));
+  f.past.mem = Math.round(num(p.mem, 0, 2, 0)); // おもいでの場所
+  f.past.z = Math.round(num(p.z, 0, 7, 0)); // なぞとき: むかしで したこと
+  f.past.zo = Math.round(num(p.zo, 0, 7, 0)); // あけた宝
+  f.past.seen = p.seen ? 1 : 0;
+  f.past.hold = 0; // つづきからは、いつも うごいている
   f.past.msg = cleanName(p.msg, 24);
   if (f.pos && dimOf(f.pos[0]) == 'maze') f.pos = PA(CANAL[0], CANAL[1] + 9).toArray(); // 水路の中で とじたときは、入口から
 }
@@ -116,6 +121,8 @@ function makeUru() {
 const SILOP = () => PA(-50, -84);
 const uruAt = () => {
   // 話の すすみ具合で、いる場所がかわる
+  const q = tabiUru();
+  if (q) return q;
   if (st('t8') == 1 || TK('t7')) return SILOP();
   if (st('t7')) return PA(TREE0[0] + 7, TREE0[1] + 7);
   if (TK('t6') || st('t5') == 1) return PA(CLK0[0] + 6, CLK0[1] + 11);
@@ -364,6 +371,7 @@ ONS.t1 = () => {
     (S.abil.light = 1), setTimeout(() => toast('からだが ふわっと 光った！ 「ひかり」が つかえるようになった'), 900);
 };
 ONS.t8 = () => {
+  S.past.hold = 0;
   S.time = 0.52;
   toast('日が しずんでいく……。ロケットの塔へ 行こう');
 };
@@ -436,7 +444,7 @@ const TP = {
           c: '#7a5642',
           t: '#9a7258',
           p: [Math.cos(i * 0.698 + 1.134) * 3.9, 1.1, Math.sin(i * 0.698 + 1.134) * 3.9],
-          r: [Math.sin(i * 0.698 + 1.134) * 1.02, 0, -Math.cos(i * 0.698 + 1.134) * 1.02],
+          r: [Math.sin(i * 0.698 + 1.134) * 1.86, 0, -Math.cos(i * 0.698 + 1.134) * 1.86],
         }),
       ),
       ...range(7).map((i) =>
@@ -697,6 +705,8 @@ function dressPast({ g, put, col, y }) {
       z,
     );
   }
+  put(archP(), ...CEXIT);
+  LR((q) => col(CEXIT[0] + q * 7, CEXIT[1], 3));
   // 大時計と、水路の入口、ロケットの足場
   put(TP.clock(0), ...CLK0);
   col(...CLK0, 3.1);
@@ -770,7 +780,17 @@ function dressPast({ g, put, col, y }) {
     );
   });
 }
+// 千年まえの都の ワープの花
+const WPAST = [
+  ['千年まえの 市場', -3, 95],
+  ['千年まえの 大時計', CLK0[0] + 9, CLK0[1] + 10],
+  ['千年まえの 木のおか', TREE0[0] - 6, TREE0[1] + 9],
+  ['千年まえの 水路', CANAL[0] - 9, CANAL[1] + 9],
+  ['千年まえの ロケット', -45, -84],
+  ['千年まえの みずうみ', -60, 34],
+];
 const skipP = (x, z, m) =>
+  WPAST.some((w) => hyp(w[1] - x, w[2] - z) < 2.5 + m) ||
   hyp(x, z) < 22 + m ||
   (Math.abs(x) < 4 + m && z > 18) ||
   (Math.abs(x) < 13 + m && z > 50 && z < 88) ||
@@ -1219,10 +1239,14 @@ function canalGame() {
           () =>
             !talk.on &&
             say(
-              'ウル',
+              'でぐちの まえで',
               [
-                'そとだー！ まぶしい！',
-                '……ねえ、うぱ。ぼく、もう くらいの こわくないや。だって、ひかりが どこにあるか 知ってるもん。',
+                'ピシッ……ガラガラッ！ 足もとの石が、くずれおちた！',
+                'ウル「うわあああっ！」',
+                '「きゅーーーっ！！」 わっかが、じぶんの しっぽに とびついて……ぱくっ！',
+                'ちいさな からだが、まばゆい 光の輪になった。輪は くるくる まわって、ふたりを ふわりと 地上へ ひっぱりあげた。',
+                'ウル「……わっか！ しっぽ、とどいたの！？ ぼくたちを、たすけて くれたの……？」',
+                'ウル「……ぼく、もう くらいの こわくないや。だって、うぱと わっかが いるもん」',
               ],
               null,
             ),
@@ -1798,7 +1822,7 @@ function stepBye(dt, t) {
     stepCam(0, 1);
     hud();
     save(1);
-    setTimeout(() => toast('いまの いせきに もどってきた。……石の番人ゴンが、こちらを 見ている'), 900);
+    setTimeout(() => toast('現代の いせきに もどってきた。……石の番人ゴンが、こちらを 見ている'), 900);
   }
 }
 // うぱの うしろから、ロケットを 目で追う
@@ -2063,6 +2087,20 @@ function buildTokiRuin() {
   const put2 = (m, x, z, dy = 0, ry = 0) => (local('ruin', m, x, z, dy, ry), now.add(m), m);
   put2(M3(TP.clock(1)), ...CLK0);
   TD.hr = hands('ruin');
+  // ゴンが きざんだ 石碑
+  put2(
+    M3([
+      part(box(2.5, 0.36, 1.1), { c: '#8a8a78', t: '#a8b090', p: [0, 0.18, 0] }),
+      part(box(2, 2.1, 0.42), { c: '#a89a7c', t: '#cbbd9a', p: [0, 1.3, 0], r: [-0.08, 0, 0] }),
+      ...range(5).map((i) =>
+        part(box(i == 4 ? 0.8 : 1.5, 0.09, 0.05), { c: '#5a4e3a', p: [i == 4 ? -0.35 : 0, 2 - i * 0.3, 0.27 - i * 0.024] }),
+      ),
+    ]),
+    CLK0[0] + 4.4,
+    CLK0[1] + 3.6,
+    0,
+    -0.35,
+  );
   now.add(...TD.hr);
   put2(M3(TP.hand(1)), TREE0[0] + 9.4, TREE0[1] + 0.5, 0, 1.15);
   const mu = put2(new T.Mesh(new T.PlaneGeometry(8, 4), new T.MeshStandardMaterial({ roughness: 1 })), 13.08, 23.4, 3, 0.2);
@@ -2151,7 +2189,7 @@ function warpTime(to) {
   P.ride = { tw: stepWarp6, from: P.pos.clone(), to, t: 0 };
   $('#hud').hidden = true;
   Snd.play('bell');
-  toast(to == 'past' ? '時を、さかのぼる……' : 'いまへ、もどる……');
+  toast(to == 'past' ? '時を、さかのぼる……' : '現代へ、もどる……');
 }
 function stepWarp6(dt, t) {
   const r = P.ride,
@@ -2192,13 +2230,46 @@ function stepWarp6(dt, t) {
         ? gone()
           ? 'みんなが 旅立ったあとの、しずかな 都だ……'
           : 'うわあ……！ ここが 千年まえの 都！'
-        : 'いまの いせきに もどってきた',
+        : '現代の いせきに もどってきた',
     );
     if (r.to != 'past' && gone() && !TK('t9')) toast('……あの 大きな木は、もしかして');
     save(1);
   }
 }
 const TWAY = WAYS.length - 2;
+// 大時計が うごいた日: ずっと つづいていた 地ひびきが、さいしょの鐘で ふっと やむ
+function clockScene() {
+  if (G.sky6 || dimOf(P.pos.x) != 'past') return;
+  const c = PA(CLK0[0], CLK0[1]);
+  let sh = 1,
+    amp = 0;
+  const bong = (n) => [98, 147, 196, 294].forEach((f, i) => note_(f, n * 1.5 + i * 0.02, 2.6, 0.13 - i * 0.02));
+  scene7(
+    [
+      [0.1, () => (Snd.note(34, 0, 3.6, 0.22, 'sawtooth', 26), capt('ゴゴゴゴ……。いつもの 地ひびきだ'))],
+      [3.4, () => (bong(0), bong(1), bong(2), capt('ゴーン……。大時計が、はじめての 鐘を ならした'))],
+      [4.6, () => (sh = 0)],
+      [6.8, () => capt('……あれ？ ゆれが、ふっと やんだ')],
+      [9.8, () => 0],
+    ],
+    (t, dt) => {
+      amp += (sh * Math.min(1, t * 1.5) - amp) * Math.min(1, dt * 3);
+      const a = 0.5 - t * 0.035,
+        R = 21 * (VW < VH ? 1.35 : 1),
+        q = amp * 0.17;
+      cam.position.set(c.x + Math.sin(a) * R + Math.sin(t * 57) * q, c.y + 4.6 + Math.cos(t * 49) * q, c.z + Math.cos(a) * R);
+      cam.lookAt(c.x + Math.sin(t * 43) * q * 0.5, c.y + 5.6, c.z);
+      if (Math.random() < amp * dt * 26) {
+        const b = Math.random() * TAU,
+          r = 3.6 + Math.random() * 8,
+          x = c.x + Math.cos(b) * r,
+          z = c.z + Math.sin(b) * r;
+        puff(V3(x, height(x, z) + 0.2, z), 2, ['#d8c8a0', '#c8b48a', '#fff4d8'], { s: 1, vy: 1.4, g: 1, l: 0.9, sz: 0.4 });
+      }
+    },
+    () => (hud(), toast('ババさまに ほうこくしよう')),
+  );
+}
 Object.assign(MG, {
   t1: { label: '5つの石を ともす', at: () => RU(GATE0[0], GATE0[1] + 7), go: stoneGame, r: 40, once: 1 },
   t3: { label: '市場の おてつだいを はじめる', at: () => PA(0, 76), go: marketGame, r: 60 },
@@ -2211,7 +2282,10 @@ Object.assign(MG, {
     go() {
       setTimeout(
         () =>
-          startAsobi('hagu', { done: (a) => a.fin && ((G.mini = { id: 't6', end: () => ((G.mini = null), hud()) }), winMini()) }),
+          startAsobi('hagu', {
+            done: (a) =>
+              a.fin && ((G.mini = { id: 't6', end: () => ((G.mini = null), hud()) }), winMini(), setTimeout(clockScene, 500)),
+          }),
         60,
       );
       return { txt: '', tgt: null, step: () => !ag && G.mini?.end(), end() {} };
@@ -2235,6 +2309,12 @@ Object.assign(MG, {
     once: 1,
   },
 });
+const STELE = [
+  '足もとの 石碑に、ゴンの字が きざまれている。',
+  '『都ハ、ユックリ ユックリ、地ノ底ヘ オリタ。カベモ 木モ、コワレズニ』',
+  '『時計ノ 鐘ガ、大地ノ ユレヲ ナダメテ クレタカラ。底ニ ツイタ日、シズムノハ 止マッタ』',
+  '『ダカラ、上ノ 島ハ、イマモ 海ノ上ニ アル』',
+];
 function tokiNear(c, D) {
   if (P.room || G.mini) return;
   const k = dimOf(P.pos.x);
@@ -2259,7 +2339,7 @@ function tokiNear(c, D) {
     c(D(w.x, w.y, w.z), '大時計を 見る', () =>
       say(
         '大時計',
-        ['チク、タク、チク、タク……。', 'あの日 つないだ歯車が、いまも まわっている。千年、いちども とまらずに。'],
+        ['チク、タク、チク、タク……。', 'あの日 つないだ歯車が、いまも まわっている。千年、いちども とまらずに。', ...STELE],
         null,
       ),
     );
@@ -2277,7 +2357,9 @@ function stepToki(dt, t) {
   if (k == 'maze' && !G.mini && !P.ride) P.pos.copy(PA(CANAL[0], CANAL[1] + 9)), stepCam(0, 1);
   if (k == 'maze' && P.mt) mountOff(1);
   if ((k == 'ruin' || k == 'past') && (tick % 30 == 5 || (k == 'ruin' ? !TD.st : !TD.sap))) drawToki();
-  if (uru && uruDo?.st != 'follow') {
+  if (uru && uruDo?.st == 'with') {
+    // tabi.js が うごかす
+  } else if (uru && uruDo?.st != 'follow') {
     // 話の すすみ具合に合わせて 立つ場所をかえる
     if (tick % 20 == 1 && !talk.on) {
       const p = uruAt();
@@ -2353,20 +2435,7 @@ Object.assign(CRIT, {
 });
 BEAST.mshika = BEAST.shika;
 BEAST.mneko = BEAST.kitsune;
-MYTH.x_toki = [
-  'ときわたりの りゅう',
-  'past',
-  '',
-  '',
-  '',
-  'ryu',
-  '#5a6ad8',
-  '#ffe0f4',
-  '時の門の においを かいで、千年まえの都に あらわれる',
-];
-stFurn('x_toki');
 BOOKGOAL[BOOKGOAL.length - 1][0] = Object.keys(FISH).filter((k) => !isLeg(k)).length + Object.keys(CRIT).length;
-MOUNTS.x_toki = { ...MOUNTS.x_ryu, b: '時をこえる空', d: '千年まえの空を 知っている りゅう。すばやく たかく とべる' };
 FURN.nui_uru = Object.assign(
   [
     'ウルの ぬいぐるみ',

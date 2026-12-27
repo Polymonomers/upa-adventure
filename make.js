@@ -121,7 +121,7 @@ let matT = 1,
   matMat;
 const placeKey = () => (P.biome == 'home' ? 'meadow' : P.biome);
 function stepMats(dt, t) {
-  if ((matT -= dt) <= 0) {
+  if ((matT -= G.dt) <= 0) {
     matT = 0.6;
     if (matM.length < 12 && !hole && !P.room && !P.ride && S.make) {
       const b = placeKey(),
@@ -133,10 +133,11 @@ function stepMats(dt, t) {
       if (k)
         for (let i = 0; i < 10; i++) {
           const a = Math.random() * TAU,
-            d = 9 + Math.random() * 22,
+            d = 9 + (magR() && magR() - 5) + Math.random() * (magR() ? 14 : 22), // ひきよせる広さの外に出す
             x = P.pos.x + Math.cos(a) * d,
             z = P.pos.z + Math.sin(a) * d,
             y = critY(x, z);
+          if (dimAt() == 'old' && (y < 0.25 || slopeAt(x, z) > 0.9)) continue; // 水の中と がけは さける
           if (dimAt() || b == 'cloud' ? Math.abs(y - P.pos.y) > 7 : b != 'city' && (y < 0.25 || slopeAt(x, z) > 0.9)) continue;
           if (inTown(x, z, 60) || HOMES.some((h) => hyp(x - h.x, z - h.z) < 18)) continue;
           matMat ??= M_('#ffffff', { v: 1, e: 0.22, r: 0.6 });
@@ -153,8 +154,9 @@ function stepMats(dt, t) {
     const c = matM[i],
       p = c.m.position,
       d = hyp(p.x - P.pos.x, p.z - P.pos.z),
-      get = (d < (P.mt?.d.nose ? 7 : 1.7) && Math.abs(p.y - P.pos.y) < 3.2) || p2near(p.x, p.y, p.z, 1.7);
-    if (c.suck) continue; // ブラックホールに すわれているところ
+      wide = P.mt?.d.nose && d < magR(), // ツチノコは、とおくの物も ぱっと拾う
+      get = (d < (wide ? 99 : 1.7) && Math.abs(p.y - P.pos.y) < (wide ? 16 : 3.2)) || p2near(p.x, p.y, p.z, 1.7);
+    if (c.suck || c.mag) continue; // ブラックホールに すわれているところ
     if (c.pop != null) {
       c.pop = Math.min(1, c.pop + dt * 1.7);
       p.lerpVectors(c.a, c.b, c.pop);
@@ -183,16 +185,23 @@ function stepMats(dt, t) {
 }
 // ひろったものは、まとめて小さく知らせる
 let matMsg = null;
+function getPearl(n) {
+  S.pearls += n;
+  $('#pn').textContent = S.pearls;
+  matSay('pearl', n);
+}
 function matSay(k, n) {
-  matMsg ??= { t: 0, L: {} };
+  matMsg ??= { t: 0, L: {}, max: 4 };
   matMsg.L[k] = (matMsg.L[k] || 0) + n;
   matMsg.t = 1.1;
 }
 function stepMatSay(dt) {
-  if (!matMsg || (matMsg.t -= dt) > 0) return;
+  if (!matMsg) return;
+  matMsg.max -= dt;
+  if ((matMsg.t -= dt) > 0 && matMsg.max > 0) return;
   toast(
     Object.entries(matMsg.L)
-      .map(([k, n]) => `${MAT[k][0]} +${n}`)
+      .map(([k, n]) => `${k == 'pearl' ? 'しんじゅ' : MAT[k][0]} +${n}`)
       .join('　'),
   );
   matMsg = null;

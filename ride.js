@@ -1,12 +1,12 @@
 // でんせつの生きものに乗る
 // sp 走る速さ、w 水の上の速さ、j ジャンプ、fly 飛べる、s 大きさ、at [すわる高さ, 前後]、b いちばんの得意
-// top 走りつづけたときの速さ、n つづけてジャンプできる数、deep 海の中の速さ、nose 宝としんじゅを見つける、egg しんじゅを生む
+// top 走りつづけたときの速さ、n つづけてジャンプできる数、deep 海の中の速さ、nose 宝を見つける、mag しんじゅ・素材を集める広さ、egg しんじゅを生む
 const MOUNTS = {
-  x_uni: { sp: 22, top: 38, w: 18, j: 1.25, s: 1.5, at: [1.42, -0.12], b: '陸の速さ', d: '走りつづけると どんどん速くなる' },
+  x_uni: { sp: 22, top: 50, w: 18, j: 1.25, s: 1.5, at: [1.42, -0.12], b: '陸の速さ', d: '走りつづけると どんどん速くなる' },
   x_kyubi: {
     sp: 18,
     w: 15,
-    j: 4.8,
+    j: 7,
     n: 9,
     s: 1.7,
     at: [1.12, -0.05],
@@ -14,17 +14,28 @@ const MOUNTS = {
     d: 'ひととびで雲まで。しっぽの数だけ、9回つづけて跳べる',
   },
   x_ryu: {
-    sp: 17,
-    w: 17,
+    sp: 15,
+    w: 15,
     j: 1.1,
     fly: 1,
+    air: 15, // 空の速さ
     egg: 1,
     s: 1.7,
     at: [1.5, -0.62],
     b: 'しんじゅを生む',
-    d: '空も飛べる。いっしょに すすむと、ときどき しんじゅを生む',
+    d: '空も飛べる。いっしょに すすむと、しんじゅを ぽんぽん まとめて生む',
   },
-  x_fuji: { sp: 20, w: 20, j: 1.1, fly: 1, s: 1.9, at: [1.55, -0.18], b: '空の速さ', d: 'ジャンプ長押しで、空をどこまでも' },
+  x_fuji: {
+    sp: 24,
+    w: 24,
+    air: 24,
+    j: 1.1,
+    fly: 1,
+    s: 1.9,
+    at: [1.55, -0.18],
+    b: '空の速さ',
+    d: 'ジャンプ長押しで、空をどこまでも',
+  },
   x_kujira: {
     sp: 11,
     w: 30,
@@ -39,22 +50,23 @@ const MOUNTS = {
     sp: 16,
     w: 12,
     j: 2.05,
-    nose: 14,
+    nose: 1,
+    mag: 30,
     s: 2.5,
     at: [0.98, -0.1],
     b: '宝さがし',
-    d: '宝の方向がわかる。しんじゅも よってくる',
+    d: '宝の方向がわかる。とおくの しんじゅと素材も ぱっと ひろえる',
   },
 };
 const CEIL = 250; // 飛べる高さ
-const flyTop = () => (dimOf(P.pos.x) == 'ruin' ? 40 : dimOf(P.pos.x) ? 90 : CEIL);
+const flyTop = () => (dimOf(P.pos.x) == 'ruin' ? 40 : dimOf(P.pos.x) && dimOf(P.pos.x) != 'old' ? 90 : P.mt?.d.n ? 420 : CEIL);
 const friends = () => Object.keys(MOUNTS).filter((k) => S.book[k]);
 function mythModel(k, s) {
   const f = MYTH[k][5],
     q = new T.Group(),
     mat = M_('#ffffff', {
       v: 1,
-      e: f == 'kujira' || f == 'kyubi' || f == 'nuru' ? 0.3 : 0.14,
+      e: f == 'uro' ? 0.03 : f == 'kujira' || f == 'kyubi' || f == 'nuru' ? 0.3 : 0.14,
       ec: f == 'fuji' ? '#ff7a2a' : f == 'kujira' || f == 'nuru' ? '#5a6ad0' : '#fff0f8',
     }),
     add = (g) => {
@@ -72,8 +84,11 @@ function mythModel(k, s) {
       c.position.set(z * p[0], p[1], p[2]);
       w.push(c);
     }
+  const por = f == 'uro' && uroPor();
+  const hands = f == 'uro' && uroHands();
+  if (por) q.add(por, hands);
   q.scale.setScalar(s);
-  return { q, w, f };
+  return { q, w, f, por, hands };
 }
 const flap = (m, t, sp) => m.w.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * Math.sin(t * sp) * 0.42));
 function mountUp(k) {
@@ -110,6 +125,8 @@ function mountUp(k) {
 function mountOff(quiet) {
   const m = P.mt;
   if (!m) return;
+  S.past.hold = 0; // おりたら、時は うごきだす
+  if (m.era) fade(0);
   P.mt = null;
   if (m.dig) (P.vel.y = 8), (P.ground = false), dirtPuff(P.pos, 24, 4);
   if (hole) endHole(1);
@@ -150,9 +167,10 @@ function mountDive(on) {
 // ユニコーンは、走りつづけると速くなる
 function gallop(dt, mag) {
   const m = P.mt;
-  m.run = clamp((m.run || 0) + (mag > 0.6 && Math.abs(P.turn || 0) < 0.9 ? (P.ground ? dt / 2.5 : 0) : -dt * 1.6), 0, 1);
+  m.run = clamp((m.run || 0) + (mag > 0.1 ? (P.ground ? dt / 2.5 : 0) : -dt * 1.6), 0, 1);
   if (m.dig) return m.d.dig;
   if (overWater() && P.pos.y < 2) return m.d.w;
+  if (m.d.air && !P.ground) return m.d.air;
   return m.d.top ? lerp(m.d.sp, m.d.top, m.run) : m.d.sp;
 }
 const overWater = () => ground(P.pos.x, P.pos.z, P.pos.y) < -0.5;
@@ -179,6 +197,16 @@ function stepMount(dt, t) {
     0.2,
   );
   m.q.rotation.z = clamp(-P.turn * 0.25, -0.3, 0.3);
+  if (m.d.era) {
+    // 輪は ななめに開いて、うしろからも うぱが見えるように。時わたりでは くるっと1回転
+    stepUro(dt);
+    m.q.position.y = p.y + 0.12 + Math.sin(t * 2) * 0.07;
+    m.q.rotation.set(
+      0,
+      P.yaw + 1.0 + Math.sin(t * 0.8) * 0.12 + (m.era ? sstep(0, 1.6, m.era.t) * TAU : 0),
+      clamp(P.turn * 0.12, -0.15, 0.15),
+    );
+  }
   flap(m, t, f == 'kujira' ? 2 : air ? 9 : 4);
   if (v > 6 && Math.random() < dt * (m.d.top && m.run > 0.6 ? 60 : 26))
     puff(
@@ -194,41 +222,64 @@ function stepMount(dt, t) {
       { s: 1, vy: 1, g: m.deep ? -1.5 : 0.5, l: 1.1 },
     );
 }
-// こどもリュウは、いっしょに すすむと しんじゅを生む
-let eggM = null;
+// こどもリュウは、いっしょに すすむと しんじゅを まとめて生む。ぽんぽん とび出して、はねてから うぱの手もとへ
+const eggs = [];
+let eggQ = 0, // これから とび出す数
+  eggT = 0;
 function stepEgg(dt) {
-  const m = P.mt;
-  if (eggM) {
-    const e = eggM,
-      k = (e.t += dt) / 0.9;
-    // ぽんと とび出して、うぱの手もとへ
-    e.m.position.lerpVectors(e.a, _ev.set(P.pos.x, P.pos.y + 1.6, P.pos.z), k * k);
-    e.m.position.y += Math.sin(Math.min(k, 1) * Math.PI) * 2.2;
+  const m = P.mt,
+    x2 = fxOn('pearl') ? 2 : 1;
+  for (let i = eggs.length - 1; i >= 0; i--) {
+    const e = eggs[i],
+      p = e.m.position;
+    e.t += dt;
     e.m.rotation.y += dt * 6;
-    if (k >= 1 || !m) {
-      scene.remove(e.m);
-      eggM = null;
-      S.pearls += e.n * (fxOn('pearl') ? 2 : 1);
-      Snd.play('pearl');
-      puff(e.m.position, e.n > 5 ? 40 : 14, ['#fff', '#ffc7de', '#ffe27a'], { s: 3, vy: 3 });
-      if (e.n > 5) toast('大きな しんじゅだ！ しんじゅ +' + e.n * (fxOn('pearl') ? 2 : 1));
-      showPearls();
-      hud();
+    if (e.t < 1.1) {
+      e.v.y -= 20 * dt;
+      p.addScaledVector(e.v, dt);
+      const g = Math.max(height(p.x, p.z), P.swim ? -99 : -0.05) + 0.3;
+      if (p.y < g && e.v.y < 0) (p.y = g), (e.v.y *= -0.55), (e.v.x *= 0.7), (e.v.z *= 0.7);
+      e.a.copy(p);
+      continue;
     }
+    const k = Math.min(1, (e.t - 1.1) / 0.45);
+    p.lerpVectors(e.a, _ev.set(P.pos.x, P.pos.y + 1.6, P.pos.z), k * k);
+    if (k < 1) continue;
+    scene.remove(e.m);
+    eggs.splice(i, 1);
+    getPearl(e.n * x2);
+    Snd.play('pearl');
+    puff(p, e.n > 1 ? 30 : 6, ['#fff', '#ffc7de', '#ffe27a'], { s: 3, vy: 3 });
+    hud();
+  }
+  if (!m?.d.egg) return void (eggQ = 0);
+  if (eggQ > 0) {
+    if ((eggT -= dt) > 0) return;
+    eggT = 0.09;
+    eggQ--;
+    const big = eggQ == 0 && Math.random() < 0.12, // たまに さいごの1つが 大つぶ
+      g = new T.Mesh(EGG[0], EGG[1]),
+      a = P.yaw + (eggQ % 2 ? 1 : -1) * (0.7 + Math.random() * 0.8),
+      s = 3.5 + Math.random() * 2.5;
+    g.scale.setScalar(big ? 2.2 : 1.1);
+    g.position.set(P.pos.x + Math.sin(a) * 0.9, P.pos.y + 1.3, P.pos.z + Math.cos(a) * 0.9);
+    scene.add(g);
+    eggs.push({
+      m: g,
+      n: big ? 10 : 1,
+      t: 0,
+      a: g.position.clone(),
+      v: V3(Math.sin(a) * s + P.vel.x * 0.85, 7 + Math.random() * 3, Math.cos(a) * s + P.vel.z * 0.85),
+    });
+    puff(g.position, 5, RB, { s: 2.5, vy: 2.5 });
+    Snd.note(880 * 2 ** ((8 - eggQ) / 12), 0, 0.18, 0.08);
     return;
   }
-  if (!m?.d.egg || hyp(P.vel.x, P.vel.z) < 3) return;
-  if ((P.egg = (P.egg ?? 5) - dt) > 0) return;
-  P.egg = 7 + Math.random() * 6;
-  const n = Math.random() < 0.1 ? 10 : 1 + ((Math.random() * 3) | 0),
-    g = new T.Mesh(EGG[0], EGG[1]);
-  g.scale.setScalar(n > 5 ? 2.2 : 1.2);
-  eggM = { m: g, n, t: 0, a: V3(P.pos.x - Math.sin(P.yaw) * 1.8, P.pos.y + 0.8, P.pos.z - Math.cos(P.yaw) * 1.8) };
-  g.position.copy(eggM.a);
-  scene.add(g);
-  m.q.scale.setScalar(m.d.s);
+  if (eggs.length || hyp(P.vel.x, P.vel.z) < 3) return;
+  if ((P.egg = (P.egg ?? 3) - dt) > 0) return;
+  P.egg = 4 + Math.random() * 3;
+  eggQ = 5 + ((Math.random() * 4) | 0);
   Snd.play('dbl');
-  puff(eggM.a, 16, RB, { s: 2.5, vy: 2.5 });
 }
 const _ev = V3(),
   EGG = [sph(0.24, 16, 12), M_('#ffe9f4', { e: 0.5, ec: '#ffd0e6', r: 0.2 })];

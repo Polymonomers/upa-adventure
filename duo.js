@@ -350,7 +350,7 @@ function stepDuo(dt, t) {
   if (P2.swim && p.y > -1.1 && hs > 3 && Math.random() < 0.35)
     puff(V3(p.x, 0.02, p.z), 1, ['#fff'], { s: 1, vy: 1.4, g: 6, sz: 0.14 });
   const tr = ITEMS[S.duo.eq.trail]?.trail;
-  if (tr && hs > 2 && Math.random() < dt * 16) puff(p, 1, tr, { s: 0.5, vy: 0.7, g: -0.3, sz: 0.2, l: 1.4, y: 0.3 });
+  if (tr && hs > 2 && Math.random() < dt * 16) trailPuff(p, S.duo.eq.trail, P2.yaw);
   end({
     speed: surf ? 0 : P2.swim ? hs / 9 : hs / 8.5,
     air: !P2.ground && !P2.swim && P2.air > 0.08,
@@ -381,9 +381,13 @@ function duoUI() {
   const q = $('#prompt2');
   q.hidden = !P2.near || touch;
   if (P2.near) q.lastChild.textContent = P2.near.t;
-  $('#d1c').hidden = !canDive();
-  $('#d1l').hidden = !S.abil.light || canDive();
-  $('#d1l').classList.toggle('on', !!P.light);
+  const sk = skillName(),
+    era = onUro() && canEra();
+  $('#d1c').hidden = !canDive() && !sk;
+  $('#d1c').textContent = sk || 'もぐる';
+  $('#d1l').hidden = era ? false : !S.abil.light || !$('#d1c').hidden;
+  $('#d1l').textContent = era ? '時を\nとめる' : 'ひかり';
+  $('#d1l').classList.toggle('on', !era && !!P.light);
   $('#d2c').hidden = !(P2.swim && S.abil.dive);
   $('#d1d').hidden = $('#d2d').hidden = !S.abil.dash;
 }
@@ -420,7 +424,7 @@ function bindDuo(hold) {
     () => (P2.In.dive = true),
     () => (P2.In.dive = false),
   );
-  $('#d1l').onclick = () => light();
+  $('#d1l').onclick = () => (onUro() && canEra() ? toggleHold() : light());
   $('#d1d').onclick = () => $('#bd').click();
   $('#d2d').onclick = () => $('#d2d').classList.toggle('on', (P2.In.dash = !P2.In.dash));
   $('#d1a').onclick = () => near?.f();

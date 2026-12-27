@@ -391,6 +391,7 @@ function buildHeights() {
 const U = {
   stars: { value: 1 },
   time: { value: 0 },
+  rt: { value: 0 },
   hero: { value: V3() },
   glow: { value: 0 },
   sunDir: { value: V3(0, 1, 0) },
@@ -404,6 +405,7 @@ const U = {
   season: { value: V3() }, // 夏・秋・冬の強さ（春は0）
   cloud: { value: 0 },
   data: { value: null },
+  off: { value: new T.Vector2() }, // むかしの島にいるときの ずれ
   colMap: { value: null },
 };
 const GLSL_NOISE = `
@@ -411,9 +413,9 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.;a*=.5;}return s;}
 float caus(vec2 p,float t){vec2 q=p+vec2(vn(p*1.3+t*.6),vn(p*1.3-t*.5+9.))*1.4;float a=abs(vn(q*1.2+t*.3)-.5);return pow(1.-clamp(a*3.2,0.,1.),4.);}`;
-const GLSL_DATA = `uniform highp sampler2D uData;uniform sampler2D uCol;uniform float uTime;uniform vec3 uHero;
-vec4 dataAt(vec2 w){return texture2D(uData,((w+${HALF}.)/${CELL}+.5)/${M}.);}
-float hAt(vec2 w){vec2 g=clamp((w+${HALF}.)/${CELL},0.,${N}.-.001);ivec2 i=ivec2(g);vec2 f=g-vec2(i);float a=texelFetch(uData,i,0).r,b=texelFetch(uData,i+ivec2(1,0),0).r,c=texelFetch(uData,i+ivec2(0,1),0).r,d=texelFetch(uData,i+ivec2(1,1),0).r;
+const GLSL_DATA = `uniform highp sampler2D uData;uniform sampler2D uCol;uniform float uTime;uniform vec3 uHero;uniform vec2 uOff;
+vec4 dataAt(vec2 w){return texture2D(uData,((w-uOff+${HALF}.)/${CELL}+.5)/${M}.);}
+float hAt(vec2 w){vec2 g=clamp((w-uOff+${HALF}.)/${CELL},0.,${N}.-.001);ivec2 i=ivec2(g);vec2 f=g-vec2(i);float a=texelFetch(uData,i,0).r,b=texelFetch(uData,i+ivec2(1,0),0).r,c=texelFetch(uData,i+ivec2(0,1),0).r,d=texelFetch(uData,i+ivec2(1,1),0).r;
 return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}`;
 // 季節の色。g: 草や葉の量
 const GLSL_SEASON = `uniform vec3 uSeason;vec3 seasonal(vec3 c,float g){float l=dot(c,vec3(.3,.6,.1));float pk=smoothstep(.0,.12,c.r-c.g);
@@ -425,6 +427,7 @@ const bindU = (s) => {
   s.uniforms.uData = U.data;
   s.uniforms.uCol = U.colMap;
   s.uniforms.uGlow = U.glow;
+  s.uniforms.uOff = U.off;
 };
 const SOFT_NORMAL = `float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;`;
 
@@ -466,12 +469,12 @@ function makeTerrain(scene) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;' + GLSL_DATA + GLSL_NOISE + GLSL_SEASON)
       .replace(
         '#include <emissivemap_fragment>',
-        'if(vW.x>400.&&vW.z<-300.){float lv=dataAt(vW.xz).a;totalEmissiveRadiance+=lv*vec3(2.6,.55,.07)*(.65+.7*vn(vW.xz*.7+uTime*.25));}',
+        'if(vW.x-uOff.x>400.&&vW.z<-300.){float lv=dataAt(vW.xz).a;totalEmissiveRadiance+=lv*vec3(2.6,.55,.07)*(.65+.7*vn(vW.xz*.7+uTime*.25));}',
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-    if(vW.y>0.&&(vW.x<450.||vW.z>-330.))diffuseColor.rgb=seasonal(diffuseColor.rgb,clamp(dataAt(vW.xz).g*1.5,uSeason.z*.45,1.));
+    if(vW.y>0.&&(vW.x-uOff.x<450.||vW.z>-330.))diffuseColor.rgb=seasonal(diffuseColor.rgb,clamp(dataAt(vW.xz).g*1.5,uSeason.z*.45,1.));
     float n1=vn(vW.xz*1.7),n2=vn(vW.xz*.35);diffuseColor.rgb*=.86+.16*n1+.14*n2;
     if(vW.y<0.){float c=caus(vW.xz*.45,uTime);diffuseColor.rgb*=1.+c*.9*smoothstep(0.,-1.2,vW.y)*max(smoothstep(-22.,-4.,vW.y),.26*(1.-smoothstep(110.,190.,distance(vW.xz,vec2(-640.,-560.)))));}diffuseColor.rgb*=1.-.28*smoothstep(.55,.0,abs(vW.y-.12));`,
       );
@@ -570,6 +573,7 @@ function makeWater(scene) {
       uniforms: {
         uData: U.data,
         uCol: U.colMap,
+        uOff: U.off,
         uTime: U.time,
         uHero: U.hero,
         sun: U.sunDir,
@@ -583,7 +587,7 @@ function makeWater(scene) {
       vertexShader: `varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
       fragmentShader: `varying vec3 w;uniform vec3 sun,sc,zen,hor;uniform float night,fd,rip;${GLSL_DATA}${GLSL_NOISE}
     float wv(vec2 p){float t=uTime;return vn(p*.22+t*.22)*1.2+vn(p*.55-t*vec2(.35,.2))*.55+vn(p*1.5+t*vec2(.5,-.6))*.2;}
-    void main(){vec3 V=cameraPosition-w;float D=length(V);V/=D;float dep=max(abs(w.x),abs(w.z))<${HALF - 2}.?-dataAt(w.xz).r:20.;
+    void main(){vec3 V=cameraPosition-w;float D=length(V);V/=D;float dep=max(abs(w.x-uOff.x),abs(w.z))<${HALF - 2}.?-dataAt(w.xz).r:20.;
     float e=.35;float a=wv(w.xz),k=.32/(1.+D*.012);float r=length(w.xz-uHero.xz);float rg=rip*sin(r*5.-uTime*8.)*exp(-r*.75)*.25*smoothstep(.2,1.5,r);
     vec3 n=normalize(vec3((a-wv(w.xz+vec2(e,0.)))*k+rg,.35,(a-wv(w.xz+vec2(0.,e)))*k+rg));
     bool below=cameraPosition.y<w.y;vec3 day=mix(vec3(.18,.78,.74),vec3(.015,.24,.42),1.-exp(-max(dep,0.)*.17));vec3 c=mix(day,day*vec3(.12,.2,.42),night);
@@ -625,7 +629,7 @@ function makeGrass(scene, count, R) {
         float dist=length(o);float sc=keep*smoothstep(${R}.,${(R * 0.72) | 0}.,dist)*(${flower ? '.75+inst.w*.6' : '.65+inst.w*.8'});float an=inst.w*47.;vec3 p=position;p.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*p.xz;p*=sc;
         float hy=p.y;float w=sin(uTime*1.7+wp.x*.22+wp.y*.17)*.5+sin(uTime*3.1+wp.x*.7)*.2;p.xz+=vec2(.45,.25)*w*hy*hy${flower ? '*.6' : ''};
         vec2 away=o/max(dist,.01);float push=smoothstep(1.3,.2,dist)*step(abs(uHero.y-hAt(wp)),1.5);p.xz+=away*push*hy*1.1;p.y*=1.-push*.6;
-        vec3 transformed=vec3(wp.x+p.x,hAt(wp)+p.y-.03+(sc<.02?-5.:0.),wp.y+p.z);vec3 base=pow(texture2D(uCol,((wp+${HALF}.)/${CELL}+.5)/${M}.).rgb,vec3(2.));if(wp.x<450.||wp.y>-330.)base=seasonal(base,1.);
+        vec3 transformed=vec3(wp.x+p.x,hAt(wp)+p.y-.03+(sc<.02?-5.:0.),wp.y+p.z);vec3 base=pow(texture2D(uCol,((wp-uOff+${HALF}.)/${CELL}+.5)/${M}.).rgb,vec3(2.));if(wp.x-uOff.x<450.||wp.y>-330.)base=seasonal(base,1.);
         vC=${flower ? `position.y>.3?(inst.w<.3?vec3(1.,.5,.68):inst.w<.55?vec3(1.,.86,.3):inst.w<.8?vec3(1.,.98,.95):vec3(.62,.55,1.))*color:base*.9` : 'base*mix(.7,1.16,position.y/.62)+vec3(.05,.04,.01)*inst.z*position.y'};`,
         );
       s.fragmentShader = s.fragmentShader

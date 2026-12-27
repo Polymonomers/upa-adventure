@@ -1435,7 +1435,7 @@ for (const [k, p] of [
   ['cookie', 160],
 ])
   KW[k] = { n: SKINS[k].n, s: 'skin', price: p };
-KW.t_heart = { n: 'ハートいろの きらめき', s: 'trail', price: 90, trail: ['#ff4f86', '#ff9cc0', '#ffffff'] };
+KW.t_heart = { n: 'ももいろの きらめき', s: 'trail', price: 90, trail: ['#ff4f86', '#ff9cc0', '#ffffff'] };
 KW.t_gold = { n: 'おうごんの きらめき', s: 'trail', price: 250, trail: ['#ffd34d', '#fff6c0', '#ffb02e'] };
 KW.t_leaf = { n: 'もりの かおり', s: 'trail', price: 60, trail: ['#8fd86a', '#d8f5a0', '#5fae45'] };
 Object.assign(ITEMS, KW);

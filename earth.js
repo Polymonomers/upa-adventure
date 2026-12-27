@@ -124,7 +124,8 @@ MOUNTS.x_nuru = {
   s: 1.65,
   at: [1.8, -0.12],
   b: 'ものあつめ',
-  d: '「ブラックホール」（Cキー）で、まわりの素材としんじゅを すいよせて、足もとに おとす',
+  mag: 13,
+  d: 'まわりの物が すこしずつ よってくる。「ブラックホール」（Cキー）で、まわりの素材としんじゅを すいよせて、足もとに おとす',
 };
 MOUNTS.x_gaia = {
   sp: 17,
@@ -141,6 +142,7 @@ MOUNTS.x_gaia = {
 const skillName = () => {
   const m = P.mt;
   if (m?.d.dig) return m.dig ? 'とびだす' : 'もぐる';
+  if (m?.d.era) return canEra() ? '時わたり' : holdName();
   if (m?.d.hole) return hole ? '……' : 'ブラック\nホール';
   return '';
 };
@@ -150,6 +152,7 @@ function mountSkill(on) {
   const tap = on && !m.sk;
   m.sk = on;
   if (m.d.hole && tap) startHole();
+  if (m.d.era && tap) canEra() ? eraShift() : toggleHold();
   if (m.d.dig) {
     if (m.dig) {
       const y = height(P.pos.x, P.pos.z);
@@ -192,7 +195,7 @@ function burst(small) {
   if (!small && m.run2 > 30) {
     m.run2 = 0;
     if (S.make) for (let i = 0; i < 2 + ((Math.random() * 2) | 0); i++) dropMat(P.pos, 3 + Math.random() * 3.5);
-    else (S.pearls += 2), Snd.play('pearl');
+    else getPearl(2), Snd.play('pearl');
     hud();
   }
 }
@@ -324,7 +327,7 @@ function endHole(quiet) {
   if (quiet) return;
   puff(p, 80, ['#c8a0ff', '#fff', '#ffe27a', '#8be8ff'], { s: 9, vy: 3, l: 1.4 });
   Snd.play('win');
-  toast(n ? 'まわりに おちてきたよ！ ひろいにいこう' : 'まわりには なにも なかったみたい');
+  toast(n ? 'まわりに おちてきたよ！ すぐに よってくるよ' : 'まわりには なにも なかったみたい');
 }
 function stepFalls(dt, t) {
   for (let i = falls.length - 1; i >= 0; i--) {
@@ -340,8 +343,7 @@ function stepFalls(dt, t) {
     scene.remove(f.m);
     falls.splice(i, 1);
     if (get) {
-      S.pearls += fxOn('pearl') ? 2 : 1;
-      $('#pn').textContent = S.pearls;
+      getPearl(fxOn('pearl') ? 2 : 1);
       Snd.play('pearl');
       puff(p, 7, ['#fff', '#ffc7de'], { s: 1.8, sz: 0.15 });
     } else f.q.off = 0.01; // 拾わずに はなれたら、もとの場所へもどる
@@ -374,7 +376,7 @@ function stepHole(dt, t) {
     const c = matM[i],
       q = c.m.position,
       d = hyp(q.x - p.x, q.z - p.z);
-    if (!c.suck && d < R) (c.suck = 0.01), (c.pop = null);
+    if (!c.suck && d < R) (c.suck = 0.01), (c.pop = null), (c.mag = 0);
     if (!c.suck) continue;
     c.suck += dt;
     if (c.in) q.copy(p);
@@ -432,6 +434,68 @@ function holeLift(c, dt) {
   c.m.rotation.y = c.a + U.time.value * 5;
 }
 
+// ---- いつもの ひきよせ（ヌル）。ツチノコは、その場で ぱっと拾う ----
+const mags = []; // とんでくる しんじゅ
+const magR = () => (P.mt?.d.mag && !hole && !P.room && !P.ride ? P.mt.d.mag : 0);
+// うかんで、うずをまきながら、だんだん速く
+function magFly(m, f, dt) {
+  const q = m.position,
+    dx = P.pos.x - q.x,
+    dy = P.pos.y + 0.9 - q.y,
+    dz = P.pos.z - q.z,
+    d = Math.hypot(dx, dy, dz) || 1,
+    v = Math.min(d, (1.5 + f.mag * f.mag * 16) * dt),
+    w = Math.min(1, d / 5) * 3.5 * dt;
+  f.mag += dt;
+  q.x += (dx / d) * v - (dz / d) * w;
+  q.y += (dy / d) * v + Math.max(0, 0.7 - f.mag) * 5 * dt;
+  q.z += (dz / d) * v + (dx / d) * w;
+  m.rotation.y += dt * 9;
+  return d < 1.2 || d > 70;
+}
+function magCrit(c, i, d) {
+  const keep = 3.4 + (i % 4) * 0.8;
+  c.t = 0.5;
+  c.a = Math.atan2(P.pos.x - c.m.position.x, P.pos.z - c.m.position.z);
+  c.go = d > keep;
+}
+function stepMag(dt) {
+  const R = P.mt?.d.nose ? 0 : magR(),
+    p = P.pos,
+    in_ = (q) => hyp(q.x - p.x, q.z - p.z) < R && Math.abs(q.y - p.y) < 16;
+  if (R) {
+    for (const c of matM) if (!c.mag && !c.suck && c.pop == null && in_(c.m.position)) c.mag = 0.01;
+    for (let i = falls.length - 1; i >= 0; i--)
+      if (falls[i].pop >= 1) mags.push({ m: falls[i].m, mag: 0.01 }), falls.splice(i, 1);
+    let n = 0;
+    for (const q of pearls)
+      if (!q.off && in_(q)) {
+        q.off = 240;
+        n = 1;
+        const m = new T.Mesh(EGG[0], EGG[1]);
+        m.position.set(q.x, q.y, q.z);
+        scene.add(m);
+        mags.push({ m, mag: 0.01 });
+      }
+    if (n) showPearls();
+  }
+  for (const c of matM)
+    if (c.mag && !c.suck && (P.room || P.ride || magFly(c.m, c, dt))) {
+      c.mag = 0;
+      c.y = p.y;
+      if (!P.room && !P.ride) c.m.position.set(p.x, p.y, p.z);
+    }
+  for (let i = mags.length - 1; i >= 0; i--) {
+    const f = mags[i];
+    if (!P.room && !P.ride && !magFly(f.m, f, dt)) continue;
+    scene.remove(f.m);
+    mags.splice(i, 1);
+    getPearl(fxOn('pearl') ? 2 : 1);
+    Snd.play('pearl');
+    puff(f.m.position, 7, ['#fff', '#ffc7de'], { s: 1.8, sz: 0.15 });
+  }
+}
+
 // ---- 毎フレーム ----
 let hid = 0,
   starK = 1;
@@ -440,6 +504,7 @@ function stepEarth(dt, t) {
   if (te) tedLight();
   stepHole(dt, t);
   stepFalls(dt, t);
+  stepMag(dt);
   const m = P.mt,
     dig = !!m?.dig;
   if (dig) {

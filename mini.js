@@ -36,7 +36,7 @@ function miniNear(c, D) {
       c(D(m.position.x, m.position.y, m.position.z) - 0.6, 'かがみを まわす', () => (startMini('u4'), turnMir(m))),
     );
   for (const id in MG)
-    if (st(id) && !(MG[id].once && S.mini[id]) && !(dimOf(P.pos.x) == 'past' && gone())) {
+    if (st(id) && !(MG[id].once && S.mini[id]) && !(inPast6() && gone())) {
       const p = MG[id].at();
       c(D(p.x, p.y, p.z) - 0.2, st(id) == 1 && !S.mini[id] ? MG[id].label : 'もういちど ' + MG[id].label, () => startMini(id));
     }

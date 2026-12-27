@@ -105,7 +105,9 @@ const waterAhead = () => {
 };
 const fishPlaces = (x, z, y) =>
   dimOf(x)
-    ? [dimOf(x) == 'past' ? 'past' : 'ruin']
+    ? dimOf(x) == 'old'
+      ? ['past', 'mukasi'].concat(P.biome == 'mspr' ? [] : 'msea')
+      : [{ past: 'past', star: 'star', star0: 'star0' }[dimOf(x)] || 'ruin']
     : y
       ? ['cloud']
       : nearIsle(x, z, 320)

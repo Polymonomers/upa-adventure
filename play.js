@@ -140,7 +140,8 @@ function cleanMore(o, f, num, obj) {
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
     sum: Math.round(num(obj(o.sg).sum, -1e9, 1e9, 0)),
   };
-  for (const k of [...Object.keys(MG), 'moon', 't8']) if (obj(o.mini)[k]) f.mini[k] = 1;
+  for (const k of [...Object.keys(MG), 'moon', 't8', 'w5', 'w7', 'w8', ...H7K]) if (obj(o.mini)[k]) f.mini[k] = 1;
+  fixCh6(f);
   f.mini.lit = Math.round(num(obj(o.mini).lit, 0, 7, 0));
 } // ---- 建物 ----
 let roomY = 300,
@@ -828,6 +829,7 @@ const critGeo = (k) => {
   const F = FORMS[(CRIT[k] || MYTH[k])[5]];
   if (F)
     return F(k, (CRIT[k] || MYTH[k])[6], (CRIT[k] || MYTH[k])[7]).concat(
+      ...(k == 'x_toki' ? [uroHandP()] : []),
       ...(WINGS[MYTH[k]?.[5]] ? [-1, 1].map((s) => WINGS[MYTH[k][5]][1](s)) : []),
     );
   const [, , , , , f, a, b] = CRIT[k] || MYTH[k],
@@ -897,7 +899,7 @@ const critGeo = (k) => {
   }[f]();
 };
 function stepCrit(dt, t) {
-  critT -= dt;
+  critT -= G.dt; // 時をとめていても、行った先の いきものには会える
   if (critT <= 0) {
     critT = 3;
     if (critM.length < 5 && !P.room && !P.ride) {
@@ -950,13 +952,15 @@ function stepCrit(dt, t) {
       c.go = Math.random() < 0.6;
       c.a += (Math.random() - 0.5) * 2.4;
     }
-    const run = d < 5 && hyp(P.vel.x, P.vel.z) > 9;
+    const mg = !P.mt?.d.nose && d < magR() && Math.abs(p.y - P.pos.y) < 16,
+      run = !mg && d < 5 && hyp(P.vel.x, P.vel.z) > 9;
+    if (mg) magCrit(c, i, d);
     if (run) {
       c.a = Math.atan2(p.x - P.pos.x, p.z - P.pos.z);
       c.go = true;
       c.t = 0.8;
     }
-    const sp = c.go ? (run ? 6 : 0.9) : 0,
+    const sp = c.go ? (run ? 6 : mg ? 2 + d * 0.28 : 0.9) : 0,
       x = p.x + Math.sin(c.a) * sp * dt,
       z = p.z + Math.cos(c.a) * sp * dt;
     if (
@@ -1013,11 +1017,13 @@ function buildRain() {
 }
 function ambKind() {
   const b = P.biome == 'home' ? 'meadow' : P.biome,
-    s = season(),
+    s = dimOf(P.pos.x) == 'old' && S.season == null ? 0 : season(),
     n = U.night.value > 0.6;
   if (P.room) return 'none';
-  if (dimOf(P.pos.x) == 'past') return n ? 'night' : 'meadow';
+  if (['past', 'old'].includes(dimOf(P.pos.x))) return n ? 'night' : 'meadow';
   if (dimOf(P.pos.x) == 'maze') return 'none';
+  if (dimOf(P.pos.x) == 'star') return 'city';
+  if (dimOf(P.pos.x) == 'star0') return 'night';
   if (dimOf(P.pos.x)) return P.pos.x > 0 ? 'marsh' : 'night';
   if (b == 'city' && cam.position.y < 0) return 'city';
   if (cam.position.y < 0) return 'under';
@@ -1037,10 +1043,10 @@ const ROOMBG = C('#8fc7c4'),
 function stepWeather(dt, snap) {
   const k = snap ? 1 : 1 - Math.exp(-dt * 0.5),
     w = weather(),
-    s = season(),
+    s = dimOf(P.pos.x) == 'old' && S.season == null ? 0 : season(),
     v = U.season.value;
   U.cloud.value = lerp(U.cloud.value, w == 2 ? 1 : w == 1 ? 0.6 : 0, k);
-  const c = P.room ? 0 : U.cloud.value;
+  const c = P.room ? 0 : Math.max(0, U.cloud.value);
   v.x = lerp(v.x, s == 1 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
   v.y = lerp(v.y, s == 2 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
   v.z = lerp(v.z, s == 3 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
@@ -1722,6 +1728,9 @@ function moreNear(c, D) {
   townNear(c, D);
   balNear(c, D);
   tokiNear(c, D);
+  tabiNear(c, D);
+  saikaiNear(c, D);
+  miraiNear(c, D);
   fesNear(c, D);
   miniNear(c, D);
   if (bs && bs.carry >= bs.need) {
@@ -1868,10 +1877,12 @@ function stepMore(dt, t) {
     medley.position.y = height(CITY.x, CITY.z) + 5.4 + Math.sin(t) * 0.25;
   }
   stepWeather(dt);
-  stepReef(dt, t);
+  const w = U.time.value, // 時をとめているあいだ、すすまない
+    dw = frozen() ? 0 : dt;
+  stepReef(dw, w);
   stepFish(dt, t);
-  stepCrit(dt, t);
-  stepMyth(dt, t);
+  stepCrit(dw, w);
+  stepMyth(dw, w);
   stepPet(dt, t);
   stepTA(dt, t);
   stepPhoto(t);
@@ -1879,10 +1890,10 @@ function stepMore(dt, t) {
   stepHouse(dt);
   stepChests(dt);
   stepBgm(dt);
-  stepMats(dt, t);
+  stepMats(dw, w);
   stepMatSay(dt);
   stepShop(dt);
-  stepTown(dt, t);
+  P.ride || te ? stepTown(dt, t) : stepTown(dw, w);
   stepBal(dt, t);
   stepGuide();
   stepFes(dt, t);

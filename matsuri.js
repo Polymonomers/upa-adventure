@@ -700,6 +700,7 @@ function bigHanabi(p) {
       in_ = i % 4 == 0 ? 0.5 : 1;
     Object.assign(e, {
       l: 1.5 + Math.random() * 0.5,
+      sh: 0,
       x: p.x,
       y: p.y,
       z: p.z,

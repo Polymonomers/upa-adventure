@@ -1436,7 +1436,7 @@ const TANI = {
       b,
       m,
       f: (t) => {
-        m.rotation.y = b.a + t * 0.45;
+        m.rotation.y = b.a - t * 0.45; // 木馬の むいているほうへ
         m.h.forEach((h, i) => {
           const a = i * 0.7854,
             R = i % 2 ? 3.4 : 2.3;

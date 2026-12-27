@@ -149,7 +149,7 @@ function nearWay(p) {
     bd = Math.min(150, hyp(p.x - P.pos.x, p.z - P.pos.z) * 0.6);
   ways.forEach((w, i) => {
     const d = hyp(w.x - p.x, w.z - p.z);
-    if (S.way[i] && d < bd) (bd = d), (b = i);
+    if (S.way[i] && sameEra(w) && d < bd) (bd = d), (b = i);
   });
   return b;
 }

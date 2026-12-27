@@ -866,7 +866,7 @@ function endAsobi(done) {
     top = s > (S.px.ds[a.gk] || 0);
   S.pearls += pay;
   if (top) S.px.ds[a.gk] = Math.min(9999, s);
-  if (pay) toast(`しんじゅ ${pay}こ！${top && s ? ' さいこう記録！' : ''}`);
+  if (pay) toast(`しんじゅ +${pay}${top && s ? ' さいこう記録！' : ''}`);
   a.done?.(a);
   hud();
   save(1);
