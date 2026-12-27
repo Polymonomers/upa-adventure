@@ -346,6 +346,9 @@ function bgmKey() {
   if (panel == 'shop' || panel == 'craft') return 'shop';
   if (sg) return { 10: 'village', 100: 'city', 1000: 'race' }[sg.fee];
   if (P.ride?.bal) return 'sky';
+  if (P.ride?.aq) return 'city';
+  if (P.ride?.bye || G.mini?.id == 't9' || (P.biome == 'past' && (st('t8') == 1 || gone()))) return 'wakare';
+  if (G.fes) return 'matsuri';
   if (P.room) return 'home';
   const b = P.biome;
   if (G.bgm) {

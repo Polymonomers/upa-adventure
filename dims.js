@@ -1,18 +1,23 @@
 // 第4章「ちていの 古代いせき」と第5章「月の ぼうけん」の世界。
 // 島から遠くはなれた所に、それぞれの地形をおいて、のりもので行き来する
-const DIM = { ruin: { x: 3000, z: 0 }, moon: { x: -3000, z: 0 } },
+const DIM = { ruin: { x: 3000, z: 0 }, moon: { x: -3000, z: 0 }, past: { x: 6000, z: 0 }, maze: { x: 9000, z: 0 } },
   DR = 144, // 歩ける半径
   DN = 160,
   DC = 2.2,
   DHF = (DN * DC) / 2;
-const dimOf = (x) => (x > 2000 ? 'ruin' : x < -2000 ? 'moon' : null);
+const dimOf = (x) => (x > 7500 ? 'maze' : x > 4500 ? 'past' : x > 2000 ? 'ruin' : x < -2000 ? 'moon' : null);
 const ruinOn = () => (S.q.u1?.st || 0) > 0,
   moonOn = () => !!S.mini.moon;
 const ULAKE = [-88, 18],
   VALLEY = [70, -72],
   CAVE = [92, 24],
   SILO = [-58, -96],
-  SONG = [-52, -32];
+  SONG = [-52, -32],
+  // 第6章: 過去と いまで 同じ場所
+  GATE0 = [31, 24],
+  TREE0 = [-34, -6],
+  CLK0 = [0, -40],
+  CANAL = [78, 26];
 const CRATERS = [
   [-84, -34, 34, 8],
   [70, 62, 22, 6],
@@ -30,7 +35,8 @@ function dimRaw(k, x, z) {
   const d = hyp(x, z),
     flat = (h, [cx, cz], y, r0, r1) => lerp(h, y, sstep(r1, r0, hyp(x - cx, z - cz)));
   let h;
-  if (k == 'ruin') {
+  if (k == 'maze') return mazeRaw(x, z);
+  if (k == 'ruin' || k == 'past') {
     h = 3.4 + noise(x / 17 + 50, z / 17) * 1.5 + noise(x / 6, z / 6 + 9) * 0.35;
     h = flat(h, [0, 0], 9, 22, 36);
     h = flat(h, VALLEY, 3 + noise(x / 11, z / 11) * 0.8, 48, 64);
@@ -39,7 +45,10 @@ function dimRaw(k, x, z) {
     h = flat(h, SONG, 4, 11, 18);
     h = flat(h, [0, 106], 3.4, 13, 22);
     h = flat(h, ULAKE, -8, 16, 44);
-    h += sstep(128, 164, d + noise(x / 9, z / 9 + 30) * 6) * 46;
+    h = flat(h, GATE0, 7, 12, 19);
+    h = flat(h, TREE0, 7.5, 11, 18);
+    h = flat(h, CLK0, 7, 9, 16);
+    h += sstep(128, 164, d + noise(x / 9, z / 9 + 30) * 6) * (k == 'past' ? 24 : 46);
   } else {
     h = 6 + noise(x / 38 + 90, z / 38) * 3.6 + noise(x / 9, z / 9 + 40) * 0.5;
     for (const [cx, cz, r, dp] of CRATERS) {
@@ -82,7 +91,7 @@ function dimH(x, z) {
   return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 const dimBiome = (x, z) =>
-  dimOf(x) == 'moon' ? 'moon' : hyp(x - DIM.ruin.x - VALLEY[0], z - VALLEY[1]) < 60 ? 'valley' : 'ruin';
+  dimOf(x) != 'ruin' ? dimOf(x) : hyp(x - DIM.ruin.x - VALLEY[0], z - VALLEY[1]) < 60 ? 'valley' : 'ruin';
 Object.assign(BIOME_NAME, { ruin: 'ちていの 古代いせき', valley: 'きょうりゅうの谷', moon: '月の うさぎ平' });
 const RU = (x, z, y = 0) => V3(DIM.ruin.x + x, dimH(DIM.ruin.x + x, z) + y, z),
   MO = (x, z, y = 0) => V3(DIM.moon.x + x, dimH(DIM.moon.x + x, z) + y, z);
@@ -94,7 +103,23 @@ const RUWAY = WAYS.length - 3;
 function dimCol(k, x, z, h, sl, o) {
   const n = noise(x / 13 + 7, z / 13) * 0.5 + 0.5,
     m = noise(x / 5, z / 5 + 70) * 0.5 + 0.5;
-  if (k == 'ruin') {
+  if (k == 'maze') {
+    o.set(h > 6 ? '#3a4458' : '#5a6a7a').lerp(_c2.set(h > 6 ? '#2a3346' : '#7a8c98'), n);
+    o.lerp(_c2.set('#4a7a6a'), sstep(0.6, 0.85, m) * 0.5);
+  } else if (k == 'past') {
+    o.set('#66a852').lerp(_c2.set('#9cc86c'), n);
+    o.lerp(_c2.set('#c4d880'), sstep(0.62, 0.85, m) * 0.5);
+    o.lerp(_c2.set('#f0dca8'), sstep(2.2, 0.4, h));
+    o.lerp(_c2.set('#a89a7c'), sstep(0.6, 1.1, sl));
+    const d = Math.min(
+      Math.abs(hyp(x, z) - 42),
+      z > 18 ? Math.abs(x) : 99,
+      z > 50 && z < 86 ? Math.abs(x) - 9 : 99,
+      hyp(x, z) - 20,
+      hyp(x - GATE0[0], z - GATE0[1]) - 6,
+    );
+    o.lerp(_c2.set('#ead8ac'), sstep(3.4, 2.2, d + m) * 0.9);
+  } else if (k == 'ruin') {
     const v = sstep(64, 50, hyp(x - VALLEY[0], z - VALLEY[1]));
     o.set('#a08a6a').lerp(_c2.set('#c9b288'), n);
     o.lerp(_c2.set('#3fa58c'), sstep(0.52, 0.8, m) * 0.7 * (1 - v));
@@ -111,7 +136,8 @@ function dimCol(k, x, z, h, sl, o) {
   return o;
 }
 const _c2 = new T.Color();
-const dimImgs = {};
+const dimImgs = {},
+  DSKY = { ruin: '#1c2c38', moon: '#16122e', past: '#4f9a58', maze: '#0a0e18' };
 function dimImg(k) {
   if (dimImgs[k]) return dimImgs[k];
   const c = document.createElement('canvas'),
@@ -129,7 +155,7 @@ function dimImg(k) {
         s = clamp(0.95 + (h - dimH(X + x - 3, z - 3)) * 0.13, 0.55, 1.3);
       dimCol(k, x, z, h, 0, o);
       if (h < 0) o.set('#2f9fb0');
-      if (hyp(x, z) > DR + 2) o.set(k == 'ruin' ? '#1c2c38' : '#16122e');
+      if (hyp(x, z) > DR + 2) o.set(DSKY[k]);
       const [r, gg, b] = [o.r, o.g, o.b].map((v) => 255 * Math.min(1, Math.pow(v, 1 / 2.2) * s));
       I.data.set([r, gg, b, 255], (j * n + i) * 4);
     }
@@ -140,8 +166,9 @@ function drawDimMap(g, mx, mz, R, w) {
   const k = dimOf(mx);
   if (!k) return;
   const s = w / (2 * R);
-  g.fillStyle = k == 'ruin' ? '#1c2c38' : '#16122e';
+  g.fillStyle = DSKY[k];
   g.fillRect(0, 0, w, w);
+  if (k == 'maze') return; // 水路では、地図が 見えない
   g.drawImage(dimImg(k), (DIM[k].x - DHF - mx + R) * s, (-DHF - mz + R) * s, 2 * DHF * s, 2 * DHF * s);
 }
 const DIMNAMES = [
@@ -283,7 +310,6 @@ Object.assign(FORMS, {
       }),
     ),
     part(cyl(0.075, 0.055, 0.12, 14), { c: b, p: [0, 0.5, 0.31], r: [Math.PI / 2, 0, 0] }),
-    part(sph(0.44, 22, 14), { c: '#dff4ff', p: [0, -9, 0], s: 0.01 }),
     ...LR((s) => part(cyl(0.012, 0.012, 0.22, 5), { c: '#ffd34d', p: [s * 0.1, 0.98, 0], r: [0, 0, -s * 0.3] })),
     ...LR((s) => part(sph(0.05, 8, 6), { c: '#ff9cd0', k: 1.4, p: [s * 0.135, 1.1, 0] })),
     ...eyes(0.12, 0.66, 0.27, 0.05),
@@ -451,13 +477,19 @@ function buildDim(k) {
       }
     },
     col_ = (x, z, r, top) => addCollider(X + x, z, r, top);
-  (k == 'ruin' ? dressRuin : dressMoon)({ g, X, put, col: col_, y, solid, glow });
+  ({ ruin: dressRuin, moon: dressMoon, past: dressPast, maze: dressMaze })[k]({ g, X, put, col: col_, y, solid, glow });
   if (solid.length) {
     const s = new T.Mesh(merge(solid), M_('#ffffff', { v: 1, r: 0.9 }));
     s.castShadow = s.receiveShadow = true;
     g.add(s);
   }
-  if (glow.length) g.add(new T.Mesh(merge(glow), M_('#ffffff', { v: 1, e: 0.26, ec: k == 'ruin' ? '#5fc8d0' : '#b8a0ff' })));
+  if (glow.length)
+    g.add(
+      new T.Mesh(
+        merge(glow),
+        M_('#ffffff', { v: 1, e: 0.26, ec: { ruin: '#5fc8d0', moon: '#b8a0ff', past: '#ffe0a0', maze: '#5fc8d0' }[k] }),
+      ),
+    );
 }
 const litP = (geo, o) => litPart(geo, { k: 1.25, ...o });
 const crystalP = (c, t, n = 5) =>
@@ -528,6 +560,9 @@ function dressRuin({ g, put, col, y, X }) {
       hyp(x - CAVE[0], z - CAVE[1]) < 27 ||
       hyp(x - SILO[0], z - SILO[1]) < 14 ||
       hyp(x - 34, z + 38) < 9 ||
+      hyp(x - GATE0[0], z - GATE0[1]) < 14 ||
+      hyp(x - TREE0[0], z - TREE0[1]) < 15 ||
+      hyp(x - CLK0[0], z - CLK0[1]) < 10 ||
       TORCH.some(([a, b]) => hyp(a - x, b - z) < 5) ||
       hyp(x, z) < 25;
   // 神殿
@@ -964,8 +999,29 @@ function dimLight(dt) {
   if (!DG[k]) buildDim(k);
   flies.visible = false;
   const f = scene.fog;
+  if (k == 'past') {
+    // 青空のした。時こくは 島と同じように うつる
+    sky.visible = true;
+    f.color.lerp(_c2.set('#ffe6c0'), 0.18 * (1 - U.night.value));
+    lamp.intensity = Math.min(lamp.intensity, lerp(5, 15, U.night.value)); // 昼は まぶしすぎないように
+    return;
+  }
   U.cloud.value = -2; // 雲をけす
   U.dusk.value = 0;
+  if (k == 'maze') {
+    sky.visible = false;
+    f.color.set('#04060c');
+    scene.background = f.color;
+    f.density = U.fogD.value = P.light ? 0.016 : 0.03;
+    U.hor.value.copy(f.color);
+    U.zen.value.copy(f.color);
+    U.night.value = 1;
+    hemi.color.set('#6a8ad0');
+    hemi.groundColor.set('#1a2030');
+    hemi.intensity = 0.42;
+    sun.intensity = 0.02;
+    return;
+  }
   if (k == 'ruin') {
     const w = 0.12 + 0.88 * (S.mini.u2 ? 1 : (S.mini.lit || 0) / 7);
     lumi = lumi ? lerp(lumi, w, Math.min(1, dt * 0.8)) : w;
@@ -1143,14 +1199,14 @@ function stepDims(dt, t) {
   const k = dimOf(P.pos.x);
   if (rocketG && !P.ride?.dim) {
     // とめてあるロケットとドリル
-    rocketG.visible = k != null || moonOn();
+    rocketG.visible = k == 'ruin' || k == 'moon' || (!k && moonOn());
     const p = k == 'moon' ? LAND.moon() : k == 'ruin' ? RU(...SILO) : V3(0, -500, 0);
     rocketG.position.copy(p);
     rocketG.rotation.y = 0;
-    drillG.visible = k != 'moon';
+    drillG.visible = !k || k == 'ruin';
     if (k == 'ruin') drillG.position.copy(RU(13, 108, 2.2));
     else drillG.position.set(140, height(140, 266) + 2.2, 266);
-  } else if (!rocketG && k) {
+  } else if (!rocketG && (k == 'ruin' || k == 'moon')) {
     drillG = new T.Mesh(merge(drillP()), propMat);
     rocketG = new T.Mesh(merge(rocketP()), propMat);
     drillG.castShadow = rocketG.castShadow = true;
@@ -1161,4 +1217,5 @@ function stepDims(dt, t) {
     ufo.position.y = dimH(DIM.moon.x + 94, -24) + 2.2 + Math.sin(t * 1.3) * 0.4;
   }
   stepMini(dt, t);
+  stepToki(dt, t);
 }

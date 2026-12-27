@@ -69,7 +69,7 @@ svg, canvas { display: block; }
 #rt { right: calc(14px + var(--sr)); top: calc(14px + var(--st)); display: grid; justify-items: center; gap: 6px; }
 #mini { width: 132px; height: 132px; border-radius: 50%; border: 4px solid var(--paper); background: #1b7f93; }
 #place { background: var(--deep); color: #fff; font-size: 14px; font-weight: 700; border-radius: 12px; padding: 1px 12px; }
-#menu { display: grid; grid-template-columns: repeat(2, 52px); gap: 8px; margin-top: 2px; }
+#menu { display: grid; grid-template-columns: repeat(3, 52px); gap: 8px; margin-top: 2px; }
 #menu button { width: 52px; height: 52px; border-radius: 18px; background: var(--paper); display: grid; place-items: center; color: var(--deep); box-shadow: 0 3px 0 #b9d4d0; }
 #menu svg { width: 28px; height: 28px; }
 #prompt { left: 50%; bottom: calc(clamp(90px, 17vh, 150px) + var(--sb)); transform: translateX(-50%); background: var(--paper); border-radius: 24px; min-height: 48px; padding: 6px 22px 6px 10px; font-weight: 900; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 0 #b9d4d0; white-space: nowrap; }
@@ -248,8 +248,8 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
   #pad button { font-size: 15px; }
   #pad #bj { font-size: 18px; }
   .touch #prompt { right: calc(32px + var(--sr)); bottom: calc(262px + var(--sb)); min-height: 64px; border-radius: 32px; font-size: 19px; }
-  .touch #menu { grid-template-columns: repeat(2, 58px); }
-  .touch #menu button { width: 58px; height: 58px; }
+  .touch #menu { grid-template-columns: repeat(3, 56px); }
+  .touch #menu button { width: 56px; height: 56px; }
 }
 @media (max-width: 900px) and (min-width: 601px) and (min-height: 481px) { #boss { left: 56%; } }
 /* スマホのたて向き、iPadの細い分割表示 */
@@ -257,7 +257,7 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
   #lt { left: calc(10px + var(--sl)); top: calc(10px + var(--st)); width: min(230px, calc(100vw - 142px)); }
   #rt { right: calc(10px + var(--sr)); top: calc(10px + var(--st)); }
   #mini { width: 100px; height: 100px; }
-  #menu { grid-template-columns: repeat(2, 46px); }
+  #menu { grid-template-columns: repeat(3, 46px); }
   #menu button { width: 46px; height: 46px; }
   #boss { left: calc(10px + var(--sl)); top: calc(150px + var(--st)); transform: none; padding: 6px 14px; }
   #timer { top: calc(150px + var(--st)); left: 35%; }
@@ -275,8 +275,8 @@ input[type=text] { width: 62%; height: 46px; padding: 0 14px; font: 700 16px/1 "
 /* スマホのよこ向き: 右上の表示とジャンプボタンが重ならないように低くする */
 @media (max-height: 480px) {
   #mini { width: 84px; height: 84px; }
-  #menu, .touch #menu { grid-template-columns: repeat(6, 40px); gap: 5px; }
-  #menu button, .touch #menu button { width: 40px; height: 40px; border-radius: 14px; }
+  #menu, .touch #menu { grid-template-columns: repeat(5, 44px); gap: 5px; }
+  #menu button, .touch #menu button { width: 44px; height: 44px; border-radius: 14px; }
   #title p { margin-top: 12px; }
   #talk { min-height: 0; bottom: calc(10px + var(--sb)); }
   #talk p { min-height: 1.6em; }
@@ -320,7 +320,7 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 .dp button { width: 66px; height: 66px; border-radius: 50%; background: #0b4f5ccc; color: #fff; font-weight: 900; font-size: 13px; border: 3px solid #ffffffaa; }
 .dp button.on { background: #f0a020; }
 .dp button.press { transform: scale(.93); }
-#d1c, #d2c { grid-column: 1; }
+#d1c, #d1l, #d2c { grid-column: 1; }
 #d1d, #d2d { grid-column: 2; }
 .dp .dj { grid-column: 1 / 3; width: 104px; height: 104px; font-size: 17px; background: var(--pink); }
 #d2 .dj { background: #1fa58d; }
@@ -334,8 +334,8 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 #prompt2 { left: 72%; bottom: calc(clamp(90px, 17vh, 150px) + var(--sb)); transform: translateX(-50%); background: #c9f5ea; border-radius: 24px; min-height: 48px; padding: 6px 22px 6px 10px; font-weight: 900; display: flex; align-items: center; gap: 10px; }
 .duo:not(.touch) #prompt { left: 30%; }
 @media (min-width: 700px) and (min-height: 560px) { #stick2 { --s: 150px; bottom: calc(46px + var(--sb)); } }
-@media (max-height: 480px) { #menu, .touch #menu { grid-template-columns: repeat(8, 40px); } }
-@media (max-height: 480px) and (max-width: 760px) { #menu, .touch #menu { grid-template-columns: repeat(4, 40px); } }
+@media (max-height: 480px) { #menu, .touch #menu { grid-template-columns: repeat(9, 40px); } }
+@media (max-height: 480px) and (max-width: 760px) { #menu, .touch #menu { grid-template-columns: repeat(5, 40px); } }
 .pt .best { display: block; width: fit-content; margin: 2px 0 3px; padding: 1px 9px; border-radius: 9px; background: #ffe08a; color: #5a3d00; font-size: 12px; }
 /* 家具をおいているとき: 画面ぜんたいを さわれるように、ほかのボタンをかくす */
 .placing #menu, .placing #mini, .placing #quest, .placing .t { visibility: hidden !important; }
@@ -480,3 +480,37 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 .nw { font-style: normal; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--pink); color: #fff; font-size: 11px; }
 #fgo, #ffree { margin: 10px 0 0; }
 .fhint { text-align: center; font-weight: 700; }
+
+/* おしらせは 左のはしに小さく。うぱや景色を かくさない */
+#toast { left: calc(16px + var(--sl, 0px)); top: calc(150px + var(--st, 0px)); transform: none; justify-items: start; gap: 6px; width: min(330px, 58vw); }
+#toast div { font-size: 14px; line-height: 1.4; padding: 6px 14px; border-radius: 15px; background: #0b4f5ce6; }
+#hud.bal ~ #toast, .tidying #toast { top: calc(84px + var(--st, 0px)); }
+/* やりたいこと */
+.gq { position: relative; }
+.gb { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.gb:empty { display: none; }
+.gb .mini { min-height: 44px; padding: 0 18px; }
+.lg { display: flex; gap: 12px; align-items: baseline; }
+.lg small { flex: none; width: 40px; }
+.lg b { font-size: 14px; }
+.nagp { background: var(--lemon); border-radius: 14px; padding: 8px 14px; font-weight: 700; }
+.nag #menu [data-tab=set] { position: relative; }
+.nag #menu [data-tab=set]::after { content: ''; position: absolute; right: -3px; top: -3px; width: 13px; height: 13px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
+/* ミニゲーム */
+#asobi { position: fixed; inset: 0; z-index: 9; background: #0b4f5c; touch-action: none; }
+#asc { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#asq { position: absolute; right: calc(14px + var(--sr)); top: calc(12px + var(--st)); min-height: 44px; padding: 0 18px; border-radius: 22px; background: #fffdf6dd; color: var(--deep); font-weight: 900; }
+/* すいぞくかん */
+#aqh { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+#aqn { position: absolute; left: 50%; top: calc(20px + var(--st)); transform: translateX(-50%); text-align: center; color: #fff; font-weight: 900; font-size: 26px; -webkit-text-stroke: 5px var(--deep); paint-order: stroke fill; white-space: nowrap; }
+#aqn small { display: block; font-size: 17px; }
+#aqb { position: absolute; right: calc(16px + var(--sr)); bottom: calc(18px + var(--sb)); display: grid; gap: 10px; }
+#aqb button { pointer-events: auto; min-height: 54px; padding: 0 22px; border-radius: 27px; background: var(--paper); color: var(--deep); font-weight: 900; box-shadow: 0 4px 0 #0b4f5c33; }
+#aqb #aqo { background: var(--pink); color: #fff; }
+#hud.aq #rt { display: none !important; }
+#pb .mini { min-height: 44px; }
+@media (max-width: 600px) { #toast { top: calc(300px + var(--st, 0px)); } }
+
+/* お別れの場面の字まく */
+#cap6 { position: fixed; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9; width: max-content; max-width: 88vw; padding: 14px 26px; border-radius: 18px; background: #0b1c3ab8; color: #fffdf0; font-weight: 700; font-size: clamp(17px, 2.3vw, 24px); line-height: 1.6; text-align: center; opacity: 0; transition: opacity .8s; pointer-events: none; }
+#cap6.on { opacity: 1; }

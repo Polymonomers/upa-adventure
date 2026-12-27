@@ -47,6 +47,8 @@ const freshMore = () => ({
   mini: {},
   sg: { n: 0, best: 0, sum: 0 }, // すごろくの記録
   ...freshNew(),
+  ...freshPx(),
+  ...freshToki(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -131,12 +133,14 @@ function cleanMore(o, f, num, obj) {
   cleanFav(o, f, obj);
   cleanMake(o, f, num, obj);
   cleanTown(o, f, num, obj);
+  cleanPx(o, f, num, obj);
+  cleanToki(o, f, num, obj);
   f.sg = {
     n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
     sum: Math.round(num(obj(o.sg).sum, -1e9, 1e9, 0)),
   };
-  for (const k of [...Object.keys(MG), 'moon']) if (obj(o.mini)[k]) f.mini[k] = 1;
+  for (const k of [...Object.keys(MG), 'moon', 't8']) if (obj(o.mini)[k]) f.mini[k] = 1;
   f.mini.lit = Math.round(num(obj(o.mini).lit, 0, 7, 0));
 } // ---- 建物 ----
 let roomY = 300,
@@ -1012,6 +1016,8 @@ function ambKind() {
     s = season(),
     n = U.night.value > 0.6;
   if (P.room) return 'none';
+  if (dimOf(P.pos.x) == 'past') return n ? 'night' : 'meadow';
+  if (dimOf(P.pos.x) == 'maze') return 'none';
   if (dimOf(P.pos.x)) return P.pos.x > 0 ? 'marsh' : 'night';
   if (b == 'city' && cam.position.y < 0) return 'city';
   if (cam.position.y < 0) return 'under';
@@ -1715,6 +1721,8 @@ function moreNear(c, D) {
   if (P.ride || P.fish || shoot || placing) return;
   townNear(c, D);
   balNear(c, D);
+  tokiNear(c, D);
+  fesNear(c, D);
   miniNear(c, D);
   if (bs && bs.carry >= bs.need) {
     const p = live[bs.id].pts[0];
@@ -1782,7 +1790,16 @@ function moreNear(c, D) {
         scene.remove(m.m);
         critM.splice(i, 1);
       });
-  if (S.abil.rod && P.ground && !P.room && !bs && (P.biome == 'cloud' || P.pos.y < 40) && P.biome != 'sky' && waterAhead())
+  if (
+    dimOf(P.pos.x) != 'maze' &&
+    S.abil.rod &&
+    P.ground &&
+    !P.room &&
+    !bs &&
+    (P.biome == 'cloud' || P.pos.y < 40) &&
+    P.biome != 'sky' &&
+    waterAhead()
+  )
     c(3.38, 'つりをする', castRod);
 }
 function askTA(k) {
@@ -1867,6 +1884,8 @@ function stepMore(dt, t) {
   stepShop(dt);
   stepTown(dt, t);
   stepBal(dt, t);
+  stepGuide();
+  stepFes(dt, t);
   stepDims(dt, t);
   stepTidy(dt, t);
   stepMount(dt, t);
@@ -1906,6 +1925,9 @@ function applyMore() {
   if (shoot) closePhoto();
   P.ride = null;
   clearBal();
+  endFes();
+  leaveAq();
+  gd = null;
   P.room = 0;
   turtle.visible = boat.visible = false;
   mountOff(1);

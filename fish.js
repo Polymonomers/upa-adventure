@@ -105,7 +105,7 @@ const waterAhead = () => {
 };
 const fishPlaces = (x, z, y) =>
   dimOf(x)
-    ? ['ruin']
+    ? [dimOf(x) == 'past' ? 'past' : 'ruin']
     : y
       ? ['cloud']
       : nearIsle(x, z, 320)

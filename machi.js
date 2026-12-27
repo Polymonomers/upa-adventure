@@ -1066,7 +1066,13 @@ function stepFolk(dt, t) {
     if (vacancy() > 0 && !te?.gh) moveIn(1);
   }
   const near_ = (te || inTown(P.pos.x, P.pos.z, 95)) && !P.room,
-    n = near_ ? Math.min(Math.max(8, FSHOW - Object.keys(S.town.r).length / 2) | 0, F.length) : 0,
+    n = near_
+      ? Math.min(
+          Math.max(8, FSHOW - Object.keys(S.town.r).length / 2) | 0,
+          F.length,
+          G.fes ? Math.max(0, 14 - Object.keys(S.town.r).length) : 99,
+        )
+      : 0,
     L = F.slice(-n || F.length);
   if (tick % 12 == 3) {
     for (let i = folkM.length; i--; )
@@ -1091,8 +1097,9 @@ function moveIn(n, quiet) {
     while (S.town.f.includes(s));
     S.town.f.push(s);
     if (!quiet) {
-      toast(`「${folkOf(s).n}」が 町に ひっこしてきた！（${popN()}人）`);
-      Snd.play('pearl');
+      const m = `「${folkOf(s).n}」が 町に ひっこしてきた！（${popN()}人）`;
+      if (inTown(P.pos.x, P.pos.z, 70)) toast(m), Snd.play('pearl');
+      else note(m); // 遠くにいるときは、きろくだけ
     }
   }
   save();
@@ -1122,6 +1129,7 @@ function buildWalk() {
 let crowd = 0,
   crowdT = -1;
 function townWalk(m, g, dt, t, sp = 1) {
+  if (G.fes) return fesWalk(m, g, dt, t);
   if (!walkL.length) return;
   if (m.k == null || !walkS.has(m.k)) {
     m.k = walkL[(Math.random() * walkL.length) | 0];

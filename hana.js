@@ -30,7 +30,7 @@ const petals = (n, r0, r, len, w, c, t, o = {}) =>
       const a = (i / n) * TAU + (o.a || 0) + Math.PI / 2;
       return part(sph(r, 8, 6), {
         c: Array.isArray(c) ? c[i % c.length] : c,
-        t: Array.isArray(c) ? c[i % c.length] : t,
+        t: Array.isArray(c) ? c[i % c.length] : Array.isArray(t) ? t[i % t.length] : t,
         k: o.k || 1,
         p: [Math.cos(a) * r0, Math.sin(a) * r0, o.z || 0],
         r: [0, 0, a],
@@ -280,6 +280,76 @@ Object.assign(CROPS, {
   nijibara: ['にじいろバラ', 20, 480, 3, '#ff9acb', '#5fb8a0', 1],
 });
 for (const k in CROPS) FOODN[k] = CROPS[k][0];
+// かけあわせ: となりの花だんに この花があると生まれる、めずらしい色 [色, 先の色, よび名, あいて]
+const BREED = {
+  tulip: [
+    ['#ff8a3a', '#ffd08a', 'オレンジ', 'himawari'],
+    ['#4a2f7a', '#9a7ad0', 'くろむらさき', 'lavender'],
+  ],
+  rose: [
+    ['#8a4ae0', '#c8a0ff', 'むらさき', 'lavender'],
+    ['#ff9a5a', '#ffd0a0', 'オレンジ', 'gerbera'],
+  ],
+  gerbera: [
+    [['#ffffff', '#ff5f9a'], '#ffd0e0', 'しましま', 'cosmos'],
+    ['#8ad86a', '#d0f8b0', 'みどり', 'ajisai'],
+  ],
+  cosmos: [
+    ['#ffd84a', '#fff4b0', 'きいろ', 'tanpopo'],
+    [['#ffffff', '#c8407a'], '#ffd8ea', 'しましま', 'sakuraso'],
+  ],
+  sakuraso: [
+    ['#6ab0ff', '#d8ecff', 'みずいろ', 'asagao'],
+    ['#ff6a5a', '#ffd0b0', 'さんごいろ', 'tulip'],
+  ],
+  yuri: [
+    ['#c86ae8', '#f0d0ff', 'むらさき', 'asagao'],
+    ['#ffe04a', '#fffbc0', 'きいろ', 'himawari'],
+  ],
+  asagao: [
+    ['#30c8c0', '#fffbe0', 'みずあさぎ', 'ajisai'],
+    ['#2a2a7a', '#ffe27a', 'よぞら', 'hoshibana'],
+  ],
+  ajisai: [
+    ['#ffe88a', '#ffffff', 'レモン', 'tanpopo'],
+    ['#ff6aa0', '#8ab4ff', 'ゆうやけ', 'rose'],
+  ],
+  tanpopo: [
+    ['#ff9ad0', '#ffe0f0', 'ピンク', 'sakuraso'],
+    ['#ff8a2a', '#ffc86a', 'オレンジ', 'gerbera'],
+  ],
+  lavender: [
+    ['#ffffff', '#e8f0ff', 'しろ', 'kasumi'],
+    ['#30b0d8', '#a0ecff', 'みずいろ', 'asagao'],
+  ],
+  kasumi: [
+    ['#ffe27a', '#fff8d0', 'きいろ', 'himawari'],
+    ['#c8a0ff', '#ecdcff', 'ふじいろ', 'lavender'],
+  ],
+  himawari: [
+    ['#e0403a', '#ff9a6a', 'あか', 'rose'],
+    ['#ffffff', '#fff8d8', 'しろ', 'yuri'],
+  ],
+  hoshibana: [
+    ['#7a5af0', '#d0c0ff', 'よいやみ', 'lavender'],
+    ['#ff6a6a', '#ffd8b0', 'あかぼし', 'tulip'],
+  ],
+  nijibara: [
+    [['#ffd76a', '#fff6c8', '#ffb83a'], '#fff', 'おうごん', 'hoshibana'],
+    [['#3a3a8a', '#6a5ad0', '#2a2a5a', '#8a7af0', '#4a4aa0', '#fff0a0'], '#fff', 'よぞら', 'yuri'],
+  ],
+};
+const BASEN = {}; // はじめから えらべる色の数
+for (const k in BREED) {
+  BASEN[k] = FLO[k].cols.length;
+  FLO[k].cols.push(...BREED[k]);
+}
+const isBred = (s) => {
+    const f = splitF(s);
+    return !!f && f[1] >= BASEN[f[0]];
+  },
+  colsOf = (k) => FLO[k].cols.map((_, i) => i).filter((i) => i < BASEN[k] || S.px.fc[k + i]),
+  bredN = () => Object.keys(S.px.fc).length;
 const NIJIN = 8, // にじいろバラのたねがもらえるまでに、育てる花の数
   isFlo = (k) => Object.prototype.hasOwnProperty.call(FLO, k),
   floN = () => Object.keys(S.fl).length,
@@ -304,7 +374,8 @@ function floGeo(k, g, v = 0) {
     one = (x, z, h, sc, vv) => {
       L.push(part(cyl(0.012, 0.017, h, 5), { c: l, p: [x, h / 2, z] }));
       if (b) {
-        const e = merge(bloomParts(k, vv % o.cols.length));
+        const L_ = colsOf(k),
+          e = merge(bloomParts(k, L_[vv % L_.length]));
         e.scale(sc, sc, sc);
         if (!o.up) e.rotateX(-0.55);
         L.push(e.translate(x, h + (o.up ? 0.09 * sc : 0), z));
@@ -553,7 +624,21 @@ MORE.seed = (b) => {
     },
   ).join(
     '',
-  )}</div><p>${seedTab ? '花は、クラフト屋さんで「花かざり」にできます。1つの花だんに、いろいろな色がさきます。' : 'やさいは、りょうりに使えます。'}おうちにいない間も そだちます。水をやると、のこりの時間が半分になります。</p>`;
+  )}</div><p>${seedTab ? '花は、クラフト屋さんで「花かざり」にできます。1つの花だんに、いろいろな色がさきます。花だんを となりどうしに ならべて ちがう花を育てると、めずらしい色が 生まれることも。' : 'やさいは、りょうりに使えます。'}おうちにいない間も そだちます。水をやると、のこりの時間が半分になります。</p>`;
+  if (seedTab && floN())
+    b.insertAdjacentHTML(
+      'beforeend',
+      `<h2>かけあわせ ずかん <small>${bredN()} / 28</small></h2><div class="grid">${Object.keys(BREED)
+        .filter((k) => S.fl[k])
+        .flatMap((k) =>
+          BREED[k].map((c, i) => {
+            const s = k + (BASEN[k] + i),
+              o = S.px.fc[s];
+            return `<div class="it bk ${o ? '' : 'no'}"><canvas data-y="b_${s}" width="160" height="160"></canvas><b>${o ? c[2] : '？？？'}</b><small>${CROPS[k][0]} × ${S.fl[c[3]] ? CROPS[c[3]][0] : '？'}</small></div>`;
+          }),
+        )
+        .join('')}</div>`,
+    );
   for (const e of b.querySelectorAll('[data-s]')) e.onclick = () => ((seedTab = +e.dataset.s), Snd.play('ui'), drawPanel());
   for (const e of b.querySelectorAll('[data-k]')) e.onclick = () => sow(e.dataset.k);
   thumbQ = [...b.querySelectorAll('[data-y]')];
@@ -563,8 +648,36 @@ function openSeed(f) {
   if (f.k == 'kadan') seedTab = 1;
   openPanel('seed');
 }
+// となりの花だんの花と、かけあわせる
+function crossF(k, f) {
+  const h = S.homes.find((q) => q.items.includes(f));
+  if (!h) return;
+  const near_ = h.items.filter(
+      (q) => q != f && isPlot(q.k) && q.c && isFlo(q.c) && hyp(q.x - f.x, q.z - f.z) < 3.8 && stage(q) > 0,
+    ),
+    i = BREED[k].findIndex((b, j) => !S.px.fc[k + (BASEN[k] + j)] && near_.some((q) => q.c == b[3]));
+  if (i < 0) return;
+  if (Math.random() > 0.6)
+    return void setTimeout(() => toast('……いま、ちがう色の めが 見えたような？ もういちど ためしてみよう'), 5400);
+  const b = BREED[k][i];
+  S.px.fc[k + (BASEN[k] + i)] = 1;
+  S.pearls += 15;
+  setTimeout(() => {
+    Snd.play('win');
+    puff(V3(P.pos.x, P.pos.y + 1, P.pos.z), 40, [].concat(b[0], '#fff', '#ffe27a'), { s: 3.5, vy: 4 });
+    popup({
+      lead: 'あたらしい花が うまれた！',
+      title: `${b[2]}の ${CROPS[k][0]}`,
+      text: `「${CROPS[k][0]}」と「${CROPS[b[3]][0]}」の かけあわせ。花だんでも 花かざりでも、この色が えらべるよ。しんじゅ +15（${bredN()} / 28）`,
+      btn: 'すてき！',
+      done: hud,
+    });
+    drawFarm(1);
+  }, 900);
+}
 // 花をしゅうかくしたとき
-function gotFlower(k) {
+function gotFlower(k, f) {
+  if (f) crossF(k, f);
   if (S.fl[k]) return;
   const n = floN();
   S.fl[k] = 1;
@@ -1020,7 +1133,7 @@ function hanaEdit(b) {
     )
     .join(
       '',
-    )}</div>${cur ? `<div class="slots">${FLO[cur[0]].cols.map((c, i) => `<button data-c="${i}" aria-pressed="${i == cur[1]}"><i class="dot" style="background:${Array.isArray(c[0]) ? `linear-gradient(90deg,${c[0].join()})` : c[0]}"></i>${c[2]}</button>`).join('')}</div>` : ''}<div class="slots"><button id="hoff" ${cur ? '' : 'disabled'}>はずす</button><button id="hfill">この花で うめる</button><button id="hrnd">おまかせ</button><button id="hclr">ぜんぶはずす</button></div><div class="grid flg">${list
+    )}</div>${cur ? `<div class="slots">${FLO[cur[0]].cols.map((c, i) => (!colsOf(cur[0]).includes(i) ? '' : `<button data-c="${i}" aria-pressed="${i == cur[1]}"><i class="dot" style="background:${Array.isArray(c[0]) ? `linear-gradient(90deg,${c[0].join()})` : c[0]}"></i>${c[2]}</button>`)).join('')}</div>` : ''}<div class="slots"><button id="hoff" ${cur ? '' : 'disabled'}>はずす</button><button id="hfill">この花で うめる</button><button id="hrnd">おまかせ</button><button id="hclr">ぜんぶはずす</button></div><div class="grid flg">${list
     .map((k) => {
       const l = floLeft(k);
       return `<button class="it kn" data-k="${k}" ${l > 0 ? '' : 'disabled'}><canvas data-y="b_${k}${hcol[k] || 0}" width="160" height="160"></canvas><b>${CROPS[k][0]}</b><small>のこり ${l}</small></button>`;
@@ -1068,7 +1181,8 @@ function hanaEdit(b) {
       const L = Object.keys(FLO).filter((k) => floLeft(k) > 0);
       if (!L.length) break;
       const k = L[(Math.random() * L.length) | 0];
-      hn.f[i] = k + ((Math.random() * FLO[k].cols.length) | 0);
+      const C_ = colsOf(k);
+      hn.f[i] = k + C_[(Math.random() * C_.length) | 0];
     }
     re();
   });

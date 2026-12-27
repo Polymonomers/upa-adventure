@@ -503,7 +503,7 @@ const WINGS = {
   ],
 };
 // 置物の家具（でんせつの生きものと友だちになると、もらえる）
-for (const k in MYTH)
+const stFurn = (k) => {
   FURN['st' + k.slice(1)] = Object.assign(
     [
       MYTH[k][0] + 'の置物',
@@ -520,6 +520,8 @@ for (const k in MYTH)
     ],
     { cat: 'prize' },
   );
+};
+for (const k in MYTH) stFurn(k);
 CATS.prize = 'たからもの';
 
 Object.assign(ITEMS, {

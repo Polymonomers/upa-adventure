@@ -61,7 +61,7 @@ function clean(o) {
   cleanChest(f, o, obj);
   f.way = { 0: 1, ...flags(o.way) };
   if (Array.isArray(o.pos) && o.pos.length == 3 && o.pos.every((v) => typeof v == 'number' && isFinite(v)))
-    f.pos = [clamp(o.pos[0], -3150, 3150), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
+    f.pos = [clamp(o.pos[0], -3150, 9200), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
   if (Object.keys(f.q).includes(o.track)) f.track = o.track;
   cleanMore(o, f, num, obj);
   const c = obj(o.set);
@@ -1274,8 +1274,13 @@ function target() {
   if (!g || !seaOpen()) return g;
   // 地下や月との行き来は、ドリル博士
   const d0 = dimOf(P.pos.x);
-  if (d0 != dimOf(g.p.x))
+  if (d0 != dimOf(g.p.x)) {
+    const d1 = dimOf(g.p.x);
+    if (d0 == 'maze') return null;
+    if (d0 == 'past') return { ...g, p: PA(...GATE0), y: 5, ferry: '時の門' };
+    if (d1 == 'past' && d0 == 'ruin') return { ...g, p: RU(...GATE0), y: 5, ferry: '時の門' };
     return { ...g, p: npcs[d0 == 'ruin' ? 'doril2' : d0 ? 'doril3' : 'doril'].g.position, y: 2.6, ferry: 'もぐらの ドリル博士' };
+  }
   if (d0) return g;
   const at = zone,
     a = at(P.pos);
@@ -1292,6 +1297,8 @@ function target() {
 }
 function goal() {
   // いま向かう場所
+  const gp = gd?.p();
+  if (gp) return { p: gp, y: 2.6, gd: gd.n };
   let id = S.track;
   if (!id || st(id) != 1) id = active()[0];
   if (!id) {
@@ -1723,7 +1730,8 @@ function stepPlayer(dt, t) {
     const h = HOMES[P.room - 1];
     nx = h.x + clamp(nx - h.x, 0.5 - HW, HW - 0.5);
     nz = h.z + clamp(nz - h.z, 0.5 - HD, HD - 0.5);
-  } else if (dimOf(p.x)) {
+  } else if (dimOf(p.x) == 'maze') [nx, nz] = mazeWall(p, nx, nz);
+  else if (dimOf(p.x)) {
     const c = DIM[dimOf(p.x)].x,
       d = hyp(nx - c, nz);
     if (d > DR) (nx = c + ((nx - c) * DR) / d), (nz *= DR / d);
@@ -1882,6 +1890,7 @@ function stepNpcs(dt, t) {
     const n = npcs[k],
       g = n.g;
     const d = g.position.distanceTo(P.pos);
+    if (k == 'uru' && uruDo?.st == 'follow') continue;
     g.visible = d < 170 && !(d < 7 && dressing()) && (NPCS[k].show?.() ?? true);
     if (!g.visible) {
       n.mk.visible = false;
@@ -1938,6 +1947,7 @@ function markTex(ch, bg) {
 // ---- カメラと光 ----
 function stepCam(dt, snap) {
   if (te) return tedCam();
+  if (P.ride?.bye) return byeCam();
   Cam.idle += dt;
   const p = panel == 'duo' && P2.on ? P2.pos : P.pos,
     sh = dressing(),
@@ -1965,19 +1975,22 @@ function stepCam(dt, snap) {
       ? 5.2
       : talk.on
         ? 6
-        : P.ride?.bal
-          ? (VW < VH ? 31 : 24) * (Cam.dist / 9.5) ** 0.5
-          : P.ride
-            ? Math.max(11, Cam.dist)
-            : P.fish?.st == 'land'
-              ? Math.max(5.2, P.fish.len * (VW < VH ? 2.6 : 1.7) + 3.2)
-              : bs && !shoot
-                ? Math.max(11, Cam.dist)
-                : P.mt
-                  ? Math.max(P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
-                  : two
-                    ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
-                    : Cam.dist;
+        : P.ride?.aq
+          ? Cam.dist * 0.95
+          : P.ride?.bal
+            ? (VW < VH ? 31 : 24) * (Cam.dist / 9.5) ** 0.5
+            : P.ride
+              ? Math.max(11, Cam.dist)
+              : P.fish?.st == 'land'
+                ? Math.max(5.2, P.fish.len * (VW < VH ? 2.6 : 1.7) + 3.2)
+                : bs && !shoot
+                  ? Math.max(11, Cam.dist)
+                  : P.mt
+                    ? Math.max(P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
+                    : two
+                      ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
+                      : Cam.dist;
+  if (dimOf(p.x) == 'maze') (want = VW < VH ? 19 : 14.5), (Cam.pitch = Math.max(Cam.pitch, 0.95)); // 水路は、上から見る
   if (showHouse()) want = (VH > VW ? 21 : 17) * houseView();
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
   _v.set(
@@ -2013,6 +2026,7 @@ function stepCam(dt, snap) {
     const q = (i / 8) * D,
       y = Cam.at.y + dy * q,
       h = height(Cam.at.x + dx * q, Cam.at.z + dz * q);
+    if (dimOf(p.x) == 'maze') break;
     if (y < h + 0.25 || inHouse(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
       D = Math.max(1.6, q - D / 8);
       break;
@@ -2029,6 +2043,11 @@ function stepCam(dt, snap) {
   const deep = P.swim && P.pos.y < -1.4;
   if (!deep && cam.position.y < 0.35 && height(cam.position.x, cam.position.z) < 0.3) cam.position.y = 0.35;
   if (deep && cam.position.y > -0.3) cam.position.y = Math.min(cam.position.y, -0.3);
+  if (P.ride?.aq) {
+    // ガラスのトンネルの中から見る
+    const p = cam.position;
+    p.set(clamp(p.x, AQ.x - 3.2, AQ.x + 3.2), clamp(p.y, AQ.y + 0.5, AQ.y + 3), clamp(p.z, AQ.z - 36.5, AQ.z + 36.5));
+  }
   cam.lookAt(Cam.at);
   const w = VW,
     H_ = VH,
@@ -2092,9 +2111,13 @@ function stepLight(dt) {
     f.color.copy(UNDER).lerp(UNDERN, night);
     fd = 0.03;
   }
+  if (P.ride?.aq) {
+    f.color.set('#1f86b8');
+    fd = 0.0065;
+  }
   f.density = U.fogD.value = fd;
-  sky.visible = !un;
-  scene.background = un ? f.color : null;
+  sky.visible = !un && !P.ride?.aq;
+  scene.background = un || P.ride?.aq ? f.color : null;
   U.rainbow.value = lerp(U.rainbow.value, st('stones') == 2 ? 1 : 0, 0.02);
   const L = _v.copy(U.sunDir.value);
   if (y < -0.1) L.negate();
@@ -2116,18 +2139,21 @@ function stepLight(dt) {
 
 // ---- 画面 ----
 function toast(t) {
+  note(t);
   const d = document.createElement('div');
   d.textContent = t;
   const b = $('#toast');
+  for (const e of b.children) if (e.textContent == t) e.remove(); // 同じ おしらせは 重ねない
   b.append(d);
   while (b.children.length > 3) b.firstChild.remove();
-  setTimeout(() => d.remove(), 3400);
+  setTimeout(() => d.remove(), 4200);
 }
 function hud() {
   $('#pn').textContent = S.pearls;
   const g = target(),
     e = $('#track');
-  if (g?.id) {
+  if (g?.gd) e.innerHTML = `<b>${esc(g.gd)}</b><span>案内中${g.ferry ? `（まずは ${g.ferry}のところへ）` : ''}</span>`;
+  else if (g?.id) {
     const q = Q(g.id);
     e.innerHTML = `<b>${esc(q.n)}</b><span>${g.back ? (q.race && !ready(g.id) ? esc(NPCS[q.npc].n) + 'に話してレース開始' : q.go ? esc(q.goal) : esc(q.npc == 'board' ? 'けいじばん' : NPCS[who(q)].n) + 'に もどろう') : esc(q.goal)}</span>${g.ferry ? `<span>（まずは ${g.ferry}のところへ）</span>` : ''}${q.deliver || q.go || q.boss || q.chk ? '' : ` <span class="n">${count(g.id)} / ${total(g.id)}</span>`}`;
   } else
@@ -2186,8 +2212,10 @@ function openPanel(t) {
   mapI = null;
   $('#panel').hidden = false;
   $('#hud').hidden = true;
-  if (shoot || P.fish || placing || P.ride)
-    return void ((panel = null), ($('#panel').hidden = true), ($('#hud').hidden = !!(shoot || (P.ride && !P.ride.bal))));
+  if (shoot || P.fish || placing || (P.ride && !(P.ride.aq && t == 'aq')))
+    return void ((panel = null),
+    ($('#panel').hidden = true),
+    ($('#hud').hidden = !!(shoot || (P.ride && !P.ride.bal && !P.ride.aq))));
   if (dressing()) {
     mountOff();
     for (const k in npcs) {
@@ -2301,7 +2329,7 @@ function drawPanel() {
     const ac = active(),
       ca = Object.keys(Qs).filter(canTake),
       dn = Object.keys(Qs).filter((k) => st(k) == 2);
-    b.innerHTML = `<h2>すすめているタスク</h2>${
+    b.innerHTML = `<button class="btn" id="goguide">やりたいことから さがす</button><h2>すすめているタスク</h2>${
       ac
         .map((k) => {
           const q = Q(k),
@@ -2321,14 +2349,16 @@ function drawPanel() {
       .join(
         '',
       )}${dn.length ? '<h2>おわったタスク</h2>' + dn.map((k) => `<div class="q done"><b>${Qs[k].n}</b></div>`).join('') : ''}`;
+    $('#goguide').onclick = () => openPanel('guide');
     for (const e of b.querySelectorAll('[data-k]'))
       e.onclick = () => {
         S.track = e.dataset.k;
+        gd = null;
         Snd.play('ui');
         drawPanel();
       };
   } else if (panel == 'map') {
-    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) || (i == 5 && !ruinOn()) || (i == 6 && !moonOn()) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
+    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) || (i == 5 && !ruinOn()) || (i == 6 && !moonOn()) || (i == 7 && !TK('t1')) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${ways.map((w, i) => `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
     drawBig();
     for (const e of b.querySelectorAll('[data-v]'))
       e.onclick = () => {
@@ -2374,8 +2404,9 @@ function drawPanel() {
       .map(([a, c]) => `<kbd>${a}</kbd><span>${c}</span>`)
       .join(
         '',
-      )}</div><h2>セーブ</h2><p>${Cloud.ok ? '自動で保存されます。claude.aiの同じアカウントなら、ほかの端末でもつづきから遊べます。' : '自動で、このブラウザの中に保存されます。ほかの端末へは、セーブコードで引っこせます。'}</p><div class="slots">${Cloud.remote ? '<button id="rem">ほかの端末のセーブを読みこむ</button>' : ''}<button id="copy">セーブコードをコピー</button><button id="load">コードを読みこむ</button></div><textarea id="code" aria-label="セーブコード" autocapitalize="off" autocorrect="off" spellcheck="false" hidden></textarea><p id="codemsg" role="status" hidden></p><h2>そのほか</h2><div class="slots"><button id="home">さくら村へもどる</button><button id="reset">さいしょから遊ぶ</button></div>`;
+      )}</div><h2 id="svh">セーブ</h2>${nagDue() ? `<p class="nagp">${S.px.bk ? 'しばらく 控えていません。' : 'まだ 控えがありません。'}下の「コードをコピー」か「ほかのアプリへ送る」で、メモなどに 控えておくと安心です。</p>` : ''}<p>${Cloud.ok ? '自動で保存されます。claude.aiの同じアカウントなら、ほかの端末でもつづきから遊べます。' : '自動で、このブラウザの中に保存されます。ほかの端末へは、セーブコードで引っこせます。'}</p><div class="slots">${Cloud.remote ? '<button id="rem">ほかの端末のセーブを読みこむ</button>' : ''}<button id="copy">セーブコードをコピー</button><button id="share" hidden>ほかのアプリへ送る</button><button id="load">コードを読みこむ</button></div><textarea id="code" aria-label="セーブコード" autocapitalize="off" autocorrect="off" spellcheck="false" hidden></textarea><p id="codemsg" role="status" hidden></p><h2>そのほか</h2><div class="slots"><button id="home">さくら村へもどる</button><button id="reset">さいしょから遊ぶ</button></div>`;
     bindCode();
+    bindShare();
     $('#vol').oninput = (e) => {
       S.set.vol = +e.target.value;
       Snd.set(S.set.vol);
@@ -2429,11 +2460,13 @@ function bindCode() {
     area.hidden = true;
     try {
       await navigator.clipboard.writeText(code);
+      markBk();
       msg('コピーしました。メモやメールで送り、うつした先の「せってい」→「コードを読みこむ」ではりつけてください。');
     } catch (e) {
       area.hidden = false;
       area.value = code;
       area.select();
+      markBk();
       msg('上の文字をぜんぶコピーして、うつした先で読みこんでください。');
     }
   };
@@ -2654,13 +2687,19 @@ const VIEWS = [
   ['ぜんたい', 85, -150, 870],
   ['雲の王国', CLOUD.x + 5, CLOUD.z - 45, 130],
 ];
-VIEWS.push(['ちていの いせき', DIM.ruin.x, 0, 156], ['月', DIM.moon.x, 0, 156]);
+VIEWS.push(['ちていの いせき', DIM.ruin.x, 0, 156], ['月', DIM.moon.x, 0, 156], ['千年まえの 都', DIM.past.x, 0, 156]);
 let mapI = null;
 const mapV = () =>
   VIEWS[
     seaOpen()
       ? (mapI ??
-        (dimOf(P.pos.x) ? (P.pos.x > 0 ? 5 : 6) : zone(P.pos) == 3 && skyOn() ? 4 : nearIsle(P.pos.x, P.pos.z, 330) ? 1 : 0))
+        (dimOf(P.pos.x)
+          ? { ruin: 5, moon: 6, past: 7, maze: 7 }[dimOf(P.pos.x)]
+          : zone(P.pos) == 3 && skyOn()
+            ? 4
+            : nearIsle(P.pos.x, P.pos.z, 330)
+              ? 1
+              : 0))
       : 0
   ];
 function drawBig() {
@@ -2764,6 +2803,8 @@ function bindInput() {
   bindCanvas();
   teBind();
   bindBal();
+  bindAsobi();
+  bindAq();
   bindButtons();
   new ResizeObserver(() => (resized = true)).observe(canvas);
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // Safariのページ拡大を止める
@@ -2824,6 +2865,7 @@ function bindKeys() {
         if (c == 'Escape' || c == 'KeyP') closePhoto();
         return;
       }
+      if (ag) return void (K[c] = 1);
       if (tidy && !placing && ['Escape', 'Delete', 'Backspace', 'KeyX', 'KeyZ', 'KeyC', 'KeyR'].includes(c)) {
         e.preventDefault();
         ({ Escape: endTidy, Delete: putAway, Backspace: putAway, KeyX: putAway, KeyZ: undoTidy, KeyC: tintFurn, KeyR: moveFurn })[
@@ -3049,7 +3091,7 @@ function bindButtons() {
   $('#px').onclick = closePhoto;
   $('#photob').onclick = openPhoto;
   $('#prompt').onclick = () => near?.f();
-  $('#track').onclick = () => openPanel('task');
+  $('#track').onclick = () => openPanel(gd ? 'guide' : 'task');
   for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => openPanel(b.dataset.tab);
   $('#x').onclick = closePanel;
   // Safariは、ほかの指が画面にさわっているとclickを出さない。スティックで走りながらでもボタンを押せるように、
@@ -3109,6 +3151,7 @@ let last = 0,
   tick = 0,
   sv = 0;
 function step(dt, draw = true) {
+  if (ag) return stepAsobi(dt); // ミニゲームのあいだ、世界は止めておく
   U.time.value += dt;
   const t = U.time.value;
   tick++;

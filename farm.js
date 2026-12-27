@@ -265,7 +265,7 @@ function farmUse(f) {
     const c = C_[3] + (f.u ? 1 : 0);
     S.bag[f.c] = Math.min(99, have(f.c) + c);
     S.hv++;
-    if (isFlo(f.c)) gotFlower(f.c);
+    if (isFlo(f.c)) gotFlower(f.c, f);
     toast(`${C_[0]}を ${c}こ しゅうかくした！${f.u ? '（水やりボーナス +1）' : ''}`);
     puff(at, 30, [C_[4], C_[5], '#fff'], { s: 3, vy: 4 });
     Snd.play('win');

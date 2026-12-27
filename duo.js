@@ -161,7 +161,7 @@ function p2push(nx, nz, y) {
           nz = c.z + (dz / (d || 1)) * R;
         }
       }
-  return [nx, nz];
+  return dimOf(nx) == 'maze' ? mazeWall(P2.pos, nx, nz) : [nx, nz];
 }
 function stepDuo(dt, t) {
   stepPads(dt);
@@ -382,6 +382,8 @@ function duoUI() {
   q.hidden = !P2.near || touch;
   if (P2.near) q.lastChild.textContent = P2.near.t;
   $('#d1c').hidden = !canDive();
+  $('#d1l').hidden = !S.abil.light || canDive();
+  $('#d1l').classList.toggle('on', !!P.light);
   $('#d2c').hidden = !(P2.swim && S.abil.dive);
   $('#d1d').hidden = $('#d2d').hidden = !S.abil.dash;
 }
@@ -418,6 +420,7 @@ function bindDuo(hold) {
     () => (P2.In.dive = true),
     () => (P2.In.dive = false),
   );
+  $('#d1l').onclick = () => light();
   $('#d1d').onclick = () => $('#bd').click();
   $('#d2d').onclick = () => $('#d2d').classList.toggle('on', (P2.In.dash = !P2.In.dash));
   $('#d1a').onclick = () => near?.f();
@@ -444,6 +447,7 @@ MORE.duo = (b) => {
         `<button class="it" data-i="${k}" aria-pressed="${e[dslot] == k}"><canvas data-t="${k}" width="160" height="160"></canvas>${esc(i.n)}</button>`,
     )
     .join('')}</div>`;
+  duoGames(b);
   $('#duob').onclick = () => (P2.on ? endDuo() : startDuo(), P2.on ? closePanel() : redraw());
   for (const q of b.querySelectorAll('[data-s]')) q.onclick = () => ((dslot = q.dataset.s), Snd.play('ui'), redraw());
   for (const q of b.querySelectorAll('[data-i]'))

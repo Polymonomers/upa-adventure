@@ -227,7 +227,7 @@ const FAC = {
     { garasu: 16, ishi: 12, sango: 4 },
     16,
     1,
-    'つった魚の数だけ、毎日しんじゅが入る',
+    'つった魚が ほんものの大きさで泳ぐ。毎日 入場料も',
     (o) => [
       part(sph(3.4, 26, 14), { c: '#4a9fd0', t: '#bfeaff', p: [0, 0.8, 0], s: [1.1, 0.95, 0.9] }),
       part(cyl(3.9, 4, 0.8, 26), { c: '#e8f2f8', p: [0, 0.4, 0], s: [1, 1, 0.85] }),
@@ -237,22 +237,7 @@ const FAC = {
       part(sph(0.09, 8, 6), { c: '#1f1a2b', p: [-1, 2.8, 2.35] }),
       ...porch({ ...o, w: '#e8f2f8', w2: '#ffffff', d: '#2f6fae', d2: '#74b4e6' }, 3.5),
     ],
-    () => {
-      const n = Object.keys(FISH).filter((k) => S.book[k]).length,
-        d = Math.floor(nowS() / 86400);
-      if (S.town.aq == d)
-        return say('すいぞくかん', [`${n}しゅるいの魚が いきいきと 泳いでいます。`, '入場料は、また あした 入ります。'], null);
-      S.town.aq = d;
-      S.pearls += n * 4;
-      Snd.play('win');
-      hud();
-      save(1);
-      say(
-        'すいぞくかん',
-        [`${n}しゅるいの魚を 見に、おおぜいの お客さんが来ました！`, `きょうの入場料、しんじゅ ${n * 4} です。`],
-        null,
-      );
-    },
+    () => enterAq(),
   ],
   hall: [
     'おんがくどう',
@@ -846,8 +831,8 @@ function stepRes(dt, t) {
       g.rotation.y = d < 16 ? Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z) : 0.6;
       g.position.y = m.spot.y + Math.abs(Math.sin(t * 2.4 + m.a)) * 0.05;
     }
-    g.visible = resShown(k) && d < (home && !te ? 75 : 130) && !P.room;
-    if (home) g.children[0].castShadow = d < 24; // 遠い人の影は えがかない
+    g.visible = resShown(k) && d < (home && !te ? 75 : 130) && !P.room && !(G.fes && home && m.fi >= 18); // おまつりの輪は 18人まで（重くならないように）
+    if (home) g.children[0].castShadow = d < 24 && !G.fes; // 遠い人の影は えがかない
     m.mk.visible = g.visible && !home;
     if (m.mk.visible) m.mk.position.set(g.position.x, g.position.y + 2.7 * (RES[k].look.sc || 1), g.position.z);
   }
@@ -900,14 +885,10 @@ function talkRes(k) {
   P.yaw = Math.atan2(g.x - P.pos.x, g.z - P.pos.z);
   if (living(k)) {
     if (k == 'octo')
-      return say(
-        n,
-        [
-          `ひらめいた！ 「${SPARK[(Math.random() * SPARK.length) | 0][0].map((m) => MAT[m][0]).join('」「')}」を まぜてみたまえ！`,
-        ],
-        null,
-      );
-    return say(n, [R.q, `とくぎ：${R.sd}`], null);
+      return chatRes(k, [
+        `ひらめいた！ 「${SPARK[(Math.random() * SPARK.length) | 0][0].map((m) => MAT[m][0]).join('」「')}」を まぜてみたまえ！`,
+      ]);
+    return chatRes(k, [R.q]);
   }
   if (S.town.ok[k]) return invite(k, ['まってたよ！ 町へ つれていってくれるの？']);
   const yes = ['わあ、ありがとう！ やくそくどおり、町へ行くよ！'],
@@ -1255,7 +1236,7 @@ MORE.town = (b) => {
       .filter(([k, r]) => r.at && (!r.when || r.when() || living(k)))
       .map(
         ([k, r]) =>
-          `<div class="q ${living(k) ? '' : 'done'}"><b>${living(k) || T_.ok[k] ? r.n : '？？？'}</b><small>${living(k) ? r.sd : (T_.ok[k] ? '町に来たがっている！ ' : '') + `${{ lakeside: '湖のほとり', cloud: '雲の王国', city: 'みなもの都' }[r.at[0]] || BIOME_NAME[r.at[0]]}に いるみたい${r.night ? '（夜だけ）' : ''}`}</small></div>`,
+          `<div class="q ${living(k) ? '' : 'done'}"><b>${living(k) || T_.ok[k] ? r.n : '？？？'}</b><small>${living(k) ? `${hearts(k)} ${r.sd}` : (T_.ok[k] ? '町に来たがっている！ ' : '') + `${{ lakeside: '湖のほとり', cloud: '雲の王国', city: 'みなもの都' }[r.at[0]] || BIOME_NAME[r.at[0]]}に いるみたい${r.night ? '（夜だけ）' : ''}`}</small></div>`,
       )
       .join('')}`;
   b.innerHTML = h;
