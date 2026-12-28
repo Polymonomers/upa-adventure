@@ -538,3 +538,25 @@ body.held #frost { opacity: 1 !important; box-shadow: inset 0 0 110px 26px #7a68
 body.fly7 #menu, body.fly7 #mini, body.fly7 #place, body.fly7 #track, body.fly7 #quest, body.fly7 #bl, body.fly7 #bc, body.fly7 #bd, body.fly7 #bj, body.fly7 #skc, body.fly7 #prompt { display: none !important; }
 body.fly7 #pad #bt { width: 104px; height: 104px; right: 0; top: auto; bottom: 0; font-size: 19px; }
 body.ride7 #menu { display: none !important; }
+
+/* ウルの手紙と 千年ずかん */
+.fumi { background: repeating-linear-gradient(#fffaf0 0 33px, #ecdcc0 33px 34px); border-radius: 14px; padding: 12px 20px 18px; margin: 4px 0 12px; box-shadow: 0 2px 0 #e0cba6; }
+.fumi p { margin: 0; line-height: 34px; font-size: 17px; color: #4a3a4a; }
+.fumi .ps { color: #a0527a; }
+.nkr { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
+.nkr span { background: #fff; border-radius: 12px; text-align: center; padding: 4px 2px 6px; min-width: 0; }
+.nkr span.on { outline: 3px solid var(--pink); }
+.nkr canvas { width: 100%; height: auto; display: block; }
+.nkr i { display: grid; place-items: center; aspect-ratio: 1; font-style: normal; font-weight: 900; font-size: 22px; color: #9fb4b4; }
+.nkr small { font-size: 11px; line-height: 1.25; display: block; }
+
+/* 毎日のくらし */
+.kx { display: grid; place-items: center; aspect-ratio: 1; font-style: normal; font-size: 40px; color: #4a7a88; }
+.kb { display: grid; grid-template-columns: 7.2em 1fr; align-items: center; gap: 8px; font-size: 13px; margin: 5px 0; }
+.kb .m { height: 9px; border-radius: 5px; background: #e4ecea; overflow: hidden; }
+.q .kb .m { background: #fff; margin: 0; }
+.kb .m i { display: block; height: 100%; background: var(--pink); }
+.kr { display: inline-block; min-width: 1.6em; text-align: center; background: var(--lemon); border-radius: 9px; }
+.ks5 { font-size: 34px; color: #f5b52e; letter-spacing: 4px; margin: 2px 0 8px; }
+.ks5 span { color: #dfe6e2; }
+#cap6:empty { display: none; }

@@ -22,7 +22,7 @@ const MAT = {
   houseki: ['ほうせき', '#b05cff', '#ffd0ff', '*', 3, 3, 6, 3, 'crystal'],
 };
 const mhave = (k) => S.mat[k] || 0;
-const addMat = (k, n) => (S.mat[k] = clamp(mhave(k) + n, 0, 999));
+const addMat = (k, n) => (n > 0 && kz('mat', n), (S.mat[k] = clamp(mhave(k) + n, 0, 999)));
 const MFORM = {
   log: (a, b) => [
     part(cyl(0.16, 0.18, 0.9, 10), { c: a, p: [0, 0.18, 0], r: [0, 0.4, Math.PI / 2] }),
@@ -137,7 +137,7 @@ function stepMats(dt, t) {
             x = P.pos.x + Math.cos(a) * d,
             z = P.pos.z + Math.sin(a) * d,
             y = critY(x, z);
-          if (dimAt() == 'old' && (y < 0.25 || slopeAt(x, z) > 0.9)) continue; // 水の中と がけは さける
+          if ((dimAt() == 'old' || dimAt() == 'isle') && (y < 0.25 || slopeAt(x, z) > 0.9)) continue; // 水の中と がけは さける
           if (dimAt() || b == 'cloud' ? Math.abs(y - P.pos.y) > 7 : b != 'city' && (y < 0.25 || slopeAt(x, z) > 0.9)) continue;
           if (inTown(x, z, 60) || HOMES.some((h) => hyp(x - h.x, z - h.z) < 18)) continue;
           matMat ??= M_('#ffffff', { v: 1, e: 0.22, r: 0.6 });

@@ -352,7 +352,7 @@ Object.assign(Qs, {
     ],
   },
 });
-const season = () => S.season ?? [3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][new Date().getMonth()];
+const season = () => G.iseason ?? S.season ?? [3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][new Date().getMonth()];
 const today = () => {
   const d = new Date();
   return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -495,7 +495,7 @@ Object.assign(ITEMS, {
         ),
       ),
   },
-  chef: {
+  cookhat: {
     n: 'コックぼう',
     s: 'head',
     price: 90,

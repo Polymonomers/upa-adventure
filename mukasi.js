@@ -162,7 +162,7 @@ function buildOld() {
     q.needsUpdate = true;
     return q;
   };
-  OD = { data: tx(d, 0, 1), col: tx(c8), data0: U.data.value, col0: U.colMap.value };
+  OD = { data: tx(d, 0, 1), col: tx(c8) };
   // 地面を 区画ごとに
   const Q = 50;
   for (let b = 2; b < N / Q - 2; b++)
@@ -205,11 +205,15 @@ function buildOld() {
     if (dimOf(npcs[k].g.position.x) == 'old') npcs[k].g.position.y = height(npcs[k].g.position.x, npcs[k].g.position.z);
 }
 // 草や水の かきかたも、むかしの地面に 切りかえる
-function setEra(o) {
-  if (!OD || U.off.value.x == (o ? OX : 0)) return;
-  U.off.value.set(o ? OX : 0, 0);
-  U.data.value = o ? OD.data : OD.data0;
-  U.colMap.value = o ? OD.col : OD.col0;
+let D0 = null; // もとの島の データ
+function setEra(k) {
+  const x = k == 'old' ? OX : k == 'isle' ? IX : 0,
+    q = k == 'old' ? OD : k == 'isle' ? IDT : null;
+  if (U.off.value.x == x || (x && !q)) return;
+  D0 ??= { data: U.data.value, col: U.colMap.value };
+  U.off.value.set(x, 0);
+  U.data.value = (q || D0).data;
+  U.colMap.value = (q || D0).col;
 }
 const OKEEP = [
   [OGATE[0], OGATE[1], 26],

@@ -78,6 +78,82 @@ const mesh = (g, m, p, r, s) => {
 };
 const curve = (pts, r, seg = 20) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((p) => V3(...p))), seg, r, 7);
 
+// 体の部品を 材料ごとに 1つの形へ まとめる。動きは 骨（もとのグループ）に ついていくので、見た目は同じ
+const packDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+function packBody(root, keep = [], own = []) {
+  root.updateMatrixWorld(true);
+  const bones = [],
+    by = new Map(),
+    old = [];
+  root.traverse((o) => {
+    if (!o.isMesh || keep.includes(o)) return;
+    let i = bones.indexOf(o.parent);
+    if (i < 0) i = bones.push(o.parent) - 1;
+    if (!by.has(o.material)) by.set(o.material, []);
+    by.get(o.material).push([o, i]);
+    old.push(o);
+  });
+  const inv = new T.Matrix4(),
+    m4 = new T.Matrix4(),
+    sk = new T.Skeleton(
+      bones,
+      bones.map(() => new T.Matrix4()),
+    );
+  // 世界の はじ（x=18000）でも ふるえないように、体の中心からの位置で わたす
+  sk.update = function () {
+    inv.copy(root.matrixWorld).invert();
+    bones.forEach((b, i) => {
+      if (b.visible) m4.multiplyMatrices(inv, b.matrixWorld);
+      else m4.makeScale(0, 0, 0);
+      m4.toArray(this.boneMatrices, i * 16);
+    });
+    if (this.boneTexture) this.boneTexture.needsUpdate = true;
+  };
+  for (const [mat, L] of by) {
+    const P = [],
+      N = [],
+      I = [],
+      W = [];
+    for (const [o, i] of L) {
+      o.updateMatrix();
+      const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix),
+        p = g.attributes.position,
+        n = g.attributes.normal,
+        flip = o.matrix.determinant() < 0;
+      for (let k = 0; k < p.count; k++) {
+        const j = flip ? k - (k % 3) + [0, 2, 1][k % 3] : k;
+        P.push(p.getX(j), p.getY(j), p.getZ(j));
+        N.push(n.getX(j), n.getY(j), n.getZ(j));
+        I.push(i, 0, 0, 0);
+        W.push(1, 0, 0, 0);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(I, 4));
+    g.setAttribute('skinWeight', new T.Float32BufferAttribute(W, 4));
+    const s = new T.SkinnedMesh(g, own.includes(mat) ? mat : packMat(mat));
+    s.bindMode = 'detached';
+    s.bind(sk, new T.Matrix4());
+    s.boundingSphere = new T.Sphere(new T.Vector3(0, 0.8, 0), 2.4);
+    s.customDepthMaterial = packDepth;
+    s.castShadow = true;
+    root.add(s);
+  }
+  for (const o of old) o.removeFromParent();
+}
+const packMats = new Map(),
+  packMat = (m) => {
+    if (!packMats.has(m)) {
+      const c = m.clone();
+      c.onBeforeCompile = m.onBeforeCompile;
+      c.customProgramCacheKey = m.customProgramCacheKey;
+      packMats.set(m, c);
+    }
+    return packMats.get(m);
+  };
+
 class Axolotl {
   constructor() {
     this.g = new T.Group();
@@ -227,6 +303,7 @@ class Axolotl {
       z0 = V3(0, 0.008, -L);
       this.tail.push(s);
     }
+    packBody(this.g, [this.mouth], [this.mb, this.my, this.mg, this.md]);
     this.anchor = { head: this.hc, torso: b, armL: this.arms[0], armR: this.arms[1], tail: this.tail[3] };
     this.worn = {};
     this.eq = {};

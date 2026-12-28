@@ -49,6 +49,8 @@ const freshMore = () => ({
   ...freshNew(),
   ...freshPx(),
   ...freshToki(),
+  ...freshNk(),
+  ...freshKs(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -135,6 +137,8 @@ function cleanMore(o, f, num, obj) {
   cleanTown(o, f, num, obj);
   cleanPx(o, f, num, obj);
   cleanToki(o, f, num, obj);
+  cleanNk(o, f, num, obj);
+  cleanKs(o, f, num, obj);
   f.sg = {
     n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
@@ -1003,8 +1007,8 @@ const rainAt = (n) => {
   const v = rng(n * 131 + 7)();
   return v < 0.56 ? 0 : v < 0.72 ? 1 : 2;
 };
-const weather = () => G.wx ?? rainAt(Math.floor(U.time.value / 170) + new Date().getDate() * 40),
-  wet = () => weather() == 2 && !dimOf(P.pos.x);
+const weather = () => G.isw ?? G.wx ?? rainAt(Math.floor(U.time.value / 170) + new Date().getDate() * 40),
+  wet = () => weather() == 2 && (!dimOf(P.pos.x) || dimOf(P.pos.x) == 'isle');
 function buildRain() {
   AMB.rain = ['#dcecff', '#ffffff', 0.5, [1.2, -19, 0.6], 0.62, 0, 0.05, 0.9, 0, 1];
   AMB.leaf = ['#ff8a3c', '#ffc84d', 0.95, [1.1, -1, 0.4], 0.2, 0, 1.4, 0.35, 1];
@@ -1461,6 +1465,7 @@ function snap() {
   c.toBlob(
     async (b) => {
       if (!b) return;
+      kz('photo');
       Album.put({ id: Date.now(), buf: await b.arrayBuffer() });
       toast('アルバムに とっておいたよ（' + Album.list.length + 'まい）');
     },
@@ -1626,7 +1631,7 @@ function moreThumb(c) {
       L = hq
         ? houseParts({ lv: 0, rm: {}, roof: o[1], out: { s: o[0], w: o[2], d: o[3], f: 4, x: {} } })
         : y
-          ? ({ d: dishGeo, b: bloomIcon, m: matGeo, g: goodGeo, f: facGeo }[y[0]] || cropIcon)(y.slice(2))
+          ? ({ d: dishGeo, b: bloomIcon, m: matGeo, g: goodGeo, f: facGeo, n: nkIcon }[y[0]] || cropIcon)(y.slice(2))
           : x
             ? FISH[x]
               ? fishGeo(x)
@@ -1731,6 +1736,10 @@ function moreNear(c, D) {
   tabiNear(c, D);
   saikaiNear(c, D);
   miraiNear(c, D);
+  nokosuNear(c, D);
+  ksNear(c, D);
+  kasekiNear(c, D);
+  ritouNear(c, D);
   fesNear(c, D);
   miniNear(c, D);
   if (bs && bs.carry >= bs.need) {
@@ -1791,6 +1800,7 @@ function moreNear(c, D) {
     if (!S.book[m.k] || D(m.m.position.x, m.m.position.y, m.m.position.z) < 1.8)
       c(D(m.m.position.x, m.m.position.y, m.m.position.z), 'かんさつする', () => {
         const n = register(m.k, 1);
+        kz('crit');
         puff(m.m.position, 14, ['#ffe27a', '#fff'], { s: 2.5 });
         Snd.play(n ? 'win' : 'pearl');
         toast(n ? `「${CRIT[m.k][0]}」を ずかんにのせた！` : CRIT[m.k][0] + 'だ。かわいいね');

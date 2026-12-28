@@ -340,6 +340,8 @@ function cleanFav(o, f, obj) {
 }
 // ---- BGM ---- いまの場所に合う曲
 function bgmKey() {
+  const kb = ksBgm();
+  if (kb) return kb;
   if (P.fish && (P.fish.st == 'reel' || P.fish.st == 'bite')) return 'fight';
   if (bs || G.tense) return 'boss';
   if (ta || race) return 'race';

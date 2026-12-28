@@ -1129,7 +1129,8 @@ function buildWalk() {
 let crowd = 0,
   crowdT = -1;
 function townWalk(m, g, dt, t, sp = 1) {
-  if (G.fes) return fesWalk(m, g, dt, t);
+  if (G.fes) return (ksAct(m, g, dt, t), fesWalk(m, g, dt, t));
+  if (ksAct(m, g, dt, t)) return;
   if (!walkL.length) return;
   if (m.k == null || !walkS.has(m.k)) {
     m.k = walkL[(Math.random() * walkL.length) | 0];

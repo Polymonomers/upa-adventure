@@ -884,6 +884,7 @@ function talkRes(k) {
     g = resM[k].g.position;
   P.yaw = Math.atan2(g.x - P.pos.x, g.z - P.pos.z);
   if (living(k)) {
+    if (bNow(k)) return birthTalk(k);
     if (k == 'octo')
       return chatRes(k, [
         `ひらめいた！ 「${SPARK[(Math.random() * SPARK.length) | 0][0].map((m) => MAT[m][0]).join('」「')}」を まぜてみたまえ！`,

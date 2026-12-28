@@ -52,7 +52,7 @@ function stepPads(dt) {
       else if (!$('#get').hidden) $('#get .btn').click();
       else if (talk.on) talk.next?.();
       else if (P.fish && !i) fishPress();
-      else if (hit(1)) i ? useP2() : panel || near?.f();
+      else if (hit(1)) i ? useP2() : panel || useNear();
       else if (i) P2.In.jump = 0.14;
       else In.jump = 0.14;
     }
@@ -427,7 +427,7 @@ function bindDuo(hold) {
   $('#d1l').onclick = () => (onUro() && canEra() ? toggleHold() : light());
   $('#d1d').onclick = () => $('#bd').click();
   $('#d2d').onclick = () => $('#d2d').classList.toggle('on', (P2.In.dash = !P2.In.dash));
-  $('#d1a').onclick = () => near?.f();
+  $('#d1a').onclick = () => useNear();
   $('#d2a').onclick = $('#prompt2').onclick = useP2;
 }
 let dslot = 'skin';

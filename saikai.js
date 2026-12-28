@@ -161,6 +161,7 @@ const ULU7 = () => {
   if (st('h7') == 1 || (st('h7') == 2 && st('h8') < 1)) return H0(-6, 20);
   if (st('h9') == 1 || (st('h8') == 2 && st('h9') < 1) || st('h13') == 1 || st('h14') == 1 || (st('h13') == 2 && !st('h14')))
     return H0(HLH[0] - 8, HLH[1] + 9);
+  if (end7()) return H0(HEYA[0] + 5.5, HEYA[1] + 7);
   return H0(-6, 20);
 };
 const robotP = () => [
@@ -469,7 +470,7 @@ Object.assign(Qs, {
     goal: 'ウルと 現代へ わたり、ひかりの みやこを 案内する',
     need: ['h9'],
     pearls: 200,
-    at: () => spotAt('h10', SP10),
+    at: () => spot7('h10', SP10),
     a: [
       'ねえ、うぱ。……ずっと、聞きたかったんだけど。',
       '千年あとの この星って、どんなふう？ この ちいさな村は、どうなってるの？',
@@ -487,7 +488,7 @@ Object.assign(Qs, {
     goal: 'ウルに、いまの さくらの島と 都の あとを 見せる',
     need: ['h10'],
     pearls: 260,
-    at: () => spotAt('h11', SP11),
+    at: () => spot7('h11', SP11),
     a: [
       '……もうひとつだけ、わがまま 言っても いい？',
       'ぼくらの 都。わっかの 島。……もう、しずんで なくなっちゃったかな。',
@@ -552,7 +553,7 @@ Object.assign(Qs, {
   }),
 });
 const FL7 = (id, L) => L.map((_, i) => id + 'abcde'[i]);
-function spotAt(id, L) {
+function spot7(id, L) {
   const i = FL7(id, L).findIndex((k) => !S.mini[k]);
   return i < 0 ? npcs.ulu7.g.position : L[i][0]();
 }

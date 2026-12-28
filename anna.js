@@ -649,6 +649,7 @@ function chatRes(k, lines) {
     first = S.px.ft[k] != d;
   if (first) {
     S.px.ft[k] = d;
+    kz('talk');
     addFr(k, 5);
   }
   const L = [...lines];
@@ -690,6 +691,7 @@ function giveGift(k, t, i) {
   if (!o[i] || S.px.fg[k] == townDay()) return;
   if (!--o[i]) delete o[i];
   S.px.fg[k] = townDay();
+  kz('gift');
   const f = favIs(k, t, i),
     c = t == FRI[k][0];
   addFr(k, f ? 20 : c ? 12 : 8);

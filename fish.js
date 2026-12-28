@@ -105,7 +105,9 @@ const waterAhead = () => {
 };
 const fishPlaces = (x, z, y) =>
   dimOf(x)
-    ? dimOf(x) == 'old'
+    ? dimOf(x) == 'isle'
+      ? ['sea', 'beach', 'south']
+      : dimOf(x) == 'old'
       ? ['past', 'mukasi'].concat(P.biome == 'mspr' ? [] : 'msea')
       : [{ past: 'past', star: 'star', star0: 'star0' }[dimOf(x)] || 'ruin']
     : y
@@ -579,6 +581,7 @@ function stepLand(f, dt, t) {
 // ごほうびを決めて、記録する
 function prize(f) {
   S.fc++;
+  kz('fish');
   S.fn = f.leg ? 0 : S.fn + 1;
   const add = (k) => {
     for (const h of S.homes) h.own[k] = (h.own[k] || 0) + 1;

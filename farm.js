@@ -265,6 +265,7 @@ function farmUse(f) {
     const c = C_[3] + (f.u ? 1 : 0);
     S.bag[f.c] = Math.min(99, have(f.c) + c);
     S.hv++;
+    kz('crop');
     if (isFlo(f.c)) gotFlower(f.c, f);
     toast(`${C_[0]}を ${c}こ しゅうかくした！${f.u ? '（水やりボーナス +1）' : ''}`);
     puff(at, 30, [C_[4], C_[5], '#fff'], { s: 3, vy: 4 });
@@ -305,6 +306,7 @@ function cook(k) {
   S.dish[k] = Math.min(20, (S.dish[k] || 0) + 1);
   const first = !S.ck[k];
   S.ck[k] = 1;
+  kz('cook');
   if (first) S.pearls += 10;
   Snd.play('win');
   P.dance = 2;
@@ -533,7 +535,7 @@ function cleanNew(o, f, num, obj) {
 // ---- ごほうびと、おしえてくれるタスク ----
 Object.assign(ITEMS, {
   strawhat: {
-    n: 'むぎわらぼうし',
+    n: 'はたけの むぎわらぼうし',
     s: 'head',
     build: (f) =>
       f(

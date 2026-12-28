@@ -12,21 +12,23 @@ const DIM = {
   DC = 2.2,
   DHF = (DN * DC) / 2;
 const dimOf = (x) =>
-  x > 16500
-    ? 'star0'
-    : x > 13500
-      ? 'star'
-      : x > 10500
-        ? 'old'
-        : x > 7500
-          ? 'maze'
-          : x > 4500
-            ? 'past'
-            : x > 2000
-              ? 'ruin'
-              : x < -2000
-                ? 'moon'
-                : null;
+  x > 19500
+    ? 'isle'
+    : x > 16500
+      ? 'star0'
+      : x > 13500
+        ? 'star'
+        : x > 10500
+          ? 'old'
+          : x > 7500
+            ? 'maze'
+            : x > 4500
+              ? 'past'
+              : x > 2000
+                ? 'ruin'
+                : x < -2000
+                  ? 'moon'
+                  : null;
 const ruinOn = () => (S.q.u1?.st || 0) > 0,
   moonOn = () => !!S.mini.moon;
 const ULAKE = [-88, 18],
@@ -98,6 +100,7 @@ const dimGrid = (k) => {
 function dimH(x, z) {
   const k = dimOf(x);
   if (k == 'old') return oldH(x, z);
+  if (k == 'isle') return islH(x, z);
   const H_ = dimGrid(k),
     n = DN + 1,
     gx = clamp((x - DIM[k].x + DHF) / DC, 0, DN - 0.001),
@@ -116,11 +119,13 @@ function dimH(x, z) {
 const dimBiome = (x, z) =>
   dimOf(x) == 'old'
     ? oldBiome(x, z)
-    : dimOf(x) != 'ruin'
-      ? dimOf(x)
-      : hyp(x - DIM.ruin.x - VALLEY[0], z - VALLEY[1]) < 60
-        ? 'valley'
-        : 'ruin';
+    : dimOf(x) == 'isle'
+      ? isBiome(x, z)
+      : dimOf(x) != 'ruin'
+        ? dimOf(x)
+        : hyp(x - DIM.ruin.x - VALLEY[0], z - VALLEY[1]) < 60
+          ? 'valley'
+          : 'ruin';
 Object.assign(BIOME_NAME, { ruin: 'ちていの 古代いせき', valley: 'きょうりゅうの谷', moon: '月の うさぎ平' });
 const RU = (x, z, y = 0) => V3(DIM.ruin.x + x, dimH(DIM.ruin.x + x, z) + y, z),
   MO = (x, z, y = 0) => V3(DIM.moon.x + x, dimH(DIM.moon.x + x, z) + y, z);
@@ -167,7 +172,7 @@ function dimCol(k, x, z, h, sl, o) {
 }
 const _c2 = new T.Color();
 const dimImgs = {},
-  DSKY = { ruin: '#1c2c38', moon: '#16122e', past: '#4f9a58', maze: '#0a0e18', old: '#125c80' };
+  DSKY = { ruin: '#1c2c38', moon: '#16122e', past: '#4f9a58', maze: '#0a0e18', old: '#125c80', isle: '#1f7fa8' };
 function dimImg(k) {
   if (dimImgs[k]) return dimImgs[k];
   const c = document.createElement('canvas'),
@@ -200,6 +205,8 @@ function drawDimMap(g, mx, mz, R, w) {
   g.fillRect(0, 0, w, w);
   if (k == 'old')
     return void (oldMap && g.drawImage(oldMap, (OX - HALF - mx + R) * s, (-HALF - mz + R) * s, M * CELL * s, M * CELL * s));
+  if (k == 'isle')
+    return void (isMap && g.drawImage(isMap.cv, (IX + isMap.x - mx + R) * s, (isMap.x - mz + R) * s, isMap.w * s, isMap.w * s));
   if (k == 'maze') return; // 水路では、地図が 見えない
   g.drawImage(dimImg(k), (DIM[k].x - DHF - mx + R) * s, (-DHF - mz + R) * s, 2 * DHF * s, 2 * DHF * s);
 }
@@ -468,6 +475,7 @@ const DG = {};
 let uDim = null;
 function buildDim(k) {
   if (k == 'old') return buildOld();
+  if (k == 'isle') return buildIsle();
   const g = (DG[k] = new T.Group()),
     X = DIM[k].x,
     n = DN + 1,
@@ -1039,13 +1047,13 @@ function dimLight(dt) {
   for (const q in DG) DG[q].visible = q == k;
   if (earth) earth.visible = k == 'moon';
   if (terrainG) terrainG.visible = !k;
-  grass.visible = !k || k == 'old';
-  setEra(k == 'old');
+  grass.visible = !k || k == 'old' || k == 'isle';
+  setEra(k);
   if (!k) return;
   if (!DG[k]) buildDim(k);
   flies.visible = false;
   const f = scene.fog;
-  if (k == 'past' || k == 'old') {
+  if (k == 'past' || k == 'old' || k == 'isle') {
     // 青空のした。時こくは 島と同じように うつる
     sky.visible = true;
     f.color.lerp(_c2.set('#ffe6c0'), 0.18 * (1 - U.night.value));
@@ -1279,4 +1287,8 @@ function stepDims(dt, t) {
   stepStar(dt, t);
   stepSaikai(dt, t);
   stepMirai(dt, t);
+  nkStepAll(dt, t);
+  stepKs(dt, t);
+  stepKaseki(dt, t);
+  stepRitou(dt, t);
 }

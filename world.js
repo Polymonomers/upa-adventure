@@ -529,7 +529,6 @@ function makeSky(scene) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      depthTest: false,
       uniforms: {
         t: U.time,
         sun: U.sunDir,
@@ -542,7 +541,7 @@ function makeSky(scene) {
         cl: U.cloud,
         st: U.stars,
       },
-      vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.9999999;}`,
       fragmentShader: `varying vec3 d;uniform float t,night,dusk,rb,cl,st;uniform vec3 sun,sc,zen,hor;${GLSL_NOISE}
     void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,zen,pow(smoothstep(0.,.75,y),.62));
     float s=max(dot(v,sun),0.);c+=sc*(pow(s,6.)*.12+pow(s,60.)*.35)*(1.-night)+sc*smoothstep(.9992,.9996,s)*6.*(1.-night);
@@ -556,7 +555,7 @@ function makeSky(scene) {
     gl_FragColor=vec4(c,1.);}`,
     }),
   );
-  m.renderOrder = -10;
+  m.renderOrder = 1; // いちばん おくの空は さいごに。ものに かくれる所は ぬらない
   m.frustumCulled = false;
   scene.add(m);
   return m;

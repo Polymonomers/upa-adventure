@@ -1580,6 +1580,7 @@ function sgStart(fee) {
   mountOff(1);
   S.pearls -= fee;
   S.sg.n++;
+  kz('sugo');
   const s = sgNew(fee, Math.random);
   if (skill('dice')) s.roll++;
   sg = { s, fee, st: 'idle', t: 0, cam: [Cam.yaw, Cam.pitch, Cam.dist], k: 0 };

@@ -157,6 +157,8 @@ function enterAq() {
 }
 function leaveAq() {
   if (aqG) aqG.visible = false;
+  if (muG) muG.visible = false;
+  $('#aqs').hidden = false;
   $('#aqh').hidden = true;
   if (!P.ride?.aq) return;
   P.pos.copy(P.ride.from);

@@ -61,7 +61,7 @@ function clean(o) {
   cleanChest(f, o, obj);
   f.way = { 0: 1, ...flags(o.way) };
   if (Array.isArray(o.pos) && o.pos.length == 3 && o.pos.every((v) => typeof v == 'number' && isFinite(v)))
-    f.pos = [clamp(o.pos[0], -3150, 18150), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
+    f.pos = [clamp(o.pos[0], -3150, 21150), clamp(o.pos[1], -60, 250), clamp(o.pos[2], -950, 950)];
   if (Object.keys(f.q).includes(o.track)) f.track = o.track;
   cleanMore(o, f, num, obj);
   const c = obj(o.set);
@@ -1296,6 +1296,7 @@ function target() {
   const d0 = dimOf(P.pos.x);
   if (d0 != dimOf(g.p.x)) {
     const d1 = dimOf(g.p.x);
+    if (d0 == 'isle') return sailor ? { ...g, p: sailor.position, y: 2.8, ferry: '船長の ナギ' } : null;
     const f7 = ferry7(g, d0, d1);
     if (f7) return f7;
     if (TK('w7') && g.id == 'w8' && (d0 == 'old' || !d0) && (d1 == 'old' || !d1)) {
@@ -1437,6 +1438,7 @@ function talkTo(k) {
     d = NPCS[k];
   n.hop = 1;
   if (d.ferry) return ferry(k);
+  if (d.act) return d.act();
   if (d.sugo) return sgTalk();
   if (d.boat) return boatTalk(k);
   {
@@ -1457,6 +1459,7 @@ function talkTo(k) {
     });
   const rd = ids.find((i) => who(Qs[i]) == k && ready(i));
   if (rd) return say(d.n, Qs[rd].b, () => reward(rd));
+  if (k == 'ulu7' && end7()) return uluTalk();
   if (d.gate && ruinOn() && !ids.some((i) => Qs[i].npc == k && canTake(i))) return gateTalk(k);
   const ac = ids.find((i) => Qs[i].npc == k && st(i) == 1);
   if (ac) {
@@ -2089,7 +2092,14 @@ function stepCam(dt, snap) {
   const deep = P.swim && P.pos.y < -1.4;
   if (!deep && cam.position.y < 0.35 && height(cam.position.x, cam.position.z) < 0.3) cam.position.y = 0.35;
   if (deep && cam.position.y > -0.3) cam.position.y = Math.min(cam.position.y, -0.3);
-  if (P.ride?.aq) {
+  if (P.ride?.mu) {
+    const p = cam.position;
+    p.set(
+      clamp(p.x, MU.x - MUW + 0.8, MU.x + MUW - 0.8),
+      clamp(p.y, MU.y + 0.5, MU.y + 17),
+      clamp(p.z, MU.z - MUD + 0.8, MU.z + MUD - 0.6),
+    );
+  } else if (P.ride?.aq) {
     // ガラスのトンネルの中から見る
     const p = cam.position;
     p.set(clamp(p.x, AQ.x - 3.2, AQ.x + 3.2), clamp(p.y, AQ.y + 0.5, AQ.y + 3), clamp(p.z, AQ.z - 36.5, AQ.z + 36.5));
@@ -2160,6 +2170,16 @@ function stepLight(dt) {
   if (P.ride?.aq) {
     f.color.set('#1f86b8');
     fd = 0.0065;
+    if (P.ride.mu) {
+      // 博物館は いつも おなじ あかるさ
+      f.color.set('#cdb8e0');
+      fd = 0.0025;
+      sun.color.set('#fff2dc');
+      sun.intensity = 1.7;
+      hemi.color.set('#efe6ff');
+      hemi.groundColor.set('#c8a8a0');
+      hemi.intensity = 1.25;
+    }
   }
   f.density = U.fogD.value = fd;
   sky.visible = !un && !P.ride?.aq;
@@ -2405,7 +2425,7 @@ function drawPanel() {
         drawPanel();
       };
   } else if (panel == 'map') {
-    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) || (i == 5 && !ruinOn()) || (i == 6 && !moonOn()) || [7, 8, 10].includes(i) != inPast() || (i == 9 && !starOn()) || (i == 10 && !star0On()) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${inPast() ? '<p>いまは 千年まえ。ここから とべるのは、千年まえの中だけです。もとの時代へは、時の門か ウロボロスで もどろう。</p>' : ''}${ways.map((w, i) => (!sameEra(w) ? '' : `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`)).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
+    b.innerHTML = `<h2>ちず</h2>${seaOpen() ? `<div class="slots">${VIEWS.map((v, i) => ((i == 2 && !st('song')) || (i == 4 && !skyOn()) || (i == 5 && !ruinOn()) || (i == 6 && !moonOn()) || [7, 8, 10].includes(i) != inPast() || (i == 9 && !starOn()) || (i == 10 && !star0On()) || (i == 11 && !isOn()) ? '' : `<button data-v="${i}" aria-pressed="${v == mapV()}">${v[0]}</button>`)).join('')}</div>` : ''}<canvas id="big" width="800" height="800"></canvas><h2>ワープの花</h2><div class="slots">${inPast() ? '<p>いまは 千年まえ。ここから とべるのは、千年まえの中だけです。もとの時代へは、時の門か ウロボロスで もどろう。</p>' : ''}${ways.map((w, i) => (!sameEra(w) ? '' : `<button data-w="${i}" ${S.way[i] ? '' : 'disabled style="opacity:.55"'}>${S.way[i] ? esc(w.n) : '？？？'}</button>`)).join('')}</div><p>花に近づくとひらき、いつでも飛べるようになります。</p>`;
     drawBig();
     for (const e of b.querySelectorAll('[data-v]'))
       e.onclick = () => {
@@ -2495,6 +2515,7 @@ function drawPanel() {
 function bindCode() {
   const area = $('#code'),
     msg = (t) => {
+      if (!$('#codemsg')) return; // もう 画面を とじている
       $('#codemsg').textContent = t;
       $('#codemsg').hidden = false;
       $('#codemsg').scrollIntoView({ block: 'nearest' });
@@ -2751,20 +2772,23 @@ VIEWS.push(
   ['千年まえの さくらの島', DIM.old.x, 0, 580],
   ['ひかりの みやこ', DIM.star.x, 0, 156],
   ['千年まえの 星', DIM.star0.x, 0, 156],
+  ['離島', DIM.isle.x, 0, 125],
 );
 let mapI = null;
 const mapV = () =>
   VIEWS[
-    seaOpen()
-      ? (mapI ??
-        (dimOf(P.pos.x)
-          ? { ruin: 5, moon: 6, past: 7, maze: 7, old: 8, star: 9, star0: 10 }[dimOf(P.pos.x)]
-          : zone(P.pos) == 3 && skyOn()
-            ? 4
-            : nearIsle(P.pos.x, P.pos.z, 330)
-              ? 1
-              : 0))
-      : 0
+    mapI == null && isOn()
+      ? 11
+      : seaOpen()
+        ? (mapI ??
+          (dimOf(P.pos.x)
+            ? { ruin: 5, moon: 6, past: 7, maze: 7, old: 8, star: 9, star0: 10 }[dimOf(P.pos.x)]
+            : zone(P.pos) == 3 && skyOn()
+              ? 4
+              : nearIsle(P.pos.x, P.pos.z, 330)
+                ? 1
+                : 0))
+        : 0
   ];
 function drawBig() {
   const c = $('#big');
@@ -2953,7 +2977,7 @@ function bindKeys() {
       if (c == 'KeyR') return mountKey();
       if (c == 'KeyT' && (onUro() || G.fly7)) return toggleHold(), void (K[c] = 1);
       if (c == 'Space') In.jump = 0.14;
-      if (c == 'KeyE' && near && !panel) near.f();
+      if (c == 'KeyE' && near && !panel) useNear();
       if (c == 'KeyF') light();
       if (c == 'KeyG') P.dance = P.dance > 0 ? 0 : 6;
       const t = { KeyB: 'wear', KeyM: 'map', KeyQ: 'task', KeyN: 'book', KeyI: 'bag' }[c];
@@ -3157,7 +3181,7 @@ function bindButtons() {
   $('#snap').onclick = snap;
   $('#px').onclick = closePhoto;
   $('#photob').onclick = openPhoto;
-  $('#prompt').onclick = () => near?.f();
+  $('#prompt').onclick = () => useNear();
   $('#track').onclick = () => openPanel(gd ? 'guide' : 'task');
   for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => openPanel(b.dataset.tab);
   $('#x').onclick = closePanel;
@@ -3215,8 +3239,15 @@ function judge(raw) {
   }
 }
 let last = 0,
+  restT = 0,
   tick = 0,
   sv = 0;
+// 「しらべる」を おす。すばやく 2回おしても、おなじことが 2回おきないように
+function useNear() {
+  const n = near;
+  near = null;
+  n?.f();
+}
 function step(dt, draw = true) {
   if (ag) return stepAsobi(dt); // ミニゲームのあいだ、世界は止めておく
   const fz = frozen();
@@ -3245,7 +3276,7 @@ function step(dt, draw = true) {
     p.hidden = !near;
     if (near) p.lastChild.textContent = near.t;
     if (!panel) drawMini();
-    $('#place').textContent = (frozen() ? '⏸ ' : '') + (P.room ? RMS[here()][0] : BIOME_NAME[P.biome]);
+    $('#place').textContent = (frozen() ? '⏸ ' : '') + (P.room ? RMS[here()][0] : isOn() && ISP ? ISP.n : BIOME_NAME[P.biome]);
     $('#heat').style.opacity = P.hot ? 1 : 0;
     {
       const k = skillName();
@@ -3281,7 +3312,9 @@ function step(dt, draw = true) {
     sv = 0;
     save();
   }
-  if (draw) post.render(scene, cam, ql.bloom);
+  if (draw) {
+    post.render(scene, cam, ql.bloom);
+  }
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -3293,8 +3326,13 @@ function frame(now) {
     if (canvas.clientWidth != VW || canvas.clientHeight != VH) resize();
   }
   const dt = clamp(raw, 0.001, 0.05);
-  step(dt);
-  if (S.set.q == 'auto' && G.playing && !panel && raw < 0.5) judge(raw);
+  // ほかの画面を さわっているあいだは、描く回数をへらして パソコンを休ませる
+  const rest = !MOBILE && !document.hasFocus();
+  restT = rest ? restT + raw : 9;
+  const draw = restT > 0.06;
+  if (draw) restT = 0;
+  step(dt, draw);
+  if (S.set.q == 'auto' && G.playing && !panel && !rest && raw < 0.5) judge(raw);
 }
 G.applySave = () => {
   for (const id in live) {
