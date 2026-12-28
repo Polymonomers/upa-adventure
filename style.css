@@ -578,3 +578,8 @@ body.ride7 #menu { display: none !important; }
 .q.lu .slots button { background: #fff; }
 .q.lu .slots button[aria-pressed='true'] { background: var(--pink); color: #fff; }
 .q.lu .slots button:disabled { opacity: 0.45; }
+#rsf { border: 3px solid #e0566f; }
+#rsw { display: block; width: 100%; margin: 10px 0; }
+#rsok { background: #e0566f; color: #fff; }
+#rsok:disabled { background: #d8dedd; color: #7c8a88; }
+#rsno { background: #fff; }

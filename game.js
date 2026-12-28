@@ -2474,7 +2474,7 @@ function drawPanel() {
       .map(([a, c]) => `<kbd>${a}</kbd><span>${c}</span>`)
       .join(
         '',
-      )}</div><h2 id="svh">セーブ</h2>${nagDue() ? `<p class="nagp">${S.px.bk ? 'しばらく 控えていません。' : 'まだ 控えがありません。'}下の「コードをコピー」か「ほかのアプリへ送る」で、メモなどに 控えておくと安心です。</p>` : ''}<p>${Cloud.ok ? '自動で保存されます。claude.aiの同じアカウントなら、ほかの端末でもつづきから遊べます。' : '自動で、このブラウザの中に保存されます。ほかの端末へは、セーブコードで引っこせます。'}</p><div class="slots">${Cloud.remote ? '<button id="rem">ほかの端末のセーブを読みこむ</button>' : ''}<button id="copy">セーブコードをコピー</button><button id="share" hidden>ほかのアプリへ送る</button><button id="load">コードを読みこむ</button></div><textarea id="code" aria-label="セーブコード" autocapitalize="off" autocorrect="off" spellcheck="false" hidden></textarea><p id="codemsg" role="status" hidden></p><h2>そのほか</h2><div class="slots"><button id="home">さくら村へもどる</button><button id="reset">さいしょから遊ぶ</button></div>`;
+      )}</div><h2 id="svh">セーブ</h2>${nagDue() ? `<p class="nagp">${S.px.bk ? 'しばらく 控えていません。' : 'まだ 控えがありません。'}下の「コードをコピー」か「ほかのアプリへ送る」で、メモなどに 控えておくと安心です。</p>` : ''}<p>${Cloud.ok ? '自動で保存されます。claude.aiの同じアカウントなら、ほかの端末でもつづきから遊べます。' : '自動で、このブラウザの中に保存されます。ほかの端末へは、セーブコードで引っこせます。'}</p><div class="slots">${Cloud.remote ? '<button id="rem">ほかの端末のセーブを読みこむ</button>' : ''}<button id="copy">セーブコードをコピー</button><button id="share" hidden>ほかのアプリへ送る</button><button id="load">コードを読みこむ</button></div><textarea id="code" aria-label="セーブコード" autocapitalize="off" autocorrect="off" spellcheck="false" hidden></textarea><p id="codemsg" role="status" hidden></p><h2>そのほか</h2><div class="slots"><button id="home">さくら村へもどる</button><button id="reset">さいしょから遊ぶ</button></div><div id="rsf" class="q" hidden><b>いまの セーブは ぜんぶ消えて、もとに もどせません</b><small>本当に さいしょから遊ぶときは、下に「${RSWORD}」と 入力してください。</small><input type="text" id="rsw" aria-label="${RSWORD} と入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><div class="slots"><button id="rsno">やめる</button><button id="rsok" disabled>消して さいしょから遊ぶ</button></div></div>`;
     bindCode();
     bindShare();
     $('#vol').oninput = (e) => {
@@ -2490,12 +2490,20 @@ function drawPanel() {
         drawPanel();
       };
     $('#home').onclick = () => warp(0);
-    let sure = 0;
-    $('#reset').onclick = (e) => {
-      if (!sure++) {
-        e.target.textContent = 'ほんとうに？ もういちど押すと消えます';
-        return;
-      }
+    // まちがって 消さないように、ことばを 打ちこんで はじめて 押せる
+    $('#reset').onclick = () => {
+      Snd.play('ui');
+      const f = $('#rsf');
+      f.hidden = !f.hidden;
+      $('#rsw').value = '';
+      $('#rsok').disabled = true;
+      if (!f.hidden) f.scrollIntoView({ block: 'nearest' });
+    };
+    const rsOK = () => $('#rsw').value.normalize('NFKC').replace(/\s/g, '') == RSWORD;
+    $('#rsw').oninput = () => ($('#rsok').disabled = !rsOK());
+    $('#rsno').onclick = () => ($('#rsf').hidden = true);
+    $('#rsok').onclick = () => {
+      if (!rsOK()) return;
       const s = S.set;
       S = fresh();
       S.set = s;
@@ -2514,6 +2522,7 @@ function drawPanel() {
       };
   }
 }
+const RSWORD = 'うぱのだいぼうけん';
 // セーブコードのコピーと読みこみ
 function bindCode() {
   const area = $('#code'),
