@@ -1772,6 +1772,7 @@ function stepPlayer(dt, t) {
     const h = HOMES[P.room - 1];
     nx = h.x + clamp(nx - h.x, 0.5 - HW, HW - 0.5);
     nz = h.z + clamp(nz - h.z, 0.5 - HD, HD - 0.5);
+    if (P.fl == 2) ([nx, nz] = midPush(nx - h.x, nz - h.z)), (nx += h.x), (nz += h.z);
   } else if (dimOf(p.x) == 'maze') [nx, nz] = mazeWall(p, nx, nz);
   else if (dimOf(p.x) == 'old') {
     const d = hyp(nx - OX, nz);
@@ -2155,6 +2156,7 @@ function stepLight(dt) {
   sun.color.copy(U.sunCol.value);
   sun.intensity = lerp(1.15, 3.1, day) * (0.35 + 0.65 * Math.abs(sstep(0.0, 0.12, Math.abs(y + 0.1)))) + dusk * 0.8;
   hemi.intensity = lerp(1.7, 1.75, day) + dusk * 0.5;
+  akLight(U.glow.value);
   const un = cam.position.y < 0 && height(cam.position.x, cam.position.z) < 0 ? 1 : 0;
   post.fin.uniforms.un.value = lerp(post.fin.uniforms.un.value, un && P.biome == 'city' ? 0.22 : un, 0.25);
   const f = scene.fog;
@@ -2976,6 +2978,8 @@ function bindKeys() {
       if (placing) {
         if (c == 'KeyR') turnPlace();
         else if (c == 'KeyC') nextTint();
+        else if (c == 'KeyV') okView();
+        else if (c == 'KeyG') okSnapT();
         else if (c == 'KeyE' || c == 'Enter') endPlace(1);
         else if (c == 'Escape') endPlace(0);
         else K[c] = 1;
@@ -3157,7 +3161,7 @@ function bindButtons() {
     const [x, y] = e.dataset.nud.split(',').map(Number);
     hold(
       '#' + e.id,
-      () => placing && (nudge(x, y, 0.1), (placing.nud = { x, y, t: 0 })),
+      () => placing && (okTap(x, y), (placing.nud = { x, y, t: 0 })),
       () => placing && (placing.nud = null),
     );
   }
@@ -3190,6 +3194,8 @@ function bindButtons() {
   $('#tend').onclick = endTidy;
   $('#put').onclick = () => endPlace(1);
   $('#turn').onclick = turnPlace;
+  $('#oksnap').onclick = okSnapT;
+  $('#oktop').onclick = okView;
   $('#nput').onclick = () => endPlace(0);
   $('#snap').onclick = snap;
   $('#px').onclick = closePhoto;

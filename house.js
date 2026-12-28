@@ -450,14 +450,32 @@ function stepHouse(dt) {
 // 広さが変わったら、家具を部屋の中・家の外におさめる
 function refit(n) {
   const h = S.homes[n],
-    [, w, d] = LV[h.lv],
     C_ = houseCircles(h);
   for (const f of h.items) {
+    const [w, d] = roomDim(h, f.i),
+      F = FURN[f.k];
+    if (f.i && F?.hx) {
+      // 大きな家具: 入らなくなったら もちものへ もどす
+      const [ex, ez] = bigRect(F, f.r),
+        [lo, hi] = roomSpan(w, f.i, f.x, f.k);
+      if (ex * 2 > hi - lo - 0.2 || ez > d - 0.1) {
+        f.out = 1;
+        h.own[f.k] = (h.own[f.k] || 0) + 1;
+      } else
+        (f.x = +clamp(f.x, lo + ex + 0.08, hi - ex - 0.08).toFixed(2)),
+          (f.z = +clamp(f.z, ez + 0.08 - d, d - ez - 0.08).toFixed(2));
+      continue;
+    }
     if (f.i) {
       if (f.w) {
-        if (f.w == 1 || f.w == 4) (f.x = clamp(f.x, 0.75 - w, w - 0.75)), (f.z = (f.w == 1 ? -1 : 1) * (d - 0.02));
+        if (f.w == 1 || f.w == 4)
+          (f.x = Math.max(0, w - (F?.wide || 0.75)) && clamp(f.x, (F?.wide || 0.75) - w, w - (F?.wide || 0.75))),
+            (f.z = (f.w == 1 ? -1 : 1) * (d - 0.02));
         else (f.z = clamp(f.z, 0.75 - d, d - 0.75)), (f.x = (f.w == 2 ? -1 : 1) * (w - 0.02));
-      } else (f.x = clamp(f.x, 0.5 - w, w - 0.5)), (f.z = clamp(f.z, 0.5 - d, d - 0.5));
+      } else
+        (f.x = clamp(f.x, 0.5 - w, w - 0.5)),
+          (f.z = clamp(f.z, 0.5 - d, d - 0.5)),
+          f.i == 2 && !f.y && !isFlat(f.k) && (([lo, hi]) => (f.x = clamp(f.x, lo + 0.5, hi - 0.5)))(roomSpan(w, 2, f.x, f.k));
     } else
       for (const [x, z, r] of [...C_, ...C_]) {
         const q = hyp(f.x - x, f.z - z) || 1,
@@ -467,6 +485,8 @@ function refit(n) {
     f.x = +f.x.toFixed(2);
     f.z = +f.z.toFixed(2);
   }
+  const o = h.items.filter((f) => f.out).length;
+  if (o) (h.items = h.items.filter((f) => !f.out)), toast(`入らなくなった 大きな家具 ${o}こを、もちものに もどしました`);
 }
 const freshOut = () => ({ s: 0, w: 0, d: 0, f: 0, x: {} });
 function cleanHouse(t, h, num, obj) {

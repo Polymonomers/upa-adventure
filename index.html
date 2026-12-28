@@ -147,7 +147,8 @@
   <span id="tmsg"></span>
   <button class="btn" id="tput">しまう</button><button class="btn sub" id="tmove">うごかす</button><button class="btn sub" id="tcol">いろ</button><button class="btn sub" id="tundo">ひとつもどす</button><button class="btn sub" id="tend">おわる</button>
 </section>
-<section id="place2" hidden><span id="nuds"><button id="nl" data-nud="-1,0" aria-label="左へ すこし">◀</button><button id="nu" data-nud="0,1" aria-label="おくへ すこし">▲</button><button id="nd" data-nud="0,-1" aria-label="手前へ すこし">▼</button><button id="nr" data-nud="1,0" aria-label="右へ すこし">▶</button></span><button class="btn" id="put">おく</button><button class="btn sub" id="turn">まわす</button><button class="btn sub" id="highb">たかさ</button><button class="btn sub" id="tintb">いろ</button><button class="btn sub" id="nput">やめる</button></section>
+<div id="okmsg" hidden></div>
+<section id="place2" hidden><span id="nuds"><button id="nl" data-nud="-1,0" aria-label="左へ すこし">◀</button><button id="nu" data-nud="0,1" aria-label="おくへ すこし">▲</button><button id="nd" data-nud="0,-1" aria-label="手前へ すこし">▼</button><button id="nr" data-nud="1,0" aria-label="右へ すこし">▶</button></span><button class="btn" id="put">おく</button><button class="btn sub" id="turn">まわす</button><button class="btn sub" id="highb">たかさ</button><button class="btn sub" id="tintb">いろ</button><button class="btn sub" id="oktop">まうえ</button><button class="btn sub" id="oksnap">そろえる</button><button class="btn sub" id="nput">やめる</button></section>
 <section id="photo" hidden>
   <div class="pr" id="poses"></div>
   <div class="pr" id="faces"></div>
@@ -221,6 +222,9 @@ addEventListener('error', (e) => { if (e.target.tagName == 'SCRIPT') document.ge
 <script src="kaseki.js"></script>
 <script src="ritou.js"></script>
 <script src="lure.js"></script>
+<script src="oyashiki.js"></script>
+<script src="okiba.js"></script>
+<script src="akari.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

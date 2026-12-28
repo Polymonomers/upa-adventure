@@ -105,10 +105,18 @@ function cleanMore(o, f, num, obj) {
         .slice(0, HCAP(t))
         .map((i) => ({
           k: i.k,
-          x: num(i.x, -20, 20, 0),
+          // まえの版で 2かいの ひだりは べつの部屋だった: 1つの部屋に もどす
+          x: num(i.x, -20, 20, 0) + (obj(h.rm)[7] ? (i.i == 2 ? 0.5 : i.i == 7 ? -0.5 : 0) * LV[t.lv][1] : 0),
           z: num(i.z, -20, 20, 5),
           r: num(i.r, -99, 99, 0),
-          i: hasRoom(t, Math.round(num(i.i, 0, 6, 0))) ? Math.round(num(i.i, 0, 6, 0)) : i.i ? 1 : 0,
+          i:
+            i.i == 7 && t.rm[2]
+              ? 2
+              : hasRoom(t, Math.round(num(i.i, 0, ROOMN, 0)))
+                ? Math.round(num(i.i, 0, ROOMN, 0))
+                : i.i
+                  ? 1
+                  : 0,
         }))
         .map((q, j, L, s = h.items.filter((i) => i && typeof i.k == 'string' && kinds.includes(i.k))[j]) => {
           const y = num(s.y, 0, 4, 0),
@@ -119,6 +127,9 @@ function cleanMore(o, f, num, obj) {
           if (v) q.v = v;
           return q;
         });
+    t.bs = 1; // しんしつは 小部屋
+    if (!h.bs && t.rm[3]) bedOut = Math.max(bedOut, bedFit(t));
+    if (t.rm[2]) upOut = Math.max(upOut, upFit(t)); // 2かいの しきり
   }); // 増築と部屋は、どちらかで買ってあれば 2けんとも使える
   const top = Math.max(...f.homes.map((h) => h.lvm));
   for (const h of f.homes) h.lvm = top;
@@ -345,7 +356,7 @@ let furnC = [];
 function buildHome() {
   buildRoom(); // 壁は内側からだけ見える
   for (const h of HOMES)
-    for (const k of [1, 2, 3, 4, 5, 6]) homeP.push({ x: h.x, z: h.z, y: roomY + (k - 1) * 30, w: 6, d: 5, a: 0 });
+    for (const k of range(ROOMN).map((i) => i + 1)) homeP.push({ x: h.x, z: h.z, y: roomY + (k - 1) * 30, w: 6, d: 5, a: 0 });
   platforms.push(...homeP);
 }
 const oy = (n, i) => (i ? roomY + (i - 1) * 30 : height(HOMES[n].x, HOMES[n].z));
@@ -410,7 +421,7 @@ function drawHome() {
         furnM.push(m);
       };
     drawOutside(n);
-    for (const q of homeP.slice(n * 6, n * 6 + 6)) (q.w = LV[h.lv][1]), (q.d = LV[h.lv][2]);
+    homeP.slice(n * ROOMN, n * ROOMN + ROOMN).forEach((q, i) => ([q.w, q.d] = roomDim(h, i + 1)));
     for (const [x, z, r] of houseCircles(h)) homeCols.push(addCollider(H.x + x, H.z + z, r, Y + 8));
     homeCols.push(addCollider(H.x + SIGN.x, H.z + SIGN.z, 0.35, Y + 1.7));
     put(
@@ -438,14 +449,20 @@ function drawHome() {
       const m = furnBatch(n, room, side);
       if (m) scene.add(m), furnM.push(m);
     }
+    for (const r of [0, 1, ...Object.keys(h.rm).map(Number)])
+      for (const q of [0, 1, 2, 3, 4]) for (const m of akBatch(n, r, q)) scene.add(m), furnM.push(m);
     for (const f of h.items) {
       const F = FURN[f.k];
-      if (F?.[2]) homeCols.push(addCollider(H.x + f.x, H.z + f.z, F[2], oy(n, f.i) + (F.top ?? 1.1), oy(n, f.i) - 2));
+      if (F?.hx)
+        for (const [x, z, r] of bigCols(F, f))
+          homeCols.push(addCollider(H.x + x, H.z + z, r, oy(n, f.i) + F.top, oy(n, f.i) - 2));
+      else if (F?.[2]) homeCols.push(addCollider(H.x + f.x, H.z + f.z, F[2], oy(n, f.i) + (F.top ?? 1.1), oy(n, f.i) - 2));
     }
   });
   if (P.room) setRoom(P.room - 1), dressRoom(P.room - 1);
   roomSee();
   drawFarm(1);
+  if ((bedOut || upOut) && G.playing) bedMsg();
 }
 const roomSee = () => {
   for (const o of outM) for (const m of o?.L || []) m.visible = !P.room;
@@ -474,6 +491,7 @@ function enterRoom(inn, n = curHome()) {
   Cam.pitch = inn ? 0.3 : 0.24;
   Cam.zoom = 0;
   if (inn) dressRoom(n);
+  if (bedOut || upOut) bedMsg();
   roomSee();
   stepCam(0, 1);
   petSnap();
@@ -1079,7 +1097,7 @@ function stepWeather(dt, snap) {
     scene.background = ROOMBG;
     sky.visible = false;
     scene.fog.color.copy(ROOMBG);
-    scene.fog.density = U.fogD.value = 0.12 / HW;
+    scene.fog.density = U.fogD.value = 0.12 / Math.max(6, HW);
     hemi.intensity = 2.6;
     sun.intensity = 0.8;
   }
@@ -1743,6 +1761,7 @@ function moreNear(c, D) {
   ksNear(c, D);
   kasekiNear(c, D);
   ritouNear(c, D);
+  oyaNear(c, D);
   fesNear(c, D);
   miniNear(c, D);
   if (bs && bs.carry >= bs.need) {
@@ -1867,7 +1886,8 @@ function seasonBox() {
 }
 
 // ---- 毎コマ ----
-let fire = 0,
+let inRoom = 0,
+  fire = 0,
   dayQ = 0;
 function stepMore(dt, t) {
   if (!G.playing) {
@@ -1885,7 +1905,10 @@ function stepMore(dt, t) {
       m.visible =
         P.fl != 5 && (cam.position.x - roomM.position.x - w.x) * w.nx + (cam.position.z - roomM.position.z - w.z) * w.nz > 0;
     }
-  if (P.room) roomSee();
+  if (P.room) stepMid();
+  // 部屋から ワープなどで 出たときも、そとの おうちを 出しなおす
+  if (P.room || inRoom) roomSee();
+  inRoom = P.room;
   if (medley) {
     medley.rotation.y = t * 0.3;
     medley.position.y = height(CITY.x, CITY.z) + 5.4 + Math.sin(t) * 0.25;

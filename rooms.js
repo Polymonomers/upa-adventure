@@ -2,12 +2,177 @@
 // f.i と P.fl は部屋の番号: 0 庭、1 1かい、2 2かい、3 となり、4 地下、5 屋上、6 温室
 const RMS = {
   1: ['1かい', 0],
-  2: ['2かい', 1200, '階段で上がる、もうひとつの大きな部屋'],
-  3: ['となりの部屋', 1000, '1かいのドアから行ける部屋'],
+  2: ['2かい', 1200, '階段で上がる。まんなかの かべで、2部屋に 分かれている'],
+  3: ['しんしつ', 1000, '1かいのドアから行ける、となりの小部屋。ベッドに ぴったりの 広さ'],
   4: ['地下室', 2000, '床のハッチからおりる、ひみつの部屋'],
   5: ['屋上テラス', 3500, '空の下でくつろげる、かべのない部屋（2かいがいります）', 2],
   6: ['ガラスの温室', 5000, '空が見える、ガラスばりの部屋'],
 };
+const ROOMN = 6;
+// 部屋の半分の大きさ [はば, おくゆき]。しんしつだけは、増築しても 小さいまま
+const BED = [3.6, 3];
+let bedOut = 0,
+  upOut = 0;
+function bedMsg() {
+  const b = bedOut,
+    u = upOut;
+  bedOut = upOut = 0;
+  if (b)
+    setTimeout(() => toast(`となりの部屋が、小さな「しんしつ」に なりました。入りきらない家具は もちものに もどしました`), 1200);
+  if (u)
+    setTimeout(
+      () => toast(`2かいが、まんなかの かべで 2部屋に なりました。かべや 通り道に あたる家具は もちものに もどしました`),
+      b ? 5200 : 1200,
+    );
+}
+const roomDim = (h, k) => (k == 3 ? BED : [LV[h.lv][1], LV[h.lv][2]]);
+// ---- 2かいの しきり ---- まんなか（x = 0）の かべで 左右に分かれ、通りぬける 穴が あいている
+const MIDW = 0.16; // かべの 半分の あつさ
+const midGap = (d) => clamp(d * 0.2, 1.1, 2.1); // 穴の 半分の はば
+const isFlat = (k) => !!FURN[k]?.rug || FURN[k]?.cat == 'rug';
+// その家具が うごける 左右の はんい。しきものは、しきりの下も 通れる
+const roomSpan = (w, k, x, id) => (k != 2 || isFlat(id) ? [-w, w] : x < 0 ? [-w, -MIDW] : [MIDW, w]);
+// 通り道を ふさいでいないか
+const midFree = (F, f) => {
+  if (!F.hx && !F[2]) return true;
+  return [-0.9, 0, 0.9].every((x) => (F.hx ? bigDist(F, f, x, 0) > 0.6 : hyp(f.x - x, f.z) > 0.5 + F[2]));
+};
+// うぱが しきりに ぶつかったら おしもどす
+function midPush(x, z, r = 0.42) {
+  if (Math.abs(x) > MIDW + r) return [x, z];
+  const g = midGap(HD);
+  for (const [a, b] of [
+    [-HD, -g],
+    [g, HD],
+  ]) {
+    const cz = clamp(z, a, b),
+      dz = z - cz;
+    if (!dz) return [(x < 0 ? -1 : 1) * (MIDW + r), z];
+    const cx = clamp(x, -MIDW, MIDW),
+      d = hyp(x - cx, dz);
+    if (d < r) return d > 0.001 ? [cx + ((x - cx) / d) * r, cz + (dz / d) * r] : [x, cz + Math.sign(dz) * r];
+  }
+  return [x, z];
+}
+const mids = [];
+// しきりの かべを つくる。かべがみは、その階の かべと おなじ
+function midWall() {
+  const g = midGap(HD),
+    s = new T.Shape(),
+    top = 3.3,
+    mat = (o) => new T.MeshStandardMaterial({ roughness: 1, transparent: true, ...o }),
+    arc = range(13).map((i) => {
+      const a = (i / 12) * Math.PI;
+      return [Math.cos(a) * g, 2.1 + Math.sin(a) * (top - 2.1)];
+    });
+  s.moveTo(-HD, 0);
+  s.lineTo(-HD, 4.4);
+  s.lineTo(HD, 4.4);
+  s.lineTo(HD, 0);
+  s.lineTo(g, 0);
+  for (const [x, y] of arc) s.lineTo(x, y);
+  s.lineTo(-g, 0);
+  s.lineTo(-HD, 0);
+  const wg = new T.ExtrudeGeometry(s, { depth: MIDW * 2, bevelEnabled: false }),
+    u = wg.attributes.uv;
+  for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 2, u.getY(i) / 2);
+  wg.translate(0, 0, -MIDW).rotateY(Math.PI / 2);
+  const wall = new T.Mesh(wg, mat()),
+    dado = new T.Mesh(
+      merge(LR((q) => part(box(MIDW * 2 + 0.05, 0.9, HD - g), { c: '#ffffff', p: [0, 0.45, (q * (HD + g)) / 2] }))),
+      mat(),
+    ),
+    P_ = [[g, 0], ...arc, [-g, 0]],
+    trim = new T.Mesh(
+      merge([
+        ...P_.slice(1).map(([x, y], i) => {
+          const [a, b] = P_[i],
+            l = hyp(x - a, y - b);
+          return part(box(MIDW * 2 + 0.14, l + 0.1, 0.2), {
+            c: '#fffaf0',
+            t: '#ffffff',
+            p: [0, (y + b) / 2, (x + a) / 2],
+            r: [Math.atan2(x - a, y - b), 0, 0],
+          });
+        }),
+        part(box(MIDW * 2 + 0.06, 0.08, HD * 2), { c: '#fffaf0', p: [0, 4.4, 0] }),
+      ]),
+      mat({ vertexColors: true }),
+    );
+  mids.push(wall, dado, trim);
+  for (const m of mids) (m.receiveShadow = true), roomM.add(m);
+}
+// カメラと うぱの あいだに しきりが あるときは、すかして 見せる
+function stepMid() {
+  if (!mids.length) return;
+  const c = cam.position.x - roomM.position.x,
+    p = P.pos.x - roomM.position.x,
+    see = placing || tidy || c * p < 0 || Math.abs(c) < 0.5 || (P2.on && c * (P2.pos.x - roomM.position.x) < 0),
+    o = see ? 0.24 : 1;
+  for (const m of mids)
+    (m.material.opacity += (o - m.material.opacity) * 0.2), (m.material.depthWrite = m.material.opacity > 0.9);
+}
+// 2かいの家具を、しきりに めりこまない ところへ よせる。通り道を ふさぐものは もちものに もどす
+function upFit(h) {
+  const [w, d] = roomDim(h, 2),
+    L = h.items.filter((f) => f.i == 2 && FURN[f.k]),
+    on = (b, f) => (FURN[b.k].hx ? bigDist(FURN[b.k], b, f.x, f.z) < 0.1 : hyp(b.x - f.x, b.z - f.z) < (FURN[b.k][2] || 0) + 0.3),
+    base = L.filter((f) => !f.y && !f.w),
+    to = new Map();
+  for (const f of [...base, ...L.filter((f) => f.y || f.w)]) {
+    const b = f.y && !f.w && base.find((q) => FURN[q.k].surf && on(q, f));
+    if (b) {
+      const t = to.get(b);
+      to.set(f, t && { x: +(f.x + t.x - b.x).toFixed(2) });
+      continue;
+    }
+    const F = FURN[f.k],
+      side = f.w == 2 || f.w == 3,
+      [lo, hi] = roomSpan(w, 2, f.x, f.k),
+      e = f.w ? F.wide || 0.75 : F.hx ? bigRect(F, f.r)[0] + 0.08 : Math.max(F.small ? 0.3 : 0.5, F[2]),
+      x = side || (f.x - e >= lo && f.x + e <= hi) || isFlat(f.k) ? f.x : +clamp(f.x, lo + e, hi - e).toFixed(2),
+      ok = side ? Math.abs(Math.abs(f.x) - w) < 0.2 : e * 2 <= hi - lo && (f.w || midFree(F, { ...f, x }));
+    to.set(f, ok ? { x } : null);
+  }
+  let n = 0;
+  h.items = h.items.filter((f) => {
+    if (!to.has(f)) return true;
+    const t = to.get(f);
+    if (t) return Object.assign(f, t);
+    h.own[f.k] = Math.min(99, (h.own[f.k] || 0) + 1);
+    n++;
+    return false;
+  });
+  return n;
+}
+// 前の版の 広い「となりの部屋」に あった家具: 小部屋に おさまらないものは、もちものに もどす
+function bedFit(h) {
+  const [w, d] = BED,
+    wall = (f) => (f.w == 1 || f.w == 4 ? Math.abs(f.x) <= w - 0.75 : Math.abs(f.z) <= d - 0.75),
+    R = (f) => FURN[f.k]?.[2] || 0,
+    ok = (f) =>
+      f.w
+        ? wall(f)
+        : Math.abs(f.x) <= w - Math.max(0.5, R(f)) &&
+          Math.abs(f.z) <= d - Math.max(0.5, R(f)) &&
+          !(R(f) && hyp(f.x - w, f.z - 0.6) < 1 + R(f)),
+    L = h.items.filter((f) => f.i == 3),
+    base = L.filter((f) => !f.y && ok(f)),
+    keep = new Set(
+      L.filter((f) => ok(f) && (f.w || !f.y || base.some((q) => !q.w && R(q) && hyp(q.x - f.x, q.z - f.z) < R(q) + 0.3))),
+    );
+  let n = 0;
+  h.items = h.items.filter((f) => {
+    if (f.i != 3 || keep.has(f)) return true;
+    h.own[f.k] = Math.min(99, (h.own[f.k] || 0) + 1);
+    n++;
+    return false;
+  });
+  for (const f of h.items)
+    if (f.i == 3 && f.w)
+      f.w == 1 || f.w == 4 ? (f.z = (f.w == 1 ? -1 : 1) * (d - 0.02)) : (f.x = (f.w == 2 ? -1 : 1) * (w - 0.02));
+  return n;
+}
 const here = () => (P.room ? P.fl || 1 : 0);
 const hasRoom = (h, k) => k == 1 || !!h.rm[k];
 const roomKey = (n, k) => (k ? (n + 1) * 10 + k : 0);
@@ -70,6 +235,7 @@ function roomExtras() {
     L = [];
   for (const [, x, z, f] of roomLinks(h, k))
     (f == 'door' ? on[x < 0 ? 1 : 2] : L).push(...LINKP[f]().map((g) => g.translate(x, 0, z)));
+  if (k == 2) midWall();
   if (k == 5) {
     for (const [w, x, z, ry] of SIDES) {
       const n = Math.round(w / 1.4);

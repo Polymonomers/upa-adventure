@@ -220,7 +220,7 @@ function balGet() {
   if (r < 0.16) S.ks.tk++, (n = '船の きっぷ');
   else if (r < 0.3 && !fqFull()) S.ks.fq++, (n = 'なぞの 化石');
   else if (r < 0.52) {
-    const L = Object.keys(FURN).filter((k) => !FURN[k].mine && FURN[k][1] > 0),
+    const L = Object.keys(FURN).filter((k) => !FURN[k].mine && FURN[k].cat != 'big' && FURN[k][1] > 0),
       nw = L.filter((k) => !S.homes.some((h) => k in h.own)),
       k = (nw.length ? nw : L)[(Math.random() * (nw.length || L.length)) | 0];
     giveFurn(k);

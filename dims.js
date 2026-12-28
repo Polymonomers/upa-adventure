@@ -1292,4 +1292,5 @@ function stepDims(dt, t) {
   stepKaseki(dt, t);
   stepRitou(dt, t);
   stepLure(dt, t);
+  stepOya(dt);
 }

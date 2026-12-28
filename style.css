@@ -583,3 +583,13 @@ body.ride7 #menu { display: none !important; }
 #rsok { background: #e0566f; color: #fff; }
 #rsok:disabled { background: #d8dedd; color: #7c8a88; }
 #rsno { background: #fff; }
+
+/* 家具をおくときの ひとこと */
+#okmsg { position: fixed; z-index: 4; left: 50%; top: calc(18px + var(--st, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 8px 20px; border-radius: 16px; font-size: 18px; font-weight: 700; text-align: center; background: #fffdf5; color: var(--deep); border: 4px solid #ffd21f; pointer-events: none; }
+#okmsg[hidden] { display: none; }
+#okmsg.near { border-color: #ff9a2e; }
+#okmsg.bad { border-color: #ff3b4e; background: #fff0f0; color: #a3182a; }
+#put.no { opacity: 0.45; }
+#place2 .btn.on { background: var(--deep); color: #fff; }
+body.placing #dbg { visibility: hidden; }
+.placing #track, .placing #obj { visibility: hidden; }
