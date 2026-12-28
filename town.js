@@ -831,7 +831,7 @@ function stepRes(dt, t) {
       g.rotation.y = d < 16 ? Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z) : 0.6;
       g.position.y = m.spot.y + Math.abs(Math.sin(t * 2.4 + m.a)) * 0.05;
     }
-    g.visible = resShown(k) && d < (home && !te ? 75 : 130) && !P.room && !(G.fes && home && m.fi >= 18); // おまつりの輪は 18人まで（重くならないように）
+    g.visible = resShown(k) && d < (home && !te ? 75 : 130) && !indoor() && !(G.fes && home && m.fi >= 18); // おまつりの輪は 18人まで（重くならないように）
     if (home) g.children[0].castShadow = d < 24 && !G.fes; // 遠い人の影は えがかない
     m.mk.visible = g.visible && !home;
     if (m.mk.visible) m.mk.position.set(g.position.x, g.position.y + 2.7 * (RES[k].look.sc || 1), g.position.z);
@@ -1159,7 +1159,7 @@ function stepWheel(t) {
     scene.add(bigW);
   }
   const p = V3(TOWN.x + b.x, townY(), TOWN.z + b.z);
-  bigW.visible = !P.room && hyp(p.x - cam.position.x, p.z - cam.position.z) < 300;
+  bigW.visible = !indoor() && hyp(p.x - cam.position.x, p.z - cam.position.z) < 300;
   bigW.position.set(p.x, p.y + 7.4, p.z);
   bigW.rotation.y = b.a;
   bigW.w.rotation.z = -t * 0.16;
@@ -1488,7 +1488,7 @@ function stepTown(dt, t) {
   if (tick % 15 == 7) {
     drawTown();
     if (near_) drawShelf();
-    const v = !P.room && hyp(TOWN.x - cam.position.x, TOWN.z - cam.position.z) < 420;
+    const v = !indoor() && hyp(TOWN.x - cam.position.x, TOWN.z - cam.position.z) < 420;
     for (const k in chunks) for (const m of chunks[k].m) m.visible = v;
     for (const m of [...(baseM || []), roadM, ...tmv.map((q) => q.m)]) if (m) m.visible = v;
     if (shopM) shopM.visible = near_;

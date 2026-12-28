@@ -475,7 +475,7 @@ function stepFarm(dt) {
     e.hidden = !L.length;
     e.innerHTML = L.map((k) => `<span>${FXN_[k][0]} ${Math.ceil(P.fx[k])}</span>`).join('');
   }
-  for (const m of farmM) m.visible = m.userData.room == roomNow();
+  for (const m of farmM) m.visible = m.userData.room == roomNow() || (!m.userData.room && !!openAir());
   for (const k in P.fx)
     if (P.fx[k] > 0 && !panel && !talk.on && (P.fx[k] -= dt) <= 0) {
       delete P.fx[k];

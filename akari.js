@@ -4,12 +4,7 @@ const akL = new Map();
 const isLamp = (k) => {
   const F = FURN[k];
   if (!F) return false;
-  if (!akL.has(k))
-    akL.set(
-      k,
-      F.cat == 'lamp' ||
-        (/ランプ|ライト|ランタン|だんろ|キャンドル|シャンデリア|ネオン/.test(F[0]) && !F.mine && !/アップライト/.test(F[0])),
-    );
+  if (!akL.has(k)) akL.set(k, !F.mine && kindOf(k) == 'lamp'); // 「あかり・だんろ」の棚のもの
   return akL.get(k);
 };
 const akC = new Map();
@@ -43,7 +38,7 @@ function akSpot(k, v = 0) {
   p.multiplyScalar(1 / n);
   const m = Math.max(q.r, q.g, q.b) || 1;
   q.multiplyScalar(1 / m).lerp(new T.Color('#ffc878'), 0.35);
-  const o = { p, c: q, s: clamp(hi.sub(lo).length() * 0.5, 0.2, 1.6), fire: /だんろ|キャンドル|マグマ/.test(FURN[k][0]) ? 1 : 0 };
+  const o = { p, c: q, s: clamp(hi.sub(lo).length() * 0.5, 0.2, 1.6), fire: /だんろ|キャンドル|たきび|ジャック/.test(FURN[k][0]) ? 1 : 0 };
   akC.set(id, o);
   return o;
 }

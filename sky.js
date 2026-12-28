@@ -763,7 +763,7 @@ const zone = (p) =>
 function stepSky(dt, t) {
   const on = skyOn();
   if (tick % 10 == 4) {
-    skyG.visible = on && hyp(CLOUD.x - cam.position.x, CLOUD.z - cam.position.z) < 1150 * Math.max(0.6, ql.far) && !P.room;
+    skyG.visible = on && hyp(CLOUD.x - cam.position.x, CLOUD.z - cam.position.z) < 1150 * Math.max(0.6, ql.far) && !indoor();
     for (const h of chests) if (h.g) h.g.visible = on;
     ways[SKYWAY].m.visible = on;
     if (on && nearCloud(P.pos.x, P.pos.z, 260)) drawSkyPets();

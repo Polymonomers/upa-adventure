@@ -525,7 +525,7 @@ function stepAir(r, o, dt, t) {
 function stepBal(dt, t) {
   if (balUI && !P.ride?.bal) balHud(false), bal && !balAt && (bal.visible = false);
   if (!balAt || P.ride?.bal) return;
-  bal.visible = !P.room;
+  bal.visible = !indoor();
   bal.scale.setScalar(BSC);
   bal.position.set(balAt.x, balAt.y, balAt.z);
   bal.rotation.x = Math.sin(t * 0.8) * 0.02;

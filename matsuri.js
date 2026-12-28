@@ -630,7 +630,7 @@ function stepFes(dt, t) {
     const near_ =
       hyp(TOWN.x - cam.position.x, TOWN.z - cam.position.z) < 300 ||
       (evVil && hyp(evVil.x - cam.position.x, evVil.z - cam.position.z) < 260);
-    if (tick % 20 == 3) for (const m of evM.m) m.visible = near_ && !P.room;
+    if (tick % 20 == 3) for (const m of evM.m) m.visible = near_ && !indoor();
   }
   const f = G.fes;
   if (!f) return;

@@ -97,7 +97,7 @@ function cleanMore(o, f, num, obj) {
     cleanRooms(t, h, obj, okDeco, num);
     if (okDeco(h.wall, WALLS, 'wallp')) t.wall = h.wall;
     if (okDeco(h.floor, FLOORS, 'floorp')) t.floor = h.floor;
-    t.win = Math.round(num(h.win, 0, 2, 0));
+    t.win = Math.round(num(h.win, 0, WINS.length - 1, 0));
     for (const k of kinds) if (has(obj(h.own), k)) t.own[k] = Math.round(num(h.own[k], 0, 99, 0));
     if (Array.isArray(h.items))
       t.items = h.items
@@ -129,6 +129,7 @@ function cleanMore(o, f, num, obj) {
         });
     t.bs = 1; // しんしつは 小部屋
     if (!h.bs && t.rm[3]) bedOut = Math.max(bedOut, bedFit(t));
+    bedWall(t);
     if (t.rm[2]) upOut = Math.max(upOut, upFit(t)); // 2かいの しきり
   }); // 増築と部屋は、どちらかで買ってあれば 2けんとも使える
   const top = Math.max(...f.homes.map((h) => h.lvm));
@@ -356,10 +357,11 @@ let furnC = [];
 function buildHome() {
   buildRoom(); // 壁は内側からだけ見える
   for (const h of HOMES)
-    for (const k of range(ROOMN).map((i) => i + 1)) homeP.push({ x: h.x, z: h.z, y: roomY + (k - 1) * 30, w: 6, d: 5, a: 0 });
+    for (const k of range(ROOMN).map((i) => i + 1))
+      homeP.push({ x: h.x, z: h.z, y: roomY + (k - 1) * 30, w: 6, d: 5, a: 0, rm: (HOMES.indexOf(h) + 1) * 10 + k });
   platforms.push(...homeP);
 }
-const oy = (n, i) => (i ? roomY + (i - 1) * 30 : height(HOMES[n].x, HOMES[n].z));
+const oy = (n, i) => (i == 5 || i == 6 ? skyRoom(n, i) : i ? roomY + (i - 1) * 30 : height(HOMES[n].x, HOMES[n].z));
 let homeCols = [];
 const homeP = []; // 部屋の床
 const signT = []; // 表札の文字
@@ -414,14 +416,15 @@ function drawHome() {
     return;
   }
   HOMES.forEach((H, n) => {
-    const h = S.homes[n],
+    const n0 = furnM.length,
+      h = S.homes[n],
       Y = oy(n, 0),
       put = (m, room) => {
         m.userData.room = room;
         furnM.push(m);
       };
     drawOutside(n);
-    homeP.slice(n * ROOMN, n * ROOMN + ROOMN).forEach((q, i) => ([q.w, q.d] = roomDim(h, i + 1)));
+    homeP.slice(n * ROOMN, n * ROOMN + ROOMN).forEach((q, i) => (([q.w, q.d] = roomDim(h, i + 1)), (q.y = oy(n, i + 1))));
     for (const [x, z, r] of houseCircles(h)) homeCols.push(addCollider(H.x + x, H.z + z, r, Y + 8));
     homeCols.push(addCollider(H.x + SIGN.x, H.z + SIGN.z, 0.35, Y + 1.7));
     put(
@@ -453,20 +456,35 @@ function drawHome() {
       for (const q of [0, 1, 2, 3, 4]) for (const m of akBatch(n, r, q)) scene.add(m), furnM.push(m);
     for (const f of h.items) {
       const F = FURN[f.k];
+      const c0 = homeCols.length;
       if (F?.hx)
         for (const [x, z, r] of bigCols(F, f))
-          homeCols.push(addCollider(H.x + x, H.z + z, r, oy(n, f.i) + F.top, oy(n, f.i) - 2));
-      else if (F?.[2]) homeCols.push(addCollider(H.x + f.x, H.z + f.z, F[2], oy(n, f.i) + (F.top ?? 1.1), oy(n, f.i) - 2));
+          if (!onStair(h, f.i, x, z, r)) homeCols.push(addCollider(H.x + x, H.z + z, r, oy(n, f.i) + F.top, oy(n, f.i) - 2));
+          else if (F?.[2] && !onStair(h, f.i, f.x, f.z, F[2]))
+            homeCols.push(addCollider(H.x + f.x, H.z + f.z, F[2], oy(n, f.i) + (F.top ?? 1.1), oy(n, f.i) - 2));
+      for (const c of homeCols.slice(c0)) c.rm = roomKey(n, f.i || 0); // その部屋に いるときだけ ぶつかる
     }
+    for (const m of furnM.slice(n0)) m.userData.n = n;
   });
-  if (P.room) setRoom(P.room - 1), dressRoom(P.room - 1);
+  if (P.room) {
+    setRoom(P.room - 1);
+    dressRoom(P.room - 1);
+    // 屋上は、家の形で 高さが かわる
+    const d = oy(P.room - 1, here()) - roomM.position.y;
+    if (openAir() && d) (roomM.position.y += d), (P.pos.y += d), P2.on && (P2.pos.y += d);
+  }
   roomSee();
   drawFarm(1);
   if ((bedOut || upOut) && G.playing) bedMsg();
 }
 const roomSee = () => {
-  for (const o of outM) for (const m of o?.L || []) m.visible = !P.room;
-  for (const m of furnM) m.visible = m.userData.room == roomNow() && !(m.userData.side && !walls[m.userData.side - 1].visible);
+  // 屋上と温室からは、外の おうちや 庭も 見える（温室は、自分の おうちの 場所に 立っている）
+  const see = (n) => !P.room || (openAir() && (P.room - 1 != n || P.fl == 5));
+  outM.forEach((o, n) => o?.L.forEach((m, i) => (m.visible = see(n) || (openAir() && i > 1))));
+  for (const m of furnM)
+    m.visible =
+      (m.userData.room == roomNow() && !(m.userData.side && !walls[m.userData.side - 1].visible)) ||
+      (!m.userData.room && !!P.room && see(m.userData.n));
 };
 // カメラが おうちの中へ めりこむ場所か
 const inHouse = (x, y, z) =>
@@ -1044,7 +1062,7 @@ function ambKind() {
   const b = P.biome == 'home' ? 'meadow' : P.biome,
     s = dimOf(P.pos.x) == 'old' && S.season == null ? 0 : season(),
     n = U.night.value > 0.6;
-  if (P.room) return 'none';
+  if (P.room && P.fl != 5) return 'none';
   if (['past', 'old'].includes(dimOf(P.pos.x))) return n ? 'night' : 'meadow';
   if (dimOf(P.pos.x) == 'maze') return 'none';
   if (dimOf(P.pos.x) == 'star') return 'city';
@@ -1071,7 +1089,7 @@ function stepWeather(dt, snap) {
     s = dimOf(P.pos.x) == 'old' && S.season == null ? 0 : season(),
     v = U.season.value;
   U.cloud.value = lerp(U.cloud.value, w == 2 ? 1 : w == 1 ? 0.6 : 0, k);
-  const c = P.room ? 0 : Math.max(0, U.cloud.value);
+  const c = indoor() ? 0 : Math.max(0, U.cloud.value);
   v.x = lerp(v.x, s == 1 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
   v.y = lerp(v.y, s == 2 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
   v.z = lerp(v.z, s == 3 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
@@ -1093,7 +1111,7 @@ function stepWeather(dt, snap) {
     sun.color.lerp(_c.set('#fff2dc'), 0.7);
     hemi.intensity += 0.5;
   }
-  if (P.room && !openAir()) {
+  if (indoor()) {
     scene.background = ROOMBG;
     sky.visible = false;
     scene.fog.color.copy(ROOMBG);
@@ -1102,11 +1120,10 @@ function stepWeather(dt, snap) {
     sun.intensity = 0.8;
   }
   if (openAir()) {
-    // 屋上と温室は、空の下。下の世界は かすませる
-    scene.fog.density = U.fogD.value = 0.009;
-    hemi.intensity += 0.6;
+    // 屋上と温室は、本物の空の下
+    hemi.intensity += 0.3;
   }
-  water.visible = !P.room;
+  water.visible = !indoor();
   if (Snd.x && Snd.sea && wet() && !P.room && P.pos.y > -2) Snd.sea.gain.setTargetAtTime(0.13, Snd.x.currentTime, 0.8);
 }
 
@@ -1771,9 +1788,9 @@ function moreNear(c, D) {
   if (P.room) {
     const H = HOMES[P.room - 1];
     if (here() == 1) c(D(H.x, roomY, H.z + HD - 0.6), 'そとへ出る', () => enterRoom(0));
-    for (const [to, x, z] of roomLinks(S.homes[P.room - 1], here()))
-      c(D(H.x + x, P.pos.y, H.z + z) - 0.3, RMS[to][0] + 'へ', () => goFloor(to));
-    c(3.2, 'もようがえ', () => (hTab == 'house' && (hTab = 'seat'), openPanel('home')));
+    for (const [to, x, z, f] of roomLinks(S.homes[P.room - 1], here()))
+      if (isDoor(f)) c(D(H.x + x, P.pos.y, H.z + z) - 0.3, RMS[to][0] + 'へ', () => goFloor(to));
+    c(3.2, 'もようがえ', () => (hTab == 'house' && (hTab = 'chair'), openPanel('home')));
   } else if (homeOpen()) {
     HOMES.forEach((H, n) =>
       c(D(H.x, height(H.x, H.z), H.z + doorZ(S.homes[n]) + 1.04), S.homes[n].name ? hOf(n) + 'に入る' : 'おうちに入る', () =>
@@ -1905,7 +1922,7 @@ function stepMore(dt, t) {
       m.visible =
         P.fl != 5 && (cam.position.x - roomM.position.x - w.x) * w.nx + (cam.position.z - roomM.position.z - w.z) * w.nz > 0;
     }
-  if (P.room) stepMid();
+  if (P.room) stepMid(), stepStair(dt);
   // 部屋から ワープなどで 出たときも、そとの おうちを 出しなおす
   if (P.room || inRoom) roomSee();
   inRoom = P.room;

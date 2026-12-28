@@ -491,7 +491,7 @@ function scoreHome(n) {
     I = h.items.filter((i) => FURN[i.k]),
     A = I.filter((i) => i.i),
     kinds = new Set(A.map((i) => i.k)).size,
-    has = (re) => A.some((i) => re.test(FURN[i.k][0])),
+    has = (re, q) => A.some((i) => re.test(FURN[i.k][0]) || kindOf(i.k) == q),
     B = Array(12).fill(0);
   let col = 0;
   for (const i of A) {
@@ -505,11 +505,11 @@ function scoreHome(n) {
     if (v > bv) (bv = v), (bi = i);
   }
   const set = [
-      has(/ベッド|ふとん/),
-      has(/いす|ソファ|ベンチ|ざぶとん/),
-      has(/テーブル|つくえ|台/),
-      has(/ランプ|あかり|ライト|とうろう/),
-      has(/花|木|はち|葉/),
+      has(/ベッド|ふとん/, 'bed'),
+      has(/いす|ソファ|ベンチ|ざぶとん/, 'chair'),
+      has(/テーブル|つくえ|台/, 'desk'),
+      has(/ランプ|あかり|ライト|とうろう/, 'lamp'),
+      has(/花|木|はち|葉/, 'green'),
     ],
     r = [
       ['にぎやかさ', Math.min(20, A.length * 0.8), 20, '家具を もっと おいてみよう'],

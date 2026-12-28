@@ -151,6 +151,7 @@ function p2push(nx, nz, y) {
   for (let a = -1; a < 2; a++)
     for (let b = -1; b < 2; b++)
       for (const c of HASH.get((hx + a) * 1000 + hz + b) || []) {
+        if ((c.rm || 0) != roomNow()) continue;
         const dx = nx - c.x,
           dz = nz - c.z,
           d = hyp(dx, dz),
@@ -321,6 +322,7 @@ function stepDuo(dt, t) {
     nx = q.x + clamp(nx - q.x, 0.5 - HW, HW - 0.5);
     nz = q.z + clamp(nz - q.z, 0.5 - HD, HD - 0.5);
     if (P.fl == 2) ([nx, nz] = midPush(nx - q.x, nz - q.z)), (nx += q.x), (nz += q.z);
+    [nx, nz] = stairPush(p.x, p.z, nx, nz);
   }
   [nx, nz] = p2push(nx, nz, p.y);
   const g1 = ground(nx, nz, p.y),

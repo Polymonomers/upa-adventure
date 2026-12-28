@@ -381,7 +381,7 @@ const platforms = [],
 function ground(x, z, y) {
   let g = height(x, z);
   for (const p of platforms) {
-    if (p.off && !skyOn()) continue;
+    if ((p.off && !skyOn()) || (p.rm && p.rm != roomNow())) continue;
     if (p.r) {
       if (y > p.y - 1.3 && hyp(x - p.x, z - p.z) < p.r) g = Math.max(g, p.y);
     } else {
@@ -397,6 +397,7 @@ function ground(x, z, y) {
       }
     }
   }
+  if (P.room) g = stairG(x, z, g);
   return g;
 }
 const addProp = (parts, x, y, z, ry = 0, s = 1, mat) => {
@@ -1773,6 +1774,7 @@ function stepPlayer(dt, t) {
     nx = h.x + clamp(nx - h.x, 0.5 - HW, HW - 0.5);
     nz = h.z + clamp(nz - h.z, 0.5 - HD, HD - 0.5);
     if (P.fl == 2) ([nx, nz] = midPush(nx - h.x, nz - h.z)), (nx += h.x), (nz += h.z);
+    [nx, nz] = stairPush(p.x, p.z, nx, nz);
   } else if (dimOf(p.x) == 'maze') [nx, nz] = mazeWall(p, nx, nz);
   else if (dimOf(p.x) == 'old') {
     const d = hyp(nx - OX, nz);
@@ -1794,6 +1796,7 @@ function stepPlayer(dt, t) {
     for (let a = -1; a < 2; a++)
       for (let b = -1; b < 2; b++)
         for (const c of HASH.get((hx + a) * 1000 + hz + b) || []) {
+          if ((c.rm || 0) != roomNow()) continue;
           const dx = nx - c.x,
             dz = nz - c.z,
             d = hyp(dx, dz),
@@ -2057,7 +2060,7 @@ function stepCam(dt, snap) {
   if (hv)
     _v.set(HOMES[curHome()].x, height(HOMES[curHome()].x, HOMES[curHome()].z) + 2.6 * houseView() ** 1.4, HOMES[curHome()].z);
   else if (placing) _v.copy(placing.aim);
-  else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomY + 0.6, HOMES[tidy.n].z);
+  else if (tidy?.room) _v.set(HOMES[tidy.n].x, roomM.position.y + 0.6, HOMES[tidy.n].z);
   if (sg) (_v.x = lerp(p.x, SGP.x, 0.3)), (_v.z -= 4.5);
   if (two) _v.lerp(_s2.set(P2.pos.x, P2.pos.y + 1.35, P2.pos.z), 0.5);
   if (snap) Cam.at.copy(_v), (Cam.d = want);
@@ -2090,6 +2093,7 @@ function stepCam(dt, snap) {
   cam.position.set(Cam.at.x + dx * D, Cam.at.y + dy * D, Cam.at.z + dz * D);
   const h = height(cam.position.x, cam.position.z) + 0.35;
   if (cam.position.y < h) cam.position.y = h;
+  if (openAir()) cam.position.y = Math.max(cam.position.y, skyRoom(P.room - 1, P.fl) + 0.35);
   const deep = P.swim && P.pos.y < -1.4;
   if (!deep && cam.position.y < 0.35 && height(cam.position.x, cam.position.z) < 0.3) cam.position.y = 0.35;
   if (deep && cam.position.y > -0.3) cam.position.y = Math.min(cam.position.y, -0.3);

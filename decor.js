@@ -1786,10 +1786,27 @@ function buildRoom() {
   roomM.traverse((o) => o.geometry?.dispose());
   roomM.clear();
   walls.length = mids.length = 0;
-  roomM.add(mesh(box(HW * 2, 0.18, HD * 2), '#b98a60', [0, -0.1, 0]));
-  const fg = new T.PlaneGeometry(HW * 2, HD * 2).rotateX(-Math.PI / 2),
+  // 下り階段の ところは、床に 穴を あける
+  const fs = new T.Shape([new T.Vector2(-HW, -HD), new T.Vector2(HW, -HD), new T.Vector2(HW, HD), new T.Vector2(-HW, HD)]);
+  for (const [, a, b, f] of P.room ? stairs() : [])
+    if (f == 'hatch') {
+      const y0 = Math.max(-HD + 0.02, -b - 1.24),
+        y1 = Math.min(HD - 0.02, -b + 1.24);
+      fs.holes.push(
+        new T.Path([
+          new T.Vector2(a - 0.83, y0),
+          new T.Vector2(a - 0.83, y1),
+          new T.Vector2(a + 0.83, y1),
+          new T.Vector2(a + 0.83, y0),
+        ]),
+      );
+    }
+  roomM.add(
+    mesh(new T.ExtrudeGeometry(fs, { depth: 0.18, bevelEnabled: false }).rotateX(-Math.PI / 2), '#b98a60', [0, -0.19, 0]),
+  );
+  const fg = new T.ShapeGeometry(fs).rotateX(-Math.PI / 2),
     fu = fg.attributes.uv;
-  for (let i = 0; i < fu.count; i++) fu.setXY(i, fu.getX(i) * HW, fu.getY(i) * HD);
+  for (let i = 0; i < fu.count; i++) fu.setXY(i, (fu.getX(i) + HW) / 2, (fu.getY(i) + HD) / 2);
   floorQ = new T.Mesh(fg, new T.MeshStandardMaterial({ roughness: 0.95 }));
   floorQ.receiveShadow = true;
   roomM.add(floorQ);
@@ -1831,7 +1848,8 @@ function buildRoom() {
       mesh(box(2.2, 0.07, 0.06), fr, [0, 0, 0.05]),
     );
     // 広い壁には、窓を2つならべる
-    for (const px of w > 12 ? [-w / 4, w / 4] : [0])
+    const px_ = w > 12 || (z > 0 && (P.fl || 1) == 1) ? [-w / 4, w / 4] : [0];
+    for (const px of px_)
       for (const [g_, o] of [
         [wa, a],
         [wb, b],
@@ -1841,11 +1859,10 @@ function buildRoom() {
         g_.add(c);
       }
     m.add(dado, wa, wb);
-    m.userData = { x, z, nx: Math.sin(ry), nz: Math.cos(ry), dado, wins: [wa, wb] };
+    m.userData = { x, z, nx: Math.sin(ry), nz: Math.cos(ry), dado, wins: [wa, wb], px: px_ };
     walls.push(m);
     roomM.add(m);
   }
-  if ((P.fl || 1) == 1) roomM.add(mesh(box(1.5, 0.05, 1), '#e8765a', [0, 0.03, HD - 0.7]));
 }
 function dressRoom(n) {
   const h = styleRoom(S.homes[n]),
@@ -1870,6 +1887,7 @@ function dressRoom(n) {
     m.userData.dado.visible = !!d;
     if (d) m.userData.dado.material.color.copy(C(d));
     m.userData.wins.forEach((x, i) => (x.visible = h.win == i));
+    dressWin(m, h.win);
   }
   if (mids.length) {
     mids[0].material.map = w;
@@ -2186,6 +2204,7 @@ function stepPlace(dt) {
       z = wz ? wz - Math.sign(wz) * 0.02 : clamp(z, e - HD, HD - e);
       p.a = ry;
       p.up = p.y;
+      if (P.fl == 1 && p.w == 4 && Math.abs(x) < 1.9 + e) p.ok = false; // 出入り口の ドア
     }
   } else if (F.hx) {
     // 大きな家具: 四角で はかる。おうちの中だけ
@@ -2202,7 +2221,7 @@ function stepPlace(dt) {
       p.fit &&
       (P.fl != 2 || isFlat(p.k) || midFree(F, at)) &&
       (P.fl != 1 || (free(0, HD - 1, 0.9) && free(0, HD - 2, 0.7))) &&
-      roomLinks(S.homes[p.h], here()).every(([, a, b]) => free(a, b, 1.1));
+      linkPts(S.homes[p.h], here()).every(([a, b, q]) => free(a, b, q));
   } else {
     // 部屋や庭の外へは出ない
     if (P.room) {
@@ -2213,7 +2232,7 @@ function stepPlace(dt) {
       p.ok =
         !(P.fl == 1 && Math.abs(x) < 1.2 && z > HD - 2 && F[2]) &&
         (P.fl != 2 || isFlat(p.k) || midFree(F, { x, z })) &&
-        roomLinks(S.homes[p.h], here()).every(([, a, b]) => hyp(x - a, z - b) > (F[2] ? 1 + F[2] : 0.9));
+        linkPts(S.homes[p.h], here()).every(([a, b, q]) => hyp(x - a, z - b) > (F[2] ? q - 0.1 + F[2] : 0.9));
     } else {
       const d = hyp(x, z) || 1,
         k = clamp(d, 3.4, 17.7) / d;
@@ -2419,28 +2438,17 @@ function stepTidy(dt, t) {
 }
 
 // ---- もようがえの画面 ----
-let hTab = 'seat';
+let hTab = 'chair';
 function homePanel(b) {
   const n = curHome(),
     h = S.homes[n];
   if (!h) return closePanel();
   const cnt = h.items.length,
-    tabs = { ...CATS, wallf: 'かべとゆか', house: '増改築', put: 'おいたもの' };
+    tabs = KINDS,
+    tab2 = { prize: 'たからもの', put: 'おいたもの', wallf: 'かべ・ゆか・まど', house: '増改築' };
   let body = '';
-  if (CATS[hTab]) {
-    const L = Object.entries(FURN).filter(([k, f]) =>
-      hTab == 'mine' ? f.mine : hTab == 'prize' ? f.cat == 'prize' : f.cat == hTab,
-    );
-    if (hTab == 'prize')
-      body = '<p>宝箱や、まぼろしのヌシをつりあげたとき、でんせつの生きものと友だちになったときに もらえます。</p>';
-    if (hTab == 'big') body = '<p>増築した 広い部屋に にあう、大きな家具です。小さな部屋には おけないものも あります。</p>';
-    if (hTab == 'mine') body = L.length ? '' : '<p>さくら村の西にあるクラフト屋さんで、絵やつみきの家具を作れます。</p>';
-    body += `<div class="grid">${L.map(([k, f]) => {
-      const got = k in h.own || h.items.some((i) => i.k == k),
-        lock = f.cat == 'prize' && !got;
-      return `<div class="it ${lock ? 'bk no' : ''}"><canvas data-u="${k}" width="160" height="160"></canvas>${f.mine ? nameBox('f', k) : `<b>${lock ? '？？？' : esc(f[0])}</b>${f.hx ? `<small>はば ${(f.hx * 2).toFixed(1)}・おくゆき ${(f.hz * 2).toFixed(1)}</small>` : ''}`}${h.own[k] ? `<button class="mini" data-put="${k}">おく（${h.own[k]}）</button>` : ''}${f[1] ? `<button class="mini buy" data-buy="${k}" ${S.pearls < f[1] ? 'disabled' : ''}><i class="pl"></i>${f[1]}で買う</button>` : ''}</div>`;
-    }).join('')}</div>`;
-  } else if (hTab == 'wallf') {
+  if (KINDS[hTab] || hTab == 'prize') body = kindPanel(hTab, h);
+  else if (hTab == 'wallf') {
     const g = (T_, f, cur) =>
       `<div class="grid">${[...Object.keys(T_), ...Object.keys(S.mk.f).filter((k) => S.mk.f[k].t == (f ? 'floorp' : 'wallp'))]
         .map((k) => {
@@ -2449,7 +2457,7 @@ function homePanel(b) {
           return `<button class="it" data-w="${k}" data-f="${f}" aria-pressed="${cur == k}" ${o || S.pearls >= s[1] ? '' : 'disabled'}><canvas data-sw="${k}" data-f="${f}" width="160" height="160"></canvas>${esc(s[0])}${o ? '' : `<em><i class="pl"></i>${s[1]}</em>`}</button>`;
         })
         .join('')}</div>`;
-    body = `<p><b>${RMS[here() || 1][0]}</b> の かべとゆかです。1回買うと、どの部屋でも 何度でも使えます。クラフト屋さんで、自分でかくこともできます。</p><h2>かべがみ</h2>${g(WALLS, 0, styleRoom(h).wall)}<h2>ゆか</h2>${g(FLOORS, 1, styleRoom(h).floor)}<h2>まど</h2><div class="slots">${WINS.map((t, i) => `<button data-win="${i}" aria-pressed="${styleRoom(h).win == i}">${t}</button>`).join('')}</div>`;
+    body = `<p><b>${RMS[here() || 1][0]}</b> の かべとゆかです。1回買うと、どの部屋でも 何度でも使えます。クラフト屋さんで、自分でかくこともできます。</p><h2>かべがみ</h2>${g(WALLS, 0, styleRoom(h).wall)}<h2>ゆか</h2>${g(FLOORS, 1, styleRoom(h).floor)}<h2>まど</h2><div class="grid">${WINS.map((t, i) => `<button class="it" data-win="${i}" aria-pressed="${styleRoom(h).win == i}"><canvas data-wt="${i}" width="160" height="160"></canvas>${t}</button>`).join('')}</div>`;
   } else if (hTab == 'house')
     body = `<div class="row"><label for="hname">表札</label><input id="hname" type="text" maxlength="${HNAME}" placeholder="れい：うぱのおうち（${HNAME}文字まで）" value="${esc(h.name)}" autocomplete="off"></div><p>入れた名前が、表札・地図・ワープに そのまま出ます。</p>${housePanel(h)}`;
   else {
@@ -2461,13 +2469,19 @@ function homePanel(b) {
       ? `<p>うぱの近くにあるものから ならんでいます。</p>${L.map(([f, i]) => `<div class="q row pt"><canvas data-u="${f.k}" width="160" height="160"></canvas><span>${esc(FURN[f.k][0])}<small>${f.i ? RMS[f.i][0] : 'にわ'}${f.v ? '・' + TINTS[f.v] : ''}</small></span><span class="bs">${(f.i || 0) == here() ? `<button class="mini" data-mv="${i}">うごかす</button>` : ''}<button class="mini" data-del="${i}">しまう</button></span></div>`).join('')}<button class="btn sub" id="alldel">ぜんぶ しまう</button>`
       : '<p>まだ なにも置いていません。</p>';
   }
-  b.innerHTML = `<h2>${esc(hOf(n))}の もようがえ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>おいたもの ${cnt} / ${HCAP(h)}</span></div>${cnt ? '<button class="btn" id="tidyb">部屋を見ながら うごかす・かたづける</button>' : ''}<div class="slots">${Object.entries(
+  b.innerHTML = `<h2>${esc(hOf(n))}の もようがえ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>おいたもの ${cnt} / ${HCAP(h)}</span></div>${cnt ? '<button class="btn" id="tidyb">部屋を見ながら うごかす・かたづける</button>' : ''}${[
+    tab2,
     tabs,
-  )
-    .map(([k, t]) => `<button data-h="${k}" aria-pressed="${hTab == k}">${t}</button>`)
+  ]
+    .map(
+      (q) =>
+        `<div class="slots kbar ${q == tabs ? 'ktab' : ''}">${Object.entries(q)
+          .map(([k, t]) => `<button data-h="${k}" aria-pressed="${hTab == k}">${t}</button>`)
+          .join('')}</div>`,
+    )
     .join(
       '',
-    )}</div>${body}${CATS[hTab] && hTab != 'prize' ? '<p>買うと、2けんのおうちに1つずつ とどきます。「おく」の数は、このおうちの残りです。</p>' : ''}`;
+    )}${body}${KINDS[hTab] ? '<p>買うと、2けんのおうちに1つずつ とどきます。「おく」の数は、このおうちの残りです。</p>' : ''}`;
   const on = (q, f) => b.querySelectorAll(q).forEach((e) => (e.onclick = () => f(e.dataset, e))),
     done = () => {
       settle(n);
@@ -2536,5 +2550,6 @@ function homePanel(b) {
   }
   for (const c of b.querySelectorAll('[data-sw]'))
     c.getContext('2d').drawImage(swatch(c.dataset.sw, +c.dataset.f), 0, 0, 160, 160);
+  for (const c of b.querySelectorAll('[data-wt]')) winThumb(c, +c.dataset.wt);
   thumbQ = [...b.querySelectorAll('[data-u],[data-hq]')];
 }

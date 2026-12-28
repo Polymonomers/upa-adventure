@@ -3,22 +3,21 @@
 const RMS = {
   1: ['1かい', 0],
   2: ['2かい', 1200, '階段で上がる。まんなかの かべで、2部屋に 分かれている'],
-  3: ['しんしつ', 1000, '1かいのドアから行ける、となりの小部屋。ベッドに ぴったりの 広さ'],
+  3: ['しんしつ', 1000, '1かいのドアから行ける、となりの部屋。はじめの おうちと おなじ 広さ'],
   4: ['地下室', 2000, '床のハッチからおりる、ひみつの部屋'],
   5: ['屋上テラス', 3500, '空の下でくつろげる、かべのない部屋（2かいがいります）', 2],
   6: ['ガラスの温室', 5000, '空が見える、ガラスばりの部屋'],
 };
 const ROOMN = 6;
-// 部屋の半分の大きさ [はば, おくゆき]。しんしつだけは、増築しても 小さいまま
-const BED = [3.6, 3];
+// 部屋の半分の大きさ [はば, おくゆき]。しんしつだけは、増築しても はじめの おうちの 広さのまま
+const BED = [6, 5];
 let bedOut = 0,
   upOut = 0;
 function bedMsg() {
   const b = bedOut,
     u = upOut;
   bedOut = upOut = 0;
-  if (b)
-    setTimeout(() => toast(`となりの部屋が、小さな「しんしつ」に なりました。入りきらない家具は もちものに もどしました`), 1200);
+  if (b) setTimeout(() => toast(`となりの部屋が、「しんしつ」に なりました。入りきらない家具は もちものに もどしました`), 1200);
   if (u)
     setTimeout(
       () => toast(`2かいが、まんなかの かべで 2部屋に なりました。かべや 通り道に あたる家具は もちものに もどしました`),
@@ -168,10 +167,19 @@ function bedFit(h) {
     n++;
     return false;
   });
+  return n;
+}
+// 部屋の 広さが かわっても、かべかけは かべに
+function bedWall(h) {
+  const [w, d] = BED;
+  // 1かいの 出入り口の ドアに かさなる かべかけは、よこへ ずらす
+  for (const f of h.items) {
+    const m = 1.95 + (FURN[f.k]?.wide || 0.75);
+    if (f.i == 1 && f.w == 4 && Math.abs(f.x) < m) f.x = +((f.x < 0 ? -1 : 1) * m).toFixed(2);
+  }
   for (const f of h.items)
     if (f.i == 3 && f.w)
       f.w == 1 || f.w == 4 ? (f.z = (f.w == 1 ? -1 : 1) * (d - 0.02)) : (f.x = (f.w == 2 ? -1 : 1) * (w - 0.02));
-  return n;
 }
 const here = () => (P.room ? P.fl || 1 : 0);
 const hasRoom = (h, k) => k == 1 || !!h.rm[k];
@@ -180,6 +188,171 @@ const roomNow = () => (P.room ? P.room * 10 + here() : 0);
 // 部屋ごとの かべがみ・ゆか・まど。1かいは、前からの設定をそのまま使う
 const styleRoom = (h, k = here() || 1) => (k == 1 ? h : h.rm[k] || h);
 const openAir = () => P.room && (P.fl == 5 || P.fl == 6);
+const indoor = () => P.room && !openAir(); // かべの中。外の世界は 見えない
+// 屋上は 本物の やねの上、温室は 庭の上に ある（外の けしきが、そのまま 見える）
+const skyRoom = (n, k) => {
+  const h = S.homes[n];
+  return height(HOMES[n].x, HOMES[n].z) + (k == 6 ? 2.4 : Math.max(9, HSHAPE[h.out.s][2] * LV[h.lv][3] * 1.2 + 1.4));
+};
+const isDoor = (f) => f == 'door' || f == 'glass';
+// ---- 歩いて のぼりおりする 階段 ----
+const STW = 0.8; // 階段の 半分の はば
+const stairs = () => (P.room ? roomLinks(S.homes[P.room - 1], here()).filter((l) => !isDoor(l[3])) : []);
+// 階段から見た 位置 [よこ, おくゆき]。おくゆきは 1.2 が 入口で、へるほど おくへ すすむ
+const stairAt = ([, a, b], x, z) => {
+  const s = b < 0 ? 1 : -1,
+    H = HOMES[P.room - 1];
+  return [(x - H.x - a) * s, (z - H.z - b) * s, s];
+};
+// 階段の 上なら その高さ、ちがえば g のまま
+function stairG(x, z, g) {
+  for (const l of stairs()) {
+    const [u, v] = stairAt(l, x, z);
+    if (Math.abs(u) > STW || v < -1.4 || v > 1.2) continue;
+    const Y = roomM.position.y;
+    return l[3] == 'up' ? Y + (1.2 - v) : Y - (1.2 - v);
+  }
+  return g;
+}
+// 手すり: よこからは 入れず、よこへは 落ちない
+function stairPush(ox, oz, x, z) {
+  for (const l of stairs()) {
+    const [u0, v0] = stairAt(l, ox, oz),
+      [u, v, s] = stairAt(l, x, z);
+    if (v > 1.05 || v < -1.6 || Math.abs(u) > STW + 0.42) continue;
+    const inn = Math.abs(u0) < STW && v0 < 1.3;
+    if (!inn && v0 >= 1.05 && Math.abs(u0) < STW + 0.42)
+      return [HOMES[P.room - 1].x + l[1] + clamp(u, 0.35 - STW, STW - 0.35) * s, z]; // 正面から 入る
+    const q = inn ? clamp(u, 0.35 - STW, STW - 0.35) : Math.sign(u0 || 1) * (STW + 0.42);
+    return [HOMES[P.room - 1].x + l[1] + q * s, z];
+  }
+  return [x, z];
+}
+let stairT = 0;
+// 階段の おくまで 歩いたら、そのまま 次の階の 階段へ つづく
+function stepStair(dt) {
+  stairT -= dt;
+  // もし 床の下へ 落ちたら、部屋の中へ もどす
+  for (const q of P2.on ? [P, P2] : [P])
+    if (q.pos.y < roomM.position.y - 3.4)
+      q.pos.set(HOMES[P.room - 1].x + 1.2, roomM.position.y + 0.1, HOMES[P.room - 1].z + 1), q.vel.set(0, 0, 0);
+  if (stairT > 0 || placing || tidy || panel || talk.on || shoot) return;
+  for (const l of stairs()) {
+    const [u, v, s] = stairAt(l, P.pos.x, P.pos.z);
+    if (Math.abs(u) > STW || v > -0.45 || P.vel.z * s > -0.3 || Math.abs(P.pos.y - stairG(P.pos.x, P.pos.z, 1e9)) > 0.7) continue;
+    return takeStair(l, u, s);
+  }
+}
+function takeStair([to], u, s) {
+  const n = P.room - 1,
+    H = HOMES[n],
+    from = here(),
+    vx = P.vel.x,
+    vz = P.vel.z;
+  P.fl = to;
+  setRoom(n);
+  dressRoom(n);
+  roomM.position.y = oy(n, to);
+  const l = roomLinks(S.homes[n], to).find((q) => q[0] == from);
+  P.pos.set(H.x + l[1] - u * s, 0, H.z + l[2] - 0.2 * s);
+  P.pos.y = stairG(P.pos.x, P.pos.z, roomM.position.y) + 0.02;
+  // おどり場で 折り返す: 体も カメラも 半分まわすので、同じ むきに 進みつづけられる
+  P.vel.set(-vx, 0, -vz);
+  P.yaw += Math.PI;
+  Cam.yaw += Math.PI;
+  Cam.zoom = 0;
+  P.ground = true;
+  P.jumps = 0;
+  stairT = 0.5;
+  roomSee();
+  stepCam(0, 1);
+  petSnap();
+  if (P2.on) p2snap(), (P2.pos.y = ground(P2.pos.x, P2.pos.z, roomM.position.y + 1) + 0.05);
+  Snd.play('step');
+  const e = $('#stf');
+  e.classList.remove('go');
+  void e.offsetWidth;
+  e.classList.add('go');
+  hud();
+}
+// 家具を おいてはいけない ところ [x, z, 半径]
+const linkPts = (h, k) =>
+  roomLinks(h, k).flatMap(([, a, b, f]) =>
+    isDoor(f) ? [[a, b, 1.1]] : [-0.9, 0, 0.9, 1.9].map((t) => [a, b + (b < 0 ? t : -t), 1.05]),
+  );
+// 階段の 通り道に かかる 家具は、ぶつからないように する（前から おいてあったもの用）
+const onStair = (h, k, x, z, r) =>
+  k > 0 &&
+  roomLinks(h, k).some(
+    ([, a, b, f]) =>
+      !isDoor(f) && Math.abs(x - a) < STW + r && (z - b) * (b < 0 ? 1 : -1) < 2.3 + r && (z - b) * (b < 0 ? 1 : -1) > -1.6 - r,
+  );
+// 家の 出入り口: 金の かざりの 両びらきドア（かべの むこうを せにして 作る）
+function exitDoor() {
+  const G = '#f0b429',
+    g2 = { t: '#fff0a8', k: 1.1 },
+    R_ = '#7a2440',
+    P_ = (x, y, z, c, p, r, o) => part(box(x, y, z), { c, p, r, ...o });
+  return [
+    // まわりの わくと はしら
+    P_(3, 0.14, 0.5, '#e6dcd0', [0, 0.07, 0.25], 0, { t: '#ffffff' }),
+    ...LR((s) => [
+      P_(0.5, 0.3, 0.46, '#efe8dc', [s * 1.52, 0.25, 0.24], 0, { t: '#ffffff' }),
+      part(cyl(0.15, 0.17, 2.5, 18), { c: '#f4ece0', t: '#ffffff', p: [s * 1.52, 1.6, 0.24] }),
+      part(tor(0.18, 0.045, 8, 22), { c: G, ...g2, p: [s * 1.52, 0.46, 0.24], r: [Math.PI / 2, 0, 0] }),
+      part(tor(0.17, 0.045, 8, 22), { c: G, ...g2, p: [s * 1.52, 2.74, 0.24], r: [Math.PI / 2, 0, 0] }),
+      P_(0.48, 0.18, 0.44, '#f4ece0', [s * 1.52, 2.9, 0.24], 0, { t: '#ffffff' }),
+      // とびら
+      P_(1.22, 2.7, 0.12, R_, [s * 0.62, 1.48, 0.1], 0, { t: '#a83a58' }),
+      ...[0.72, 2.02].flatMap((y) => [
+        P_(0.86, 1.02, 0.05, G, [s * 0.63, y, 0.165], 0, g2),
+        P_(0.74, 0.9, 0.06, '#5e1a32', [s * 0.63, y, 0.175], 0, { t: '#8a2c48' }),
+        part(sph(0.13, 12, 9), { c: G, ...g2, p: [s * 0.63, y, 0.2], s: [1, 1.5, 0.4] }),
+      ]),
+      part(tor(0.13, 0.032, 8, 20), { c: G, ...g2, p: [s * 0.16, 1.32, 0.24] }),
+      part(sph(0.07, 10, 8), { c: G, ...g2, p: [s * 0.16, 1.46, 0.22] }),
+      // かべの ランプ
+      P_(0.12, 0.34, 0.1, G, [s * 2.02, 2, 0.06], 0, g2),
+      part(cyl(0.03, 0.03, 0.26, 8), { c: G, p: [s * 2.02, 2, 0.18], r: [Math.PI / 2, 0, 0] }),
+      part(cyl(0.16, 0.1, 0.3, 14), { c: '#ffe9a8', k: 1.7, p: [s * 2.02, 2.16, 0.3] }),
+    ]).flat(),
+    P_(0.05, 2.7, 0.15, G, [0, 1.48, 0.12], 0, g2),
+    P_(3.3, 0.16, 0.5, G, [0, 3.06, 0.25], 0, g2),
+    // ステンドグラスの 半円まど
+    part(new T.CircleGeometry(1.12, 28, 0, Math.PI), { c: '#ffffff', p: [0, 3.14, 0.1] }),
+    ...range(7).map((i) =>
+      part(new T.CircleGeometry(1.02, 6, (i * Math.PI) / 7 + 0.03, Math.PI / 7 - 0.06), {
+        c: ['#ff8fa8', '#ffc85a', '#8fd86a', '#6fd0e8', '#8fa0f0', '#d890e8', '#ff9cc8'][i],
+        k: 1.15,
+        p: [0, 3.14, 0.12],
+      }),
+    ),
+    part(new T.CircleGeometry(0.34, 20, 0, Math.PI), { c: '#fff4c8', k: 1.2, p: [0, 3.14, 0.14] }),
+    part(tor(1.12, 0.08, 8, 34, Math.PI), { c: G, ...g2, p: [0, 3.14, 0.14] }),
+    // てっぺんの 王冠と、うぱの えら
+    ...LR((s) =>
+      [0.35, 0.85, 1.35].map((a) =>
+        part(sph(0.1, 10, 8), {
+          c: '#ff8fb0',
+          t: '#ffc4d4',
+          p: [s * (0.3 + Math.sin(a) * 0.2), 3.6 + Math.cos(a) * 0.22, 0.2],
+          s: [1.9, 0.7, 0.5],
+          r: [0, 0, s * (Math.PI / 2 - a)],
+        }),
+      ),
+    ).flat(),
+    part(sph(0.27, 16, 12), { c: '#ffc8d6', t: '#fff0f4', p: [0, 3.62, 0.2], s: [1.15, 0.9, 0.5] }),
+    ...LR((s) => part(sph(0.04, 8, 6), { c: '#2a1d30', p: [s * 0.12, 3.64, 0.34] })),
+    part(cyl(0.17, 0.15, 0.08, 14), { c: G, ...g2, p: [0, 3.92, 0.2] }),
+    ...range(5).map((i) =>
+      part(cone(0.05, 0.16, 8), { c: G, ...g2, p: [Math.sin(i * 1.257) * 0.13, 4.03, 0.2 + Math.cos(i * 1.257) * 0.13] }),
+    ),
+    // しきもの
+    P_(2.4, 0.03, 1.9, '#b8324a', [0, 0.02, 1.35], 0, { t: '#d84a60' }),
+    ...LR((s) => P_(0.1, 0.035, 1.9, G, [s * 1.08, 0.022, 1.35], 0, g2)),
+    P_(2.4, 0.035, 0.1, G, [0, 0.022, 2.24], 0, g2),
+  ];
+}
 // 部屋どうしの行き来: [行き先, x, z, 形]
 function roomLinks(h, k) {
   const U = [HW - 1.7, 1.2 - HD],
@@ -188,7 +361,7 @@ function roomLinks(h, k) {
         [2, ...U, 'up'],
         [3, 0.12 - HW, 0.6, 'door'],
         [4, 1.5 - HW, HD - 1.5, 'hatch'],
-        [6, HW - 0.12, 0.6, 'door'],
+        [6, HW - 0.12, 0.6, 'glass'],
       ],
       2: [
         [1, ...U, 'hatch'],
@@ -197,7 +370,7 @@ function roomLinks(h, k) {
       3: [[1, HW - 0.12, 0.6, 'door']],
       4: [[1, 1.5 - HW, HD - 1.5, 'up']],
       5: [[2, 1.7 - HW, 1.2 - HD, 'hatch']],
-      6: [[1, 0.12 - HW, 0.6, 'door']],
+      6: [[1, 0.12 - HW, 0.6, 'glass']],
     };
   return L[k].filter(([to]) => hasRoom(h, to));
 }
@@ -211,13 +384,91 @@ const LINKP = {
       part(box(0.1, 0.1, 3.2), { c: '#8a5a3c', p: [s * 0.86, 2.2, -0.15], r: [0.79, 0, 0] }),
     ]),
   ],
-  hatch: () => [
-    part(box(1.7, 0.08, 1.7), { c: '#8a5a3c', p: [0, 0.03, 0] }),
-    part(box(1.4, 0.1, 1.4), { c: '#2a2030', p: [0, 0.035, 0] }),
-    part(box(1.5, 0.1, 1.5), { c: '#c08a5e', t: '#d9ae80', p: [0, 0.72, -0.86], r: [1.25, 0, 0] }),
-    ...LR((s) => part(cyl(0.05, 0.05, 1.5, 8), { c: '#e8c060', p: [s * 0.42, 0.45, 0.5] })),
-    ...range(3).map((i) => part(cyl(0.04, 0.04, 0.84, 8), { c: '#e8c060', p: [0, 0.2 + i * 0.4, 0.5], r: [0, 0, Math.PI / 2] })),
-  ],
+  // 下り階段: 床の穴の中へ おりていく
+  hatch: () => {
+    const W = '#c08a5e',
+      D_ = '#8a5a3c';
+    return [
+      ...range(7).map((i) =>
+        part(box(1.62, 0.4, 0.37), { c: '#b98a60', t: '#d9ae80', p: [0, -0.36 * i - 0.38, 1.07 - i * 0.36] }),
+      ),
+      ...LR((s) => part(box(0.08, 3, 2.5), { c: '#4a3428', t: W, p: [s * 0.86, -1.52, 0.02] })),
+      part(box(1.8, 3, 0.08), { c: '#3a281f', t: '#8a6248', p: [0, -1.52, -1.2] }),
+      part(box(1.8, 0.1, 2.5), { c: '#2a1d18', p: [0, -3, 0] }),
+      // 手すり
+      ...LR((s) => [
+        ...range(4).map((i) => part(cyl(0.05, 0.05, 0.9, 8), { c: D_, p: [s * 0.92, 0.45, 1.1 - i * 0.74] })),
+        part(box(0.12, 0.1, 2.44), { c: W, t: '#d9ae80', p: [s * 0.92, 0.92, 0] }),
+        part(sph(0.11, 12, 9), { c: '#ffd34d', p: [s * 0.92, 1.03, 1.12] }),
+        part(box(0.14, 0.05, 2.5), { c: D_, p: [s * 0.9, 0.02, 0.02] }),
+      ]),
+    ].flat();
+  },
+  // 温室の入口: ガラスの両びらきドアと、つるの アーチ（部屋の みぎの かべ用）
+  glass: () => {
+    const W = '#ffffff',
+      arc = range(11).map((i) => (i / 10) * Math.PI);
+    return [
+      part(box(0.16, 2.3, 2.1), { c: '#a8e6da', t: '#e4fff6', k: 1.08, p: [0, 1.15, 0] }),
+      part(cyl(1.05, 1.05, 0.16, 28, 1).rotateZ(Math.PI / 2), { c: '#c4f2e4', t: '#f0fffa', k: 1.08, p: [0, 2.3, 0] }),
+      ...[-1.05, 0, 1.05].map((z) => part(box(0.26, 2.35, 0.1), { c: W, p: [0, 1.17, z] })),
+      ...[0.06, 0.8, 1.55, 2.3].map((y) => part(box(0.24, 0.08, 2.1), { c: W, p: [0, y, 0] })),
+      part(tor(1.05, 0.07, 8, 28, Math.PI), { c: W, p: [-0.06, 2.3, 0], r: [0, Math.PI / 2, 0] }),
+      ...[0.6, Math.PI / 2, 2.54].map((a) =>
+        part(box(0.2, 1.05, 0.06), {
+          c: W,
+          p: [-0.02, 2.3 + Math.sin(a) * 0.52, Math.cos(a) * 0.52],
+          r: [Math.PI / 2 - a, 0, 0],
+        }),
+      ),
+      ...LR((s) => part(cyl(0.035, 0.035, 0.5, 8), { c: '#ffd34d', p: [-0.2, 1.18, s * 0.16] })),
+      // つると 花
+      ...arc
+        .flatMap((a, i) => [
+          part(sph(0.2, 9, 7), {
+            c: '#4f9a52',
+            t: '#a8dc72',
+            p: [-0.14, 2.3 + Math.sin(a) * 1.18, Math.cos(a) * 1.18],
+            s: [0.7, 1, 1],
+          }),
+          i % 2
+            ? part(sph(0.1, 8, 6), { c: BLOOM[i % 6], t: '#ffffff', p: [-0.3, 2.3 + Math.sin(a) * 1.2, Math.cos(a) * 1.2] })
+            : null,
+        ])
+        .filter(Boolean),
+      ...LR((s) =>
+        range(5).map((i) =>
+          part(sph(0.17, 8, 6), {
+            c: '#4f9a52',
+            t: '#a8dc72',
+            p: [-0.14, 2.1 - i * 0.24, s * (1.2 + (i % 2) * 0.08)],
+            s: [0.6, 1, 0.9],
+          }),
+        ),
+      ).flat(),
+      // はちうえ
+      ...LR((s) => [
+        part(cyl(0.26, 0.19, 0.4, 14), { c: '#c8714a', t: '#e8986a', p: [-0.42, 0.2, s * 1.5] }),
+        ...range(5).map((i) =>
+          part(sph(0.17, 9, 7), {
+            c: '#3f8a4a',
+            t: '#9fd86a',
+            p: [-0.42 + Math.cos(i * 1.26) * 0.15, 0.55 + (i % 2) * 0.16, s * 1.5 + Math.sin(i * 1.26) * 0.15],
+          }),
+        ),
+        ...range(3).map((i) =>
+          part(sph(0.09, 8, 6), {
+            c: BLOOM[(i * 2 + (s > 0 ? 1 : 0)) % 6],
+            p: [-0.42 + Math.cos(i * 2.1) * 0.19, 0.78, s * 1.5 + Math.sin(i * 2.1) * 0.19],
+          }),
+        ),
+      ]).flat(),
+      // 葉っぱの かんばん
+      part(cyl(0.3, 0.3, 0.08, 20).rotateZ(Math.PI / 2), { c: '#fffaf0', p: [-0.3, 3.62, 0] }),
+      part(sph(0.2, 12, 8), { c: '#4fae5a', t: '#b4e87a', p: [-0.36, 3.62, 0], s: [0.2, 1.05, 0.55], r: [0.6, 0, 0] }),
+      part(box(1.6, 0.04, 1.7), { c: '#8fcf7a', p: [-0.3, 0.03, 0] }),
+    ];
+  },
   door: () => [
     part(box(0.2, 2.5, 1.7), { c: '#fffaf0', p: [0, 1.25, 0] }),
     part(box(0.26, 2.2, 1.35), { c: '#8a5a3c', t: '#c08a5e', p: [0, 1.1, 0] }),
@@ -234,7 +485,14 @@ function roomExtras() {
     on = [[], [], [], []], // かべに付くもの。手前のかべと いっしょに消える
     L = [];
   for (const [, x, z, f] of roomLinks(h, k))
-    (f == 'door' ? on[x < 0 ? 1 : 2] : L).push(...LINKP[f]().map((g) => g.translate(x, 0, z)));
+    (isDoor(f) ? on[x < 0 ? 1 : 2] : L).push(
+      ...LINKP[f]().map((g) => {
+        // 階段は おくの かべへ、ドアは 部屋の内がわへ むける
+        if (isDoor(f) ? f == 'glass' && x < 0 : z > 0) g.rotateY(Math.PI);
+        return g.translate(x, 0, z);
+      }),
+    );
+  if (k == 1) on[3].push(...exitDoor().map((g) => g.rotateY(Math.PI).translate(0, 0, HD)));
   if (k == 2) midWall();
   if (k == 5) {
     for (const [w, x, z, ry] of SIDES) {
@@ -286,7 +544,7 @@ function roomExtras() {
       m.material = new T.MeshStandardMaterial({
         color: '#cfeef5',
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.1,
         roughness: 0.1,
         depthWrite: false,
       });
@@ -305,11 +563,12 @@ function goFloor(k) {
   dressRoom(n);
   const l = roomLinks(h, k).find((q) => q[0] == from) || [0, 0, HD - 2],
     d = hyp(l[1], l[2]) || 1,
-    q = l[3] == 'door' ? 1.5 : 2;
+    q = isDoor(l[3]) ? 1.5 : 2.4;
   roomM.position.y = oy(n, k);
   P.pos.set(H.x + l[1] - (l[1] / d) * q, oy(n, k) + 0.1, H.z + l[2] - (l[2] / d) * q);
   P.vel.set(0, 0, 0);
   P.yaw = Math.atan2(-l[1], -l[2]);
+  if (k == 5) P.yaw = Math.atan2(TOWN.x - H.x, TOWN.z - H.z); // 屋上に出たら、町のほうを ながめる
   Cam.yaw = P.yaw + Math.PI;
   Cam.zoom = 0;
   roomSee();
@@ -327,7 +586,7 @@ function cleanRooms(t, h, obj, okDeco, num) {
     t.rm[k] = {
       wall: okDeco(r.wall, WALLS, 'wallp') ? r.wall : 'w0',
       floor: okDeco(r.floor, FLOORS, 'floorp') ? r.floor : 'g0',
-      win: Math.round(num(r.win, 0, 2, 0)),
+      win: Math.round(num(r.win, 0, WINS.length - 1, 0)),
     };
   }
 }
@@ -777,7 +1036,10 @@ function drawMovers(n) {
 function stepMovers(t) {
   for (const [n, m] of movers.entries()) {
     if (!m) continue;
-    const on = !P.room && homeOpen() && hyp(HOMES[n].x - cam.position.x, HOMES[n].z - cam.position.z) < 260;
+    const on =
+      (!P.room || (openAir() && P.room - 1 != n)) &&
+      homeOpen() &&
+      hyp(HOMES[n].x - cam.position.x, HOMES[n].z - cam.position.z) < 260;
     for (const g of m.L) (g.visible = on), on && g.step(t);
   }
 }
