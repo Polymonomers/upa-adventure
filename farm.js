@@ -411,10 +411,10 @@ const cropIcon = (k) => (k == 'sakana' ? sakanaGeo() : plantIcon(k)),
   };
 const needTxt = (k) =>
   Object.entries(DISH[k][1])
-    .map(([i, n]) => `<span class="${have(i) >= n ? 'ok' : 'ng'}">${FOODN[i]} ${have(i)}/${n}</span>`)
+    .map(([i, n]) => `<span class="${have(i) >= n ? 'ok' : 'ng'}">${useT(FOODN[i], n, have(i))}</span>`)
     .join(' ');
 MORE.cook = (b) => {
-  b.innerHTML = `<h2>りょうり <small>${Object.keys(S.ck).length} / ${Object.keys(DISH).length}</small></h2><p>おうちの「はたけ」でとれた野菜と、つった魚で作れます。「やきとうもろこし」より上の料理を ぜんぶ作ると「${ITEMS.chef.n}」がもらえます。</p>${Object.entries(
+  b.innerHTML = `<h2>りょうり <small>${Object.keys(S.ck).length} / ${Object.keys(DISH).length}</small></h2><p>おうちの「はたけ」でとれた野菜と、つった魚で作れます。「やきとうもろこし」より上の料理を ぜんぶ作ると「${ITEMS.chef.n}」がもらえます。材料は「使う数 / もっている数」です。</p>${Object.entries(
     DISH,
   )
     .map(([k, d]) => {

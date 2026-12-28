@@ -887,10 +887,12 @@ function isOpen(e) {
     giveFurn(SOUV(k));
     n.push(`おみやげ「${FURN[SOUV(k)][0]}」`);
   } else if (Math.random() < 0.3) S.ks.tk++, n.push('船の きっぷ');
-  else if (Math.random() < 0.4) S.ks.fq++, n.push('なぞの 化石');
+  else if (!fqFull() && Math.random() < 0.4) S.ks.fq++, n.push('なぞの 化石');
   const p = (e.gold ? 1500 : 150) + ((Math.random() * 8) | 0) * 50;
   S.pearls += p;
   n.push(`しんじゅ ${p}`);
+  const lr = Math.random() < 0.3 && luLearn();
+  if (lr) n.push(lr);
   toast(`${e.gold ? '黄金の ' : ''}宝箱から、${n.join('と ')}が 出てきた！`);
   isDrop(e);
   isDone();
@@ -940,14 +942,15 @@ function isBottle(e) {
   isDrop(e);
   Snd.play('got');
   const t = Math.random() < 0.35;
+  const lr = !t && Math.random() < 0.6 && luLearn();
   if (t) S.ks.tk++;
-  else S.pearls += 120;
+  else if (!lr) S.pearls += 120;
   say(
     'ながれついた びん',
     [
       'びんの中に、手紙が 入っていた。',
       BOTL[(Math.random() * BOTL.length) | 0],
-      t ? '（「船の きっぷ」も 入っていた！）' : '（しんじゅ 120も 入っていた！）',
+      lr ? `（${lr}も 入っていた！）` : t ? '（「船の きっぷ」も 入っていた！）' : '（しんじゅ 120も 入っていた！）',
     ],
     () => (hud(), isDone(), save(1)),
   );
@@ -1304,7 +1307,8 @@ function stepRitou(dt, t) {
     const [a, r] = shipAt();
     shipM.position.set(a.x, a.y + Math.sin(t * 1.2) * 0.14, a.z);
     shipM.rotation.set(Math.sin(t * 0.8) * 0.014, r, Math.sin(t) * 0.01);
-    shipM.visible = k || (!dimOf(P.pos.x) && hyp(P.pos.x - a.x, P.pos.z - a.z) < 480);
+    shipM.visible =
+      !(P.fish?.st == 'land' && P.fish.len > 5) && (k || (!dimOf(P.pos.x) && hyp(P.pos.x - a.x, P.pos.z - a.z) < 480));
   } else shipM.visible = true;
   if (!k || !ISP) return;
   // 島の 船長
@@ -1351,7 +1355,7 @@ function ritouNear(c, D) {
     if (e.t == 'fruit') c(d - 0.5, 'くだものを とる', () => isFruit(e));
     if (e.t == 'ore') c(d - 1, '光る岩を コンコンする', () => isOre(e));
     if (e.t == 'bottle') c(d, 'びんを ひろう', () => isBottle(e));
-    if (e.t == 'dig') c(d, 'ひびわれを ほる', () => (isTook(e), crkDig(e.m, () => ((e.m = null), isDone()))));
+    if (e.t == 'dig') c(d, 'ひびわれを ほる', () => crkDig(e.m, () => (isTook(e), (e.m = null), isDone())));
     if (e.t == 'cast') c(d - 0.2, `${CASTN[e.w][0]}と 話す`, () => isCast(e));
   }
 }

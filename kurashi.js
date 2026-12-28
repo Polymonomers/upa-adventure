@@ -31,7 +31,7 @@ function cleanKs(o, f, num, obj) {
     int = (v, hi, d = 0) => Math.round(num(v, 0, hi, d));
   for (const q of ['dy', 'ha', 'lv', 'vs']) k[q] = int(n[q], 1e6);
   k.st = int(n.st, 9999);
-  k.fq = int(n.fq, 99);
+  k.fq = int(n.fq, 10);
   k.tk = int(n.tk, 99, 1);
   k.rp = Math.max(1, int(n.rp, 5, 1));
   for (const q in OTA) if (has(obj(n.c), q)) k.c[q] = int(n.c[q], 1e6);
@@ -218,7 +218,7 @@ function balGet() {
   const r = Math.random();
   let n;
   if (r < 0.16) S.ks.tk++, (n = '船の きっぷ');
-  else if (r < 0.3) S.ks.fq++, (n = 'なぞの 化石');
+  else if (r < 0.3 && !fqFull()) S.ks.fq++, (n = 'なぞの 化石');
   else if (r < 0.52) {
     const L = Object.keys(FURN).filter((k) => !FURN[k].mine && FURN[k][1] > 0),
       nw = L.filter((k) => !S.homes.some((h) => k in h.own)),
@@ -258,6 +258,7 @@ const HAN = [88, 248],
       ['q', 0, 160],
       ['t', 0, 300],
       ['i', 'k_cape', 700],
+      ['l', luUnknown()[0] || null, 380],
     ].filter((x) => x[1] !== null);
   };
 const hanN = ([t, k]) =>
@@ -269,9 +270,11 @@ const hanN = ([t, k]) =>
         ? `レコード「${MUSN[k]}」`
         : t == 'q'
           ? 'なぞの 化石'
-          : t == 't'
-            ? '船の きっぷ'
-            : ITEMS[k].n;
+          : t == 'l'
+            ? `レシピ「${LURE[k][0]}」`
+            : t == 't'
+              ? '船の きっぷ'
+              : ITEMS[k].n;
 let hanL = null;
 MORE.han = (b) => {
   ksDay();
@@ -279,7 +282,7 @@ MORE.han = (b) => {
   b.innerHTML = `<h2>旅の商人の お店</h2><p>しんじゅ <b>${S.pearls}</b>　しなものは、来るたびに かわります。</p><div class="grid">${hanL.L.map(
     (x, i) => {
       const o = S.ks.hb.includes(i) || (x[0] == 'i' && S.items[x[1]]);
-      return `<button class="it" data-h="${i}" ${o || S.pearls < x[2] ? 'disabled' : ''}>${x[0] == 'u' ? `<canvas data-u="${x[1]}" width="160" height="160"></canvas>` : x[0] == 'f' ? `<canvas data-y="b_${x[1]}0" width="160" height="160"></canvas>` : x[0] == 'i' ? `<canvas data-t="${x[1]}" width="160" height="160"></canvas>` : `<i class="kx">${{ m: '♪', q: '？', t: '⛴' }[x[0]]}</i>`}<b>${hanN(x)}</b><small>${o ? 'うりきれ' : `しんじゅ ${x[2]}`}</small></button>`;
+      return `<button class="it" data-h="${i}" ${o || S.pearls < x[2] ? 'disabled' : ''}>${x[0] == 'u' ? `<canvas data-u="${x[1]}" width="160" height="160"></canvas>` : x[0] == 'f' ? `<canvas data-y="b_${x[1]}0" width="160" height="160"></canvas>` : x[0] == 'i' ? `<canvas data-t="${x[1]}" width="160" height="160"></canvas>` : `<i class="kx">${{ m: '♪', q: '？', t: '⛴', l: '✎' }[x[0]]}</i>`}<b>${hanN(x)}</b><small>${o ? 'うりきれ' : `しんじゅ ${x[2]}`}</small></button>`;
     },
   ).join('')}</div>`;
   for (const e of b.querySelectorAll('[data-h]'))
@@ -288,6 +291,7 @@ MORE.han = (b) => {
         x = hanL.L[i],
         [t, k, p] = x;
       if (S.pearls < p || S.ks.hb.includes(i)) return;
+      if (t == 'q' && fqFull()) return fqSay();
       S.pearls -= p;
       S.ks.hb.push(i);
       if (t == 'u') giveFurn(k);
@@ -295,6 +299,7 @@ MORE.han = (b) => {
       if (t == 'm') S.ks.mu[k] = 1;
       if (t == 'q') S.ks.fq++;
       if (t == 't') S.ks.tk++;
+      if (t == 'l') luLearn(k);
       if (t == 'i') giveItem(k);
       Snd.play('got');
       toast(`「${hanN(x)}」を 買った！`);
@@ -996,7 +1001,8 @@ const hanP = () => [
   ),
   ...range(3).map((i) => part(cyl(0.05, 0.16, 0.3, 8), { c: '#ffd86a', k: 1.4, p: [i * 1.3 - 1.3, 3.1, 1.5] })),
 ];
-let hanM = null;
+let hanM = null,
+  hanC = null;
 function buildKs() {
   ksB = 1;
   const sy = height(...STG);
@@ -1004,7 +1010,9 @@ function buildKs() {
   platforms.push({ x: STG[0], z: STG[1], y: sy + 0.78, r: 4.3 });
   for (let i = 0; i < 5; i++) addCollider(STG[0] - 3.4 + i * 1.7, STG[1] - 1.9, 0.9);
   hanM = prop(hanP(), HAN[0], height(...HAN), HAN[1], 0.5);
-  addCollider(HAN[0] + 0.5, HAN[1] + 0.9, 1.3);
+  farProps[farProps.length - 1].on = hanOn; // お店の日だけ 見せる
+  hanM.visible = hanOn();
+  hanC = addCollider(HAN[0] + 0.5, HAN[1] + 0.9, 1.3);
   coast = null;
   for (const k in resM) resM[k].kk = k;
 }
@@ -1065,7 +1073,7 @@ function stepKs(dt, t) {
   if (!ksB) buildKs();
   if (tick % 60 == 7) ksDay();
   if (npcs.norun && !G.ksing) npcs.norun.g.position.y = height(...STG) + 0.78;
-  if (hanM && tick % 30 == 4) hanM.visible = hanOn() && hyp(P.pos.x - HAN[0], P.pos.z - HAN[1]) < 400;
+  if (hanC && tick % 30 == 4) hanC.r = hanOn() ? 1.3 : -99; // いない日は ぶつからない
   // おさんぽ
   if (tick % 20 == 5) {
     if (walkA && !P.ride && !P.room) {

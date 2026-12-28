@@ -136,7 +136,7 @@ const drawPop = (a, g, dt) => {
 
 // ---- あそび ---- [名前, せつめい, 秒, ふたり用か, はじめ, うごき, 絵]
 const fishOf = (i) => {
-  const L = Object.keys(FISH).filter((k) => FISH[k][5] >= Math.min(4, 1 + (i >> 1)));
+  const L = Object.keys(FISH).filter((k) => !LUFISH[k] && FISH[k][5] >= Math.min(4, 1 + (i >> 1)));
   return L[(Math.random() * L.length) | 0];
 };
 const ASOBI = {

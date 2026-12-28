@@ -1486,9 +1486,12 @@ function fumiDrop() {
   Snd.play('bell');
   toast('千年まえから、手紙が とどいた！');
 }
+// 手紙は、たまに。さいしょの1つのあとは 6〜12日 あけて とどく
+const fumiGap = () => (S.nk.l ? 6 + ((S.nk.l * 5) % 7) : 0),
+  fumiDue = () => townDay() - S.nk.ld >= Math.max(1, fumiGap());
 function stepFumi(dt, t) {
   if (!end7()) return;
-  const due = S.nk.ld != townDay();
+  const due = fumiDue();
   if (!fm?.g.visible) {
     if (due && !nkBusy() && !P.mt && !P.light && P.ground && !inPast()) {
       fumiW += dt;
@@ -1554,7 +1557,7 @@ MORE.fumi = (b) => {
     $('#fml').onclick = () => ((fumiR = null), drawPanel(), ($('#pb').scrollTop = 0));
     return;
   }
-  b.innerHTML = `<h2>ウルとの 文通</h2><p>手紙は、1日に 1つ、流れ星に のって とどきます。へんじや おくりものは、いつでも おくれます。</p><button class="btn" id="fmr">おくりものを おくる</button><h2>とどいた 手紙 <small>${S.nk.l}</small></h2>${
+  b.innerHTML = `<h2>ウルとの 文通</h2><p>手紙は、ときどき、流れ星に のって とどきます。へんじや おくりものは、いつでも おくれます。</p><button class="btn" id="fmr">おくりものを おくる</button><h2>とどいた 手紙 <small>${S.nk.l}</small></h2>${
     range(Math.min(S.nk.l, 40))
       .map((q) => S.nk.l - 1 - q)
       .map(

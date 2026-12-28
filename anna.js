@@ -107,7 +107,13 @@ function firstStep(id, seen = new Set()) {
 }
 let gTab = 0;
 function guideTo(n, p) {
-  gd = { n, p };
+  gd = {
+    n,
+    p: () => {
+      const v = p(); // ワープの花などは、ただの { x, y, z } で かえってくる
+      return !v || v.distanceTo ? v : V3(v.x, v.y ?? height(v.x, v.z), v.z);
+    },
+  };
   closePanel();
   Snd.play('got');
   toast(`案内をはじめるよ。黄色い しるしを めざそう（${n}）`);

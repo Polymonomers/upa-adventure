@@ -550,6 +550,21 @@ body.ride7 #menu { display: none !important; }
 .nkr i { display: grid; place-items: center; aspect-ratio: 1; font-style: normal; font-weight: 900; font-size: 22px; color: #9fb4b4; }
 .nkr small { font-size: 11px; line-height: 1.25; display: block; }
 
+/* ルアー */
+#lub { position: absolute; left: 50%; bottom: calc(clamp(90px, 17vh, 150px) + 58px + var(--sb)); transform: translateX(-50%); background: #dff4f0; color: var(--deep); border-radius: 20px; min-height: 40px; padding: 4px 18px; font-weight: 900; font-size: 15px; display: flex; align-items: center; gap: 8px; box-shadow: 0 3px 0 #a9ccc6; white-space: nowrap; }
+#lub[hidden], #hud.busy #lub, #hud.bal #lub, .duo.touch #lub { display: none !important; }
+.touch #lub { left: auto; right: calc(16px + var(--sr)); bottom: calc(268px + var(--sb)); transform: none; min-height: 46px; }
+.touch #lub kbd { display: none; }
+@media (min-width: 700px) and (min-height: 700px) { .touch #lub { right: calc(32px + var(--sr)); bottom: calc(338px + var(--sb)); } }
+@media (max-height: 500px) { .touch #lub { bottom: calc(92px + var(--sb)); right: calc(212px + var(--sr)); } }
+.q.lu { display: flex; gap: 12px; align-items: center; }
+.q.lu.done { display: block; }
+.q.lu > canvas { width: 76px; height: 76px; flex: none; }
+.q.lu.on { outline: 3px solid var(--pink); }
+.q.lu > div { flex: 1; min-width: 0; }
+.lm { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.lm .ng { color: #d2475f; }
+.q.lu .slots { margin: 6px 0 0; }
 /* 毎日のくらし */
 .kx { display: grid; place-items: center; aspect-ratio: 1; font-style: normal; font-size: 40px; color: #4a7a88; }
 .kb { display: grid; grid-template-columns: 7.2em 1fr; align-items: center; gap: 8px; font-size: 13px; margin: 5px 0; }
@@ -560,3 +575,6 @@ body.ride7 #menu { display: none !important; }
 .ks5 { font-size: 34px; color: #f5b52e; letter-spacing: 4px; margin: 2px 0 8px; }
 .ks5 span { color: #dfe6e2; }
 #cap6:empty { display: none; }
+.q.lu .slots button { background: #fff; }
+.q.lu .slots button[aria-pressed='true'] { background: var(--pink); color: #fff; }
+.q.lu .slots button:disabled { opacity: 0.45; }

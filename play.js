@@ -51,6 +51,7 @@ const freshMore = () => ({
   ...freshToki(),
   ...freshNk(),
   ...freshKs(),
+  ...freshLu(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -139,6 +140,7 @@ function cleanMore(o, f, num, obj) {
   cleanToki(o, f, num, obj);
   cleanNk(o, f, num, obj);
   cleanKs(o, f, num, obj);
+  cleanLu(o, f, num, obj);
   f.sg = {
     n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
@@ -459,6 +461,7 @@ const inHouse = (x, y, z) =>
   );
 function enterRoom(inn, n = curHome()) {
   const H = HOMES[n];
+  if (!H) return; // もう そとに出ている
   mountOff(1);
   P.room = inn ? n + 1 : 0;
   P.fl = 1;
@@ -1556,7 +1559,7 @@ const MORE = {
   },
   book(b) {
     const N = bookCount(),
-      all = Object.keys(FISH).filter((k) => !isLeg(k)).length + Object.keys(CRIT).length,
+      all = Object.keys(FISH).filter((k) => !isLeg(k) && !LUFISH[k]).length + Object.keys(CRIT).length,
       nx = BOOKGOAL[S.bookN],
       card = (k, d, i) => {
         const o = S.book[k];
@@ -1565,7 +1568,7 @@ const MORE = {
     b.innerHTML = `<h2>生きものずかん <small>${N} / ${all}</small></h2>${nx ? `<div class="q"><b>${nx[0]}しゅるいで「${ITEMS[nx[1]].n}」</b><div class="m"><i style="width:${(N / nx[0]) * 100}%"></i></div></div>` : '<p>ずかんコンプリート！ おめでとう！</p>'}<p>いまは ${SEASONS[season()]}・${WX[weather()]}・${U.night.value > 0.5 ? '夜' : '昼'}</p><h2>つれる魚</h2>${S.abil.rod ? '' : '<p>湖のケロを手つだうと、つりざおがもらえるよ。</p>'}<div class="grid">${Object.entries(
       FISH,
     )
-      .filter(([k]) => !isLeg(k))
+      .filter(([k]) => !isLeg(k) && !LUFISH[k])
       .map(([k, d]) => card(k, d, 1))
       .join(
         '',
@@ -1575,7 +1578,7 @@ const MORE = {
       .map(([k, d]) => card(k, d, 1))
       .join(
         '',
-      )}</div><h2>でんせつの生きもの <small>${Object.keys(MYTH).filter((k) => S.book[k]).length} / ${Object.keys(MYTH).length}</small></h2><p>めったに会えません。ふしぎな光が見えたら、走らずに そーっと近づいて。友だちになると「置物」、ぜんぶそろうと「${ITEMS.uhorn.n}」がもらえます。</p><div class="grid">${Object.entries(
+      )}</div><h2>ルアーの魚 <small>${luTotal()} / ${LUALL.length}</small></h2><p>とくべつな ルアーでしか つれません。ルアーは、水べの「ルアー」ボタンか クラフト屋さんで つくれます。</p><div class="grid">${LUALL.map((k) => `<div class="it bk ${S.book[k] ? '' : 'no'}"><canvas data-x="${k}" width="160" height="160"></canvas><b>${S.book[k] ? FISH[k][0] : '？？？'}</b><small>${S.book[k] ? S.book[k] + ' cm<br>' : ''}${FISH[k][10]}</small></div>`).join('')}</div><h2>でんせつの生きもの <small>${Object.keys(MYTH).filter((k) => S.book[k]).length} / ${Object.keys(MYTH).length}</small></h2><p>めったに会えません。ふしぎな光が見えたら、走らずに そーっと近づいて。友だちになると「置物」、ぜんぶそろうと「${ITEMS.uhorn.n}」がもらえます。</p><div class="grid">${Object.entries(
       MYTH,
     )
       .map(([k, d]) => card(k, d, 0))
@@ -1631,7 +1634,7 @@ function moreThumb(c) {
       L = hq
         ? houseParts({ lv: 0, rm: {}, roof: o[1], out: { s: o[0], w: o[2], d: o[3], f: 4, x: {} } })
         : y
-          ? ({ d: dishGeo, b: bloomIcon, m: matGeo, g: goodGeo, f: facGeo, n: nkIcon }[y[0]] || cropIcon)(y.slice(2))
+          ? ({ d: dishGeo, b: bloomIcon, m: matGeo, g: goodGeo, f: facGeo, n: nkIcon, l: luIcon }[y[0]] || cropIcon)(y.slice(2))
           : x
             ? FISH[x]
               ? fishGeo(x)
@@ -1872,7 +1875,8 @@ function stepMore(dt, t) {
     return;
   }
   if (tick % 10 == 3)
-    for (const f of farProps) f.m.visible = hyp(f.x - cam.position.x, f.z - cam.position.z) < f.far * Math.max(0.7, ql.far);
+    for (const f of farProps)
+      f.m.visible = (!f.on || f.on()) && hyp(f.x - cam.position.x, f.z - cam.position.z) < f.far * Math.max(0.7, ql.far);
   roomM.visible = !!P.room;
   // 手前の壁は、窓ごと消して中を見せる
   if (P.room)

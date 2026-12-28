@@ -5,7 +5,7 @@ const AQMAX = 12,
 let aqG = null,
   aqF = []; // 泳いでいる魚 { k, m, ... }
 const aqPick = () => {
-  const L = Object.keys(FISH).filter((k) => S.book[k]),
+  const L = Object.keys(FISH).filter((k) => S.book[k] && k != 'u_ningyo'),
     p = S.px.aq.filter((k) => L.includes(k));
   return p.length ? p : L.sort((a, b) => S.book[b] - S.book[a]).slice(0, AQMAX);
 };
@@ -158,6 +158,7 @@ function enterAq() {
 function leaveAq() {
   if (aqG) aqG.visible = false;
   if (muG) muG.visible = false;
+  if (luG) luG.visible = false;
   $('#aqs').hidden = false;
   $('#aqh').hidden = true;
   if (!P.ride?.aq) return;
@@ -242,7 +243,7 @@ function stepAq(dt, t) {
 }
 MORE.aq = (b) => {
   const L = Object.keys(FISH)
-      .filter((k) => S.book[k])
+      .filter((k) => S.book[k] && k != 'u_ningyo')
       .sort((x, y) => S.book[y] - S.book[x]),
     p = S.px.aq;
   b.innerHTML = `<h2>泳がせる魚</h2><p>${p.length ? `${p.length} / ${AQMAX}ひき えらんでいます。` : `いまは「おまかせ」。大きい順に ${AQMAX}しゅるいまで 泳いでいます。`}</p><button class="btn sub" id="aqa">おまかせに もどす</button><div class="grid">${L.map((k) => `<button class="it" data-k="${k}" aria-pressed="${p.includes(k)}"><canvas data-x="${k}" width="160" height="160"></canvas><b>${FISH[k][0]}</b><small>${S.book[k]} cm</small></button>`).join('')}</div>`;

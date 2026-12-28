@@ -416,9 +416,11 @@ const goodGeo = (id, p = prodOf(id)) => {
 };
 const needs = (p) => p.m.reduce((a, k) => ((a[k] = (a[k] || 0) + 2), a), {});
 const canMake = (p) => Object.entries(needs(p)).every(([k, n]) => mhave(k) >= n);
+// 素材の 書きかたは、どの画面でも「名前 使う数/もっている数」
+const useT = (n, use, own) => `${n} ${use}/${own}`;
 const needMat = (o) =>
   Object.entries(o)
-    .map(([k, n]) => `<span class="${mhave(k) >= n ? '' : 'ng'}">${MAT[k][0]} ${mhave(k)}/${n}</span>`)
+    .map(([k, n]) => `<span class="${mhave(k) >= n ? '' : 'ng'}">${useT(MAT[k][0], n, mhave(k))}</span>`)
     .join('');
 function makeGood(id) {
   const p = prodOf(id);
@@ -532,7 +534,7 @@ MORE.myshop = (b) => {
         .join('') || '<p>まだ なにもありません。「つくる」で 商品を作ろう。</p>'
     }`;
   } else if (shTab == 'make')
-    h += `<p>素材は、いろいろな場所を歩くと 落ちています。きらきら光るものに さわるだけ。</p>${ids
+    h += `<p>素材は、いろいろな場所を歩くと 落ちています。きらきら光るものに さわるだけ。数は「使う数 / もっている数」です。</p>${ids
       .map((k) => {
         const p = prodOf(k),
           r = rate(p),

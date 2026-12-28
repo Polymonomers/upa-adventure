@@ -711,8 +711,12 @@ function stepKaseki(dt, t) {
   });
   if (!musB && G.playing) buildMusOut();
 }
+const FQM = 10, // もてる 数
+  fqFull = () => S.ks.fq >= FQM,
+  fqSay = () => toast(`化石を もてるのは ${FQM}こまで。博物館の 館長に しらべてもらおう（ひびわれは このまま のこるよ）`);
 function crkDig(m, done) {
   if (G.dig) return;
+  if (fqFull()) return fqSay();
   G.dig = 1;
   P.vel.set(0, 0, 0);
   const p = m.position.clone();
@@ -728,12 +732,11 @@ function crkDig(m, done) {
     G.dig = 0;
     scene.remove(m);
     m.geometry.dispose();
-    const two = skill('dig') && Math.random() < 0.4;
-    S.ks.fq += two ? 2 : 1;
+    S.ks.fq++; // ひとつの ひびわれから、かならず 1こ
     P.dance = 1.4;
     Snd.play('win');
     puff(V3(p.x, p.y + 1, p.z), 30, ['#ffe27a', '#fff'], { s: 3, vy: 4 });
-    toast(`「なぞの 化石」を ${two ? '2つ ' : ''}ほりだした！ 博物館で しらべてもらおう（${S.ks.fq}こ）`);
+    toast(`「なぞの 化石」を 1こ ほりだした！ 博物館で しらべてもらおう（もっている数 ${S.ks.fq} / ${FQM}）`);
     kz('dig');
     done?.();
     save(1);

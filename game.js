@@ -2099,6 +2099,9 @@ function stepCam(dt, snap) {
       clamp(p.y, MU.y + 0.5, MU.y + 17),
       clamp(p.z, MU.z - MUD + 0.8, MU.z + MUD - 0.6),
     );
+  } else if (P.ride?.lu) {
+    const p = cam.position;
+    p.set(lerp(LUV.x, P.pos.x, 0.7), clamp(P.pos.y + 2, LUV.y + 0.4, LUV.y + 8), P.pos.z + (VW < VH ? 10 : 7.6));
   } else if (P.ride?.aq) {
     // ガラスのトンネルの中から見る
     const p = cam.position;
@@ -2978,6 +2981,7 @@ function bindKeys() {
       if (c == 'KeyT' && (onUro() || G.fly7)) return toggleHold(), void (K[c] = 1);
       if (c == 'Space') In.jump = 0.14;
       if (c == 'KeyE' && near && !panel) useNear();
+      if (c == 'KeyL' && !panel && $('#lub') && !$('#lub').hidden) $('#lub').click();
       if (c == 'KeyF') light();
       if (c == 'KeyG') P.dance = P.dance > 0 ? 0 : 6;
       const t = { KeyB: 'wear', KeyM: 'map', KeyQ: 'task', KeyN: 'book', KeyI: 'bag' }[c];
