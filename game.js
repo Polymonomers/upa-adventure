@@ -397,6 +397,12 @@ function ground(x, z, y) {
   let g = height(x, z);
   for (const p of platforms) {
     if ((p.off && !skyOn()) || (p.rm && p.rm != roomNow())) continue;
+    if (p.fn) {
+      // 形に そった 足場（オジジの せなか）
+      const h = p.fn(x, z);
+      if (h != null && y > h - 1.3) g = Math.max(g, h);
+      continue;
+    }
     if (p.r) {
       if (y > p.y - 1.3 && hyp(x - p.x, z - p.z) < p.r) g = Math.max(g, p.y);
     } else {
@@ -1606,7 +1612,7 @@ function findNear() {
     },
     D = (x, y, z) => hyp(x - P.pos.x, (y - P.pos.y) * 0.7, z - P.pos.z);
   for (const k in npcs) {
-    if (NPCS[k].show && !NPCS[k].show()) continue;
+    if ((NPCS[k].show && !NPCS[k].show()) || npcs[k].away) continue;
     if (k == 'uru' && uruDo?.st == 'with' && !Object.keys(Qs).some((i) => who(Qs[i]) == k && ready(i))) continue; // 旅のとちゅうは、ほうこくだけ
     const g = npcs[k].g.position;
     c(D(g.x, g.y, g.z), NPCS[k].n + 'と話す', () => talkTo(k));
@@ -1809,7 +1815,7 @@ function stepPlayer(dt, t) {
   }
   const hx = Math.floor(nx / 8) + 200,
     hz = Math.floor(nz / 8) + 200;
-  if (!P.mt?.dig && !P.mt?.d.tiny)
+  if (!P.mt?.dig && !P.mt?.d.tiny && !P.mt?.wl && !P.mt?.nc)
     for (let a = -1; a < 2; a++)
       for (let b = -1; b < 2; b++)
         for (const c of HASH.get((hx + a) * 1000 + hz + b) || []) {
@@ -1956,6 +1962,10 @@ function stepNpcs(dt, t) {
       g = n.g;
     const d = g.position.distanceTo(P.pos);
     if (k == 'uru' && uruDo?.st == 'follow') continue;
+    if (n.away) {
+      g.visible = n.mk.visible = false; // 大合奏に ついていっている
+      continue;
+    }
     g.visible = d < 170 && !(d < 7 && dressing()) && (NPCS[k].show?.() ?? true);
     if (!g.visible) {
       n.mk.visible = false;
@@ -2062,7 +2072,9 @@ function stepCam(dt, snap) {
                     ? Math.max(RL ? 8.5 + RL.vr * 3.4 : P.mt.d.cd || (P.mt.f == 'kujira' || P.mt.oro ? 12.5 : 10), Cam.dist)
                     : two
                       ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
-                      : Cam.dist;
+                      : oj?.on
+                        ? Math.max(12.5, Cam.dist) // オジジの せなか: 島が 見わたせる 高さから
+                        : Cam.dist;
   if (dimOf(p.x) == 'maze') (want = VW < VH ? 19 : 14.5), (Cam.pitch = Math.max(Cam.pitch, 0.95)); // 水路は、上から見る
   if (showHouse()) want = (VH > VW ? 21 : 17) * houseView();
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
@@ -3029,7 +3041,7 @@ function bindKeys() {
       if (c == 'KeyR') return mountKey();
       if (c == 'KeyT' && (onUro() || G.fly7)) return toggleHold(), void (K[c] = 1);
       if (P.mt?.d.oro && !panel && /^Digit[1-9]$/.test(c)) return c == 'Digit9' ? oroAll() : oroFire(+c[5] - 1);
-      if (P.mt?.den && !panel && /^Digit[1-4]$/.test(c)) return denBtn(+c[5] - 1);
+      if (denKey() && !panel && /^Digit[1-4]$/.test(c)) return denBtn(+c[5] - 1);
       if (c == 'Space') In.jump = 0.14;
       if (c == 'KeyE' && near && !panel) useNear();
       if (c == 'KeyL' && !panel && $('#lub') && !$('#lub').hidden) $('#lub').click();

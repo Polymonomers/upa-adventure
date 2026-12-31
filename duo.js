@@ -198,6 +198,7 @@ function stepDuo(dt, t) {
     v.set(0, 0, 0);
     return end({ speed: 0, dance: P.dance > 0 });
   }
+  if (P2.toss && p2Toss(dt)) return end({ speed: 0, air: P2.toss && !P2.toss.ok, dance: !!P2.toss?.ok });
   if (P.mt) {
     // 二人のり
     p.copy(P.pos);

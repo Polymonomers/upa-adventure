@@ -303,6 +303,14 @@ function seat(o, k = 0) {
     s = z - k * 0.75;
   o.position.set(q.x + Math.sin(P.yaw) * s, q.y + y + k * 0.05, q.z + Math.cos(P.yaw) * s);
   o.rotation.y = P.yaw;
+  o.rotation.x = 0;
+  if (m.tl > 0.01) {
+    // クララが 壁に はりついているとき: せなかに しがみつく
+    const r = -m.q.rotation.x,
+      f = s * Math.cos(r) - y * Math.sin(r);
+    o.position.set(q.x + Math.sin(P.yaw) * f, q.y + y * Math.cos(r) + s * Math.sin(r) - 0.25 * m.tl, q.z + Math.cos(P.yaw) * f);
+    o.rotation.x = -0.35 * m.tl;
+  }
   if (m.d.roll && P2.on) {
     // 毛玉の上では、ならんで すわる
     const w = k ? 0.55 : -0.55;

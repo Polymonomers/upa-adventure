@@ -680,3 +680,5 @@ body.placing #dbg { visibility: hidden; }
 .ktab { border-top: 2px dashed #0b4f5c33; padding-top: 12px; }
 .kbar { gap: 5px; margin-bottom: 9px; }
 .kbar button { min-height: 40px; padding: 0 11px; font-size: 13.5px; }
+.ojg { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+.ojg .mini { width: 100%; white-space: normal; }

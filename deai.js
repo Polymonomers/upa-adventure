@@ -206,17 +206,12 @@ const DNS = {
     );
     if (!p) return false;
     ojFree();
-    dnBody(0.8);
+    dnBody(MOUNTS.x_oji.s);
     ojDress();
     dnPut(...p, 0);
     d.b.visible = true;
-    d.P = [
-      [3.55, 1.24],
-      [3.0, 1.62],
-      [2.5, 1.98],
-      [1.95, 2.24],
-      [1.3, 2.36],
-    ].map(([r, h]) => ({ x: p[0], z: p[1], y: h, r }));
+    d.yaw = d.b.rotation.y;
+    d.P = [ojPlat(d)];
     platforms.push(...d.P);
     toast('きりが 出てきた……。沖に、あんな 小島、あったかな？');
     Snd.note(110, 0, 2.2, 0.16, 'sine', 90);
@@ -692,7 +687,7 @@ function stepMeet(dt, t) {
       frozen() ||
       YD ||
       dimOf(p.x) ||
-      kanR
+      gas
     )
       return;
     const L = Object.keys(DNC).filter((k) => P.mt?.k != k && DNC[k]() && (k != 'x_oji' || !oj));
@@ -737,18 +732,8 @@ function stepMeet(dt, t) {
 function denNear(c, D) {
   const d = DNX,
     p = P.pos;
-  if (oj) {
-    if (hyp(p.x - oj.x, p.z - oj.z) < 5 && Math.abs(p.y - oj.y) < 6) {
-      const a = oj.g.rotation.y,
-        q = (x, z) => [oj.x + Math.cos(a) * x + Math.sin(a) * z, oj.z - Math.sin(a) * x + Math.cos(a) * z],
-        [hx, hz] = q(0.68, 0.57),
-        [kx, kz] = q(-0.84, -0.5);
-      if (S.den.v >= 1) c(hyp(p.x - hx, p.z - hz) + 0.4, `せなかの 野菜を とる（${Math.floor(S.den.v)}こ）`, ojPick);
-      c(hyp(p.x - kx, p.z - kz) + 0.6, 'せなかを かざる', () => openPanel('oji'));
-      c(2.2, 'オジジと 出発する', () => mountUp('x_oji'));
-    }
-  }
-  if (!d && wrk && !P.mt?.hold) {
+  ojNear(c);
+  if (!d && wrk && !P.mt?.hs?.length) {
     const e = hyp(p.x - WRAT[0], p.z - WRAT[1] - 1);
     if (e < 9 && p.y < -3)
       c(2.4, S.book.x_cla ? 'クララの つぼあてで あそぶ' : 'つぼを のぞく', () => {
@@ -758,7 +743,7 @@ function denNear(c, D) {
   if (!d) return;
   if (d.st == 'friend') {
     const e = hyp(p.x - d.x, p.z - d.z),
-      r = { x_mok: 8, x_oji: 9 }[d.k] || 5.5;
+      r = { x_mok: 8, x_oji: 11 }[d.k] || 5.5;
     if (e < r) c(e * 0.3, 'そっと ふれあう', denMeet);
     return;
   }
@@ -820,7 +805,7 @@ function denNear(c, D) {
     });
   if (d.k == 'x_oji') {
     const e = hyp(p.x - d.x, p.z - d.z);
-    if (e < 6.5 && p.y > -1.5)
+    if (e < 9 && p.y > -1.5)
       c(e * 0.4, 'こんこん たたいてみる', () => {
         d.n++;
         Snd.note(180, 0, 0.14, 0.24, 'triangle', 120);

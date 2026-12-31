@@ -538,8 +538,10 @@ function kataKit() {
       a = V3(),
       N_ = V3(),
       S_ = V3();
-    return {
+    const o = {
       g,
+      hd: Array(8).fill(0), // つかんでいる うで
+      tip,
       d: 7.6,
       y: 1.5,
       seat: [2.16, -0.6],
@@ -550,21 +552,23 @@ function kataKit() {
         pot.rotation.z = -0.38 + Math.sin(t * 1.5 + 0.6) * 0.05;
         for (let i = 0; i < 8; i++) {
           const w = ang[i],
-            up = i == 1 || i == 6, // 横の2本は ものを もちあげる
+            u = Math.max(o.hd[i], i == 1 || i == 6 ? 1 : 0), // もちあげる ぐあい（横の2本は いつも）
             sx = Math.sin(w),
             cz = Math.cos(w);
           // 角度を つみかさねて のばす: 外へ → 先は くるん
           let r = 0.42,
             y = 0.92 + body.position.y,
             th = 0;
-          const L = (up ? 2.35 : 2.55) / (NR - 1);
+          const L = (2.55 + o.hd[i] * 0.35 - (u - o.hd[i]) * 0.2) / (NR - 1);
           for (let k = 0; k < NR; k++) {
             const e = k / (NR - 1),
               wv = Math.sin(t * 1.7 + i * 1.3 - e * 4) * 0.16 * e;
-            th = up
-              ? lerp(-0.8, 0.5, sstep(0, 0.35, e)) + sstep(0.3, 0.75, e) * 1.15 + sstep(0.78, 1, e) * 2.6 + wv
-              : lerp(-0.95, -0.02, sstep(0.02, 0.32, e)) + sstep(0.62, 1, e) ** 1.4 * (4.4 + (i % 3) * 0.5) + wv * 0.7;
-            const tw = w + (up ? (i == 1 ? -1 : 1) * 0.3 * e : Math.sin(i * 2.1 + t * 0.8) * 0.18 * e);
+            th = lerp(
+              lerp(-0.95, -0.02, sstep(0.02, 0.32, e)) + sstep(0.62, 1, e) ** 1.4 * (4.4 + (i % 3) * 0.5) + wv * 0.7,
+              lerp(-0.8, 0.5, sstep(0, 0.35, e)) + sstep(0.3, 0.75, e) * 1.15 + sstep(0.78, 1, e) * lerp(2.6, 0.2, o.hd[i]) + wv,
+              u,
+            );
+            const tw = w + lerp(Math.sin(i * 2.1 + t * 0.8) * 0.18 * e, i == 1 ? -0.3 * e : i == 6 ? 0.3 * e : 0, u);
             P_[k].set(Math.sin(tw) * r, Math.max(y, 0.13 - e * 0.08), Math.cos(tw) * r);
             r += Math.cos(th) * L;
             y += Math.sin(th) * L;
@@ -593,15 +597,18 @@ function kataKit() {
               pos[o + 2] = P_[k].z + z * R;
             }
           }
-          tip[i].copy(P_[(NR * 0.8) | 0]);
+          tip[i].copy(P_[((NR - 1) * lerp(0.8, 1, o.hd[i])) | 0]);
         }
         ag.attributes.position.needsUpdate = ag.attributes.normal.needsUpdate = true;
+        st.visible = o.hd[1] < 0.1;
+        shell.visible = o.hd[6] < 0.1;
         st.position.copy(tip[1]).add(a.set(0, 0.3, 0.02));
         st.rotation.set(0, Math.sin(t) * 0.4 + 0.3, Math.sin(t * 1.7) * 0.2);
         shell.position.copy(tip[6]).add(a.set(0, 0.16, 0.02));
         shell.rotation.set(0, -0.3, Math.sin(t * 1.5) * 0.15);
       },
     };
+    return o;
   }
 
   // ==== 3. 雲の巨人 モクモ ====
@@ -1296,22 +1303,6 @@ function kataKit() {
         ),
       ];
     head.add(...SE);
-    // 足もとに さく花
-    const fl = range(11).map((i) => {
-      const q = obj([
-        part(cyl(0.014, 0.02, 0.22, 7), { c: '#5f9a44', p: [0, 0.11, 0] }),
-        ...range(5).map((j) =>
-          part(sph(0.055, 10, 7), {
-            c: ['#ff9ccb', '#ffe27a', '#b9a2f0', '#ffffff'][i % 4],
-            p: [Math.cos(j * 1.257) * 0.062, 0.24, Math.sin(j * 1.257) * 0.062],
-            s: [1, 0.5, 1],
-          }),
-        ),
-        part(sph(0.036, 10, 7), { c: i % 4 == 1 ? '#ff9a4a' : '#ffd34d', p: [0, 0.26, 0] }),
-      ]);
-      g.add(q);
-      return q;
-    });
     g.add(body, head);
     const o = {
       g,
@@ -1325,12 +1316,6 @@ function kataKit() {
         SE.forEach((m, i) => (m.visible = i == o.se));
         const b = 1 + Math.sin(t * 1.4) * 0.008;
         body.scale.set(b, 1, b);
-        fl.forEach((m, i) => {
-          const k = sstep(0, 0.12, (t * 0.1 + i * 0.091) % 1) * sstep(1, 0.86, (t * 0.1 + i * 0.091) % 1);
-          m.scale.setScalar(Math.max(0.001, k * 1.25));
-          const a = i * 2.4;
-          m.position.set(Math.cos(a) * (0.75 + (i % 4) * 0.28), 0, Math.sin(a) * (0.9 + (i % 3) * 0.33));
-        });
       },
     };
     return o;
@@ -1577,7 +1562,7 @@ function kataKit() {
       seat: [1.62, -0.42],
       beside: [2.2, 0.1],
       anim(t) {
-        const sing = Math.sin(t * 0.8) > -0.2,
+        const sing = this.sg || Math.sin(t * 0.8) > -0.2,
           o = sing ? Math.abs(Math.sin(t * 5)) : 0;
         bkU.rotation.x = -o * 0.35;
         bkL.rotation.x = o * 0.5;
@@ -1660,8 +1645,26 @@ function kataKit() {
         ),
       ]),
       top = grpAt([0, 0, 0]);
+    // 歩きやすいように、上を 平らに ひろげる
+    {
+      const p = isle.geometry.attributes.position,
+        n = isle.geometry.attributes.normal,
+        v = V3();
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        v.fromBufferAttribute(n, i);
+        v.x /= 1.14;
+        v.z /= 1.14;
+        if (y > 1.2) (v.y /= 0.34), p.setY(i, 1.2 + (y - 1.2) * 0.34);
+        v.normalize();
+        n.setXYZ(i, v.x, v.y, v.z);
+        p.setX(i, p.getX(i) * 1.14);
+        p.setZ(i, p.getZ(i) * 1.14);
+      }
+      isle.geometry.computeBoundingSphere();
+    }
     // 島の上: やし、小屋、はたけ、さんばし、あかり
-    const hut = grpAt([-0.62, 1.55, -0.5]);
+    const hut = grpAt([-0.62, 1.38, -0.5]);
     hut.rotation.y = 0.55;
     hut.add(
       obj([
@@ -1725,12 +1728,7 @@ function kataKit() {
     top.add(
       obj([
         // はたけ
-        part(box(0.82, 0.12, 0.56), { c: '#7a5236', t: '#9a6c48', p: [0.5, 1.4, 0.42], r: [0.12, 0.35, -0.2] }),
-        ...range(6).map((i) => {
-          const x = 0.5 + ((i % 3) - 1) * 0.25,
-            z = 0.42 + ((i / 3) | 0 ? 0.13 : -0.13) - ((i % 3) - 1) * 0.09;
-          return bl(0.075, '#4f9a44', [x, 1.5 - (x - 0.5) * 0.2, z], [1, 1.1, 1], '#a8e070');
-        }),
+        part(box(0.82, 0.12, 0.56), { c: '#7a5236', t: '#9a6c48', p: [0.5, 1.33, 0.42], r: [0.0, 0.35, -0.06] }),
         // さんばし
         ...range(5).map((i) =>
           part(box(0.5, 0.05, 0.15), { c: '#b98a5a', t: '#d9ad7a', p: [-0.55, 1.02 - i * 0.035, 1.35 + i * 0.18] }),
