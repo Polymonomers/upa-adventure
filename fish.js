@@ -787,12 +787,16 @@ function sizeArt(f, r) {
     x.fillText('これまで', clamp(x0 + old * k, 44, CW - 44), 20);
   }
 }
+// ずかんの ごほうび。あそびはじめにも よぶ（数えかたを なおした版で、そろっている人へ わたす）
+const bookGift = () => {
+  for (; S.bookN < BOOKGOAL.length && bookCount() >= BOOKGOAL[S.bookN][0]; S.bookN++) giveItem(BOOKGOAL[S.bookN][1]);
+};
 function register(k, v) {
   const n = !S.book[k];
   S.book[k] = Math.max(S.book[k] || 0, v);
   if (n) {
     S.pearls += 5;
-    for (; S.bookN < BOOKGOAL.length && bookCount() >= BOOKGOAL[S.bookN][0]; S.bookN++) giveItem(BOOKGOAL[S.bookN][1]);
+    bookGift();
   }
   save(1);
   hud();

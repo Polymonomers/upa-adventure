@@ -25,7 +25,21 @@ const KEY = 'upa-adventure-v1',
 let S = fresh();
 const valid = (o) => o && o.v === 1 && o.items && o.q;
 // セーブから、知っている項目だけを取り出す。こわれたデータや、はりつけられたコードでも安全に読めるようにする
+// まえの版は、カブトムシと カブトウオが おなじ記録（kabuto）だった。1より大きければ 魚の長さなので、2つに わける
+function splitKabuto(o) {
+  const b = o.book;
+  if (!b || typeof b != 'object' || b.kabutouo || !(b.kabuto > 1)) return o;
+  const aq = o.px?.aq,
+    g = o.nk?.g;
+  return {
+    ...o,
+    book: { ...b, kabuto: 1, kabutouo: b.kabuto },
+    ...(Array.isArray(aq) && { px: { ...o.px, aq: aq.map((k) => (k == 'kabuto' ? 'kabutouo' : k)) } }),
+    ...(Array.isArray(g) && { nk: { ...o.nk, g: g.map((k) => (k == 'x_kabuto' ? 'x_kabutouo' : k)) } }),
+  };
+}
 function clean(o) {
+  o = splitKabuto(o);
   const f = fresh(),
     obj = (v) => (v && typeof v == 'object' ? v : {}),
     num = (v, lo, hi, d) => (typeof v == 'number' && isFinite(v) ? clamp(v, lo, hi) : d),
@@ -2054,7 +2068,18 @@ function stepCam(dt, snap) {
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
   _v.set(
     p.x,
-    p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? (RL ? 1.4 + RL.vr * 1.2 : 2.3) : P.ride?.bal ? 4.6 : 1.35),
+    p.y +
+      (sh || !G.playing
+        ? 0.85
+        : P.fish?.st == 'land'
+          ? 0.95 + P.fish.h * 0.5
+          : P.mt
+            ? RL
+              ? 1.4 + RL.vr * 1.2
+              : 2.3
+            : P.ride?.bal
+              ? 4.6
+              : 1.35),
     p.z,
   );
   const hv = showHouse();
@@ -3571,6 +3596,7 @@ async function boot() {
     Cam.yaw = P.yaw + Math.PI;
     Cam.pitch = 0.26;
     canvas.focus({ preventScroll: true });
+    bookGift();
     hud();
     if (!Object.keys(S.q).length) {
       const how = touch ? '左がわにさわると移動、右がわをなぞるとカメラ' : 'WASDで移動、ドラッグでカメラ、Spaceでジャンプ';

@@ -457,7 +457,7 @@ Object.assign(FISH, {
     'trilo',
     '魚より もっと まえから、海のそこを とことこ',
   ],
-  kabuto: [
+  kabutouo: [
     'カブトウオ',
     'past mukasi',
     '',
