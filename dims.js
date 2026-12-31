@@ -1295,4 +1295,6 @@ function stepDims(dt, t) {
   stepOya(dt);
   stepYumeru(dt, t);
   stepDream(dt, t);
+  stepOro(dt, t);
+  stepDen(dt, t);
 }

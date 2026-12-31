@@ -523,6 +523,31 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 #yby.pop { animation: ysay 1.5s ease-out; }
 @media (max-width: 900px) { #yb { width: 220px; } }
 @media (max-width: 600px) { #yb { left: 14px; transform: none; top: calc(150px + var(--st)); width: 48vw; text-align: left; } #ybt { font-size: 12px; margin-left: 0; } #ybz { font-size: 12px; padding: 0 12px; } }
+/* ヤマタノオロチの 8つの いぶき */
+#oro { position: absolute; left: 50%; top: calc(10px + var(--st)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 44px); gap: 5px; justify-content: center; pointer-events: none; }
+#oro[hidden], #oroa[hidden] { display: none; }
+#oro [data-o] { position: relative; overflow: hidden; pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; background: #fffdf6e6; color: #3a3140; font-size: 18px; font-weight: 900; border: 4px solid var(--c); }
+#oro [data-o] i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #2b213a66; pointer-events: none; }
+#oro .lit { background: var(--c); color: #2b1a30; }
+#oro .on { box-shadow: 0 0 0 3px #fff, 0 3px 9px #0006; }
+#oro.pat [data-o] { pointer-events: none; }
+#oroa { grid-column: 1 / -1; justify-self: center; pointer-events: auto; min-height: 46px; padding: 0 22px; border-radius: 23px; background: linear-gradient(90deg, #ffb39a, #ffe48a, #b9f0a0, #a8e4ff, #dcc0ff); color: #3a2050; font-weight: 900; font-size: 16px; border: 3px solid #fff; }
+#orot { grid-column: 1 / -1; margin: 0; min-height: 24px; text-align: center; font-size: 18px; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #1d5a50; paint-order: stroke fill; }
+@media (max-width: 900px) { #oro { grid-template-columns: repeat(4, 44px); } }
+@media (max-width: 600px) { #oro { left: 14px; transform: none; top: calc(150px + var(--st)); } #orot { font-size: 14px; } }
+@media (max-height: 500px) and (min-width: 601px) { #oroa { transform: translateX(-74px); min-height: 40px; font-size: 14px; } }
+/* 伝説の生きもの 7体 */
+#dnb { position: absolute; left: 50%; top: calc(10px + var(--st)); transform: translateX(-50%); text-align: center; pointer-events: none; }
+#dnb div { display: flex; gap: 6px; justify-content: center; }
+#dnb button { pointer-events: auto; min-width: 58px; height: 44px; padding: 0 10px; border-radius: 22px; background: #fffdf6e6; color: #0b4f5c; font-size: 15px; font-weight: 900; border: 4px solid var(--c); white-space: nowrap; }
+#dnb .on { background: var(--c); color: #1d2a40; box-shadow: 0 0 0 3px #fff; }
+#dnt { margin: 6px 0 0; min-height: 24px; font-size: 18px; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #1d4a6a; paint-order: stroke fill; }
+#dsg { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #fffdf6f0; border-radius: 24px; padding: 12px 18px 16px; text-align: center; z-index: 3; width: max-content; max-width: 94vw; pointer-events: auto; }
+#dsg p { margin: 0 0 10px; font-weight: 900; color: #0b4f5c; font-size: 16px; }
+#dsg div { display: flex; gap: 10px; justify-content: center; }
+#dsg button { width: 60px; height: 60px; border-radius: 50%; background: var(--c); color: #3a2050; font-weight: 900; font-size: 18px; border: 4px solid #fff; box-shadow: 0 3px 0 #0b4f5c33; }
+#dsg .hit { transform: scale(1.18); box-shadow: 0 0 0 5px var(--c); }
+@media (max-width: 600px) { #dnb { left: 14px; transform: none; top: calc(150px + var(--st)); text-align: left; width: 52vw; } #dnb div { justify-content: flex-start; flex-wrap: wrap; } #dnt { font-size: 14px; } #dsg button { width: 52px; height: 52px; } }
 /* ゆめの ころころ */
 body.yume #hud, body.yume #toast, body.yume .dbgb { visibility: hidden !important; }
 body.yume #hud * { visibility: hidden !important; }

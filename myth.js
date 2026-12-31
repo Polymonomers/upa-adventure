@@ -626,8 +626,8 @@ function stepMyth(dt, t) {
   if (!myth) {
     if ((mythT -= dt * (fxOn('friend') ? 2.5 : 1)) > 0) return;
     mythT = 15;
-    if (P.room || P.ride || P.mt || P.fish || bs || ta || race || placing || tidy || talk.on || panel || shoot || G.mini) return;
-    const L = Object.keys(MYTH).filter((k) => k != 'x_toki' && mythPlace(k));
+    if (DN || P.room || P.ride || P.mt || P.fish || bs || ta || race || placing || tidy || talk.on || panel || shoot || G.mini) return;
+    const L = Object.keys(MYTH).filter((k) => k != 'x_toki' && k != 'x_oro' && !isDen(k) && mythPlace(k));
     if (!L.length) return;
     // 会えない時間が長いほど、出やすくなる。もう会った子は少しめずらしい
     const k = L[0];

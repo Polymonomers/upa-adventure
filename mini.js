@@ -31,6 +31,8 @@ function miniNear(c, D) {
   if (!dimOf(P.pos.x)) {
     // 島の上の ちょうせん（第8章）
     hirakuNear(c, D);
+    oroNear(c, D);
+    denNear(c, D);
     for (const id in MG)
       if (MG[id].isle && !G.mini && st(id) == 1 && !S.mini[id]) {
         const p = MG[id].at();

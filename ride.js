@@ -63,6 +63,8 @@ const flyTop = () => (dimOf(P.pos.x) == 'ruin' ? 40 : dimOf(P.pos.x) && dimOf(P.
 const friends = () => Object.keys(MOUNTS).filter((k) => S.book[k]);
 function mythModel(k, s) {
   if (k == 'x_yume') return rollModel();
+  if (k == 'x_oro') return oroMount();
+  if (isDen(k)) return denMount(k);
   const f = MYTH[k][5],
     q = new T.Group(),
     mat = M_('#ffffff', {
@@ -122,6 +124,7 @@ function mountUp(k) {
   puff(V3(P.pos.x, P.pos.y + 1, P.pos.z), 40, RB, { s: 5, vy: 5, l: 1.2 });
   [784, 988, 1319].forEach((f, i) => Snd.note(f, (Snd.x?.currentTime || 0) + i * 0.09, 0.4, 0.1));
   toast(MYTH[k][0] + 'に のった！ ' + MOUNTS[k].d);
+  denHud();
   hud();
   save(1);
 }
@@ -132,6 +135,8 @@ function mountOff(quiet) {
   if (m.era) fade(0);
   if (m.d.roll) rollOff();
   P.mt = null;
+  if (m.oro) oroHud();
+  if (m.den) denOff(m);
   if (m.dig) (P.vel.y = 8), (P.ground = false), dirtPuff(P.pos, 24, 4);
   if (hole) endHole(1);
   scene.remove(m.q);
@@ -173,6 +178,8 @@ function gallop(dt, mag) {
   const m = P.mt;
   m.run = clamp((m.run || 0) + (mag > 0.1 ? (P.ground ? dt / 2.5 : 0) : -dt * 1.6), 0, 1);
   if (m.dig) return m.d.dig;
+  if (m.den && denSpeed(m)) return denSpeed(m);
+  if (m.d.oro && (P.ground ? onOroRoad() : m.wind > 0)) return 30; // こおりの道と、つむじ風
   if (overWater() && P.pos.y < 2) return m.d.w;
   if (m.d.air && !P.ground) return m.d.air;
   return m.d.top ? lerp(m.d.sp, m.d.top, m.run) : m.d.sp;

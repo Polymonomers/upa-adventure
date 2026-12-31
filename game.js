@@ -1809,7 +1809,7 @@ function stepPlayer(dt, t) {
   }
   const hx = Math.floor(nx / 8) + 200,
     hz = Math.floor(nz / 8) + 200;
-  if (!P.mt?.dig)
+  if (!P.mt?.dig && !P.mt?.d.tiny)
     for (let a = -1; a < 2; a++)
       for (let b = -1; b < 2; b++)
         for (const c of HASH.get((hx + a) * 1000 + hz + b) || []) {
@@ -1831,7 +1831,7 @@ function stepPlayer(dt, t) {
         }
   const g1 = footing(nx, nz, p.y),
     run = hyp(nx - p.x, nz - p.z);
-  if (P.ground && !P.mt?.dig && g1 - g0 > run * 1.35 + 0.02 && g1 > g0 + 0.05 && g1 - g0 > 0.12) {
+  if (P.ground && !P.mt?.dig && !P.mt?.d.climb && g1 - g0 > run * 1.35 + 0.02 && g1 > g0 + 0.05 && g1 - g0 > 0.12) {
     nx = p.x;
     nz = p.z;
     v.x *= 0.3;
@@ -2059,7 +2059,7 @@ function stepCam(dt, snap) {
                 : bs && !shoot
                   ? Math.max(11, Cam.dist)
                   : P.mt
-                    ? Math.max(RL ? 8.5 + RL.vr * 3.4 : P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
+                    ? Math.max(RL ? 8.5 + RL.vr * 3.4 : P.mt.d.cd || (P.mt.f == 'kujira' || P.mt.oro ? 12.5 : 10), Cam.dist)
                     : two
                       ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
                       : Cam.dist;
@@ -2076,7 +2076,7 @@ function stepCam(dt, snap) {
           : P.mt
             ? RL
               ? 1.4 + RL.vr * 1.2
-              : 2.3
+              : P.mt.d.cy || 2.3
             : P.ride?.bal
               ? 4.6
               : 1.35),
@@ -2221,7 +2221,7 @@ function stepLight(dt) {
       hemi.intensity = 1.25;
     }
   }
-  f.density = U.fogD.value = fd;
+  f.density = U.fogD.value = fd + (G.dfog || 0);
   sky.visible = !un && !P.ride?.aq;
   scene.background = un || P.ride?.aq ? f.color : null;
   yMood();
@@ -3028,6 +3028,8 @@ function bindKeys() {
       if (c == 'KeyP') return openPhoto();
       if (c == 'KeyR') return mountKey();
       if (c == 'KeyT' && (onUro() || G.fly7)) return toggleHold(), void (K[c] = 1);
+      if (P.mt?.d.oro && !panel && /^Digit[1-9]$/.test(c)) return c == 'Digit9' ? oroAll() : oroFire(+c[5] - 1);
+      if (P.mt?.den && !panel && /^Digit[1-4]$/.test(c)) return denBtn(+c[5] - 1);
       if (c == 'Space') In.jump = 0.14;
       if (c == 'KeyE' && near && !panel) useNear();
       if (c == 'KeyL' && !panel && $('#lub') && !$('#lub').hidden) $('#lub').click();

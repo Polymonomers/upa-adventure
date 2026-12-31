@@ -144,6 +144,8 @@ const skillName = () => {
   if (m?.d.roll) return YD ? '' : 'ゆめ\nびらき';
   if (m?.d.dig) return m.dig ? 'とびだす' : 'もぐる';
   if (m?.d.era) return canEra() ? '時わたり' : holdName();
+  if (m?.d.oro) return oroName();
+  if (m?.den) return denName();
   if (m?.d.hole) return hole ? '……' : 'ブラック\nホール';
   return '';
 };
@@ -153,6 +155,8 @@ function mountSkill(on) {
   const tap = on && !m.sk;
   m.sk = on;
   if (m.d.hole && tap) startHole();
+  if (m.d.oro && tap) oroFire(S.oro.s);
+  if (m.den && tap) denSkill();
   if (m.d.roll && tap) openDream();
   if (m.d.era && tap) canEra() ? eraShift() : toggleHold();
   if (m.d.dig) {

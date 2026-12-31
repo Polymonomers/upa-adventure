@@ -53,6 +53,8 @@ const freshMore = () => ({
   ...freshKs(),
   ...freshLu(),
   ...freshYu(),
+  ...freshOro(),
+  ...freshDen(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -155,6 +157,8 @@ function cleanMore(o, f, num, obj) {
   cleanKs(o, f, num, obj);
   cleanLu(o, f, num, obj);
   cleanYu(o, f, num, obj);
+  cleanOro(o, f, num, obj);
+  cleanDen(o, f, num, obj);
   f.sg = {
     n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
@@ -1072,6 +1076,7 @@ function ambKind() {
   if (dimOf(P.pos.x)) return P.pos.x > 0 ? 'marsh' : 'night';
   if (b == 'city' && cam.position.y < 0) return 'city';
   if (cam.position.y < 0) return 'under';
+  if (G.dsnow) return 'snow'; // モクモの 雪
   const warm = b == 'volcano' || b == 'desert' || b == 'jungle';
   if (b == 'cloud') return 'cloud';
   if (wet() && b != 'volcano') return (s == 3 && !warm) || b == 'snow' || b == 'icev' ? 'snow' : 'rain';
