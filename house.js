@@ -431,7 +431,7 @@ function drawOutside(n) {
 }
 let smokeT = 0;
 function stepHouse(dt) {
-  if (!P.room) stepMovers(U.time.value);
+  if (!indoor()) stepMovers(U.time.value); // 温室では、自分の おうちの 観覧車や 気球を かくす
   if (P.room || !homeOpen() || (smokeT -= dt) > 0) return;
   smokeT = 0.45;
   HOMES.forEach((H, n) => {

@@ -20,13 +20,13 @@ const KINDS = {
 };
 const KMAP = {};
 for (const [k, L] of Object.entries({
-  chair: 'chair sofa stool diner arm bean rock pouf bench o_chair o_throne o_lsofa sg_cube isl_3',
+  chair: 'chair sofa stool diner arm bean rock pouf bench o_chair o_throne o_lsofa sg_cube isl_3 yu_sofa',
   desk: 'table desk chabu cafe counter parasol o_table k_kota',
-  bed: 'bed canopy futon bunk hammock o_bed k_ham',
+  bed: 'bed canopy futon bunk hammock o_bed k_ham yu_bed',
   shelf: 'shelf drawer closet cabinet cube shelfw o_library',
   kit: 'stove fridge sink shelfk nabe o_kitchen o_bath o_bar',
-  lamp: 'lamp candle lantern starl floorl moon fire neon gaito toro camp o_fire o_chand pearlb ev_jack mame_lamp h7_lamp n_star n_sui k_mlamp k_suzu',
-  rug: 'o_carpet o_persia k_rug',
+  lamp: 'lamp candle lantern starl floorl moon fire neon gaito toro camp o_fire o_chand pearlb ev_jack mame_lamp h7_lamp n_star n_sui k_mlamp k_suzu yu_lamp yu_star',
+  rug: 'o_carpet o_persia k_rug yu_rug',
   green: 'plantb cactusp vase tank fishbowl bootpot ev_kingyo n_tree o_tree o_aqua o_fount isl_0',
   play: 'tv piano drum radio toybox tent o_organ o_bill o_theater o_carou k_piano k_gram k_tele k_tent',
   plush: 'teddy upad',

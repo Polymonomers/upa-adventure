@@ -612,6 +612,7 @@ MORE.rep = (b) => {
 function repCheck() {
   if (!S.make) return;
   const s = repStar();
+  if (G.realS) return void (S.ks.rp = Math.max(S.ks.rp, s)); // デバッグの写しでは、お知らせなしで そろえる
   if (s <= S.ks.rp || panel || talk.on || !outSide()) return;
   S.ks.rp++;
   const n = S.ks.rp;

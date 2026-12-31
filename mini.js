@@ -28,7 +28,16 @@ function winMini() {
   save(1);
 }
 function miniNear(c, D) {
-  if (!dimOf(P.pos.x)) return;
+  if (!dimOf(P.pos.x)) {
+    // 島の上の ちょうせん（第8章）
+    hirakuNear(c, D);
+    for (const id in MG)
+      if (MG[id].isle && !G.mini && st(id) == 1 && !S.mini[id]) {
+        const p = MG[id].at();
+        c(D(p.x, p.y, p.z) - 1.6, MG[id].label, () => startMini(id));
+      }
+    return;
+  }
   if (G.mini) return G.mini.near?.(c, D);
   // はじめる前でも、かがみは まわせる（まわすと はじまる）
   if (mir && st('u4') == 1 && !S.mini.u4)
@@ -45,7 +54,12 @@ function stepMini(dt, t) {
   for (const id in MG) MG[id].idle?.(dt, t, st(id));
   const m = G.mini;
   if (!m) return;
-  if (P.ride || P.room || !dimOf(P.pos.x) || hyp(P.pos.x - MG[m.id].at().x, P.pos.z - MG[m.id].at().z) > (MG[m.id].r || 60)) {
+  if (
+    P.ride ||
+    P.room ||
+    (!dimOf(P.pos.x) && !MG[m.id].isle) ||
+    hyp(P.pos.x - MG[m.id].at().x, P.pos.z - MG[m.id].at().z) > (MG[m.id].r || 60)
+  ) {
     m.end();
     return void toast('ちょうせんを やめたよ。いつでも もういちど できるよ');
   }

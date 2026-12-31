@@ -141,6 +141,7 @@ MOUNTS.x_gaia = {
 // ---- とくぎのボタン ---- もぐるボタンを、乗っている子に合わせて使う
 const skillName = () => {
   const m = P.mt;
+  if (m?.d.roll) return YD ? '' : 'ゆめ\nびらき';
   if (m?.d.dig) return m.dig ? 'とびだす' : 'もぐる';
   if (m?.d.era) return canEra() ? '時わたり' : holdName();
   if (m?.d.hole) return hole ? '……' : 'ブラック\nホール';
@@ -152,6 +153,7 @@ function mountSkill(on) {
   const tap = on && !m.sk;
   m.sk = on;
   if (m.d.hole && tap) startHole();
+  if (m.d.roll && tap) openDream();
   if (m.d.era && tap) canEra() ? eraShift() : toggleHold();
   if (m.d.dig) {
     if (m.dig) {

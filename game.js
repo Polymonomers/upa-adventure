@@ -297,6 +297,7 @@ class Post {
   render(scene, cam, bloom) {
     const r = this.r;
     r.setRenderTarget(this.a);
+    r.shadowMap.autoUpdate = shadowDue();
     r.render(scene, cam);
     r.shadowMap.autoUpdate = false;
     const b = this.b,
@@ -326,11 +327,11 @@ class Post {
     r.shadowMap.autoUpdate = true;
   }
 }
-// 画質。pr: 画素の細かさ、sh: 影の細かさ、gr: 草の数、far: 木を描く距離、ms: ふちのなめらかさ
+// 画質。hz: 1秒に描く回数、pr: 画素の細かさ、sh: 影の細かさ、gr: 草の数、far: 木を描く距離、ms: ふちのなめらかさ
 const QL = {
-  high: { pr: 1.75, sh: 2048, gr: 26000, far: 1, bloom: 1, ms: 4 },
-  mid: { pr: MOBILE ? 1.5 : 1.15, sh: 1024, gr: 14000, far: 0.75, bloom: 1, ms: MOBILE ? 2 : 4 },
-  low: { pr: MOBILE ? 1 : 0.75, sh: 0, gr: 5000, far: 0.5, bloom: 0, ms: MOBILE ? 2 : 4 },
+  high: { hz: 60, pr: 1.75, sh: 2048, gr: 26000, far: 1, bloom: 1, ms: 4 },
+  mid: { hz: 45, pr: MOBILE ? 1.5 : 1.15, sh: 1024, gr: 14000, far: 0.75, bloom: 1, ms: MOBILE ? 2 : 4 },
+  low: { hz: 30, pr: MOBILE ? 1 : 0.75, sh: 0, gr: 5000, far: 0.5, bloom: 0, ms: MOBILE ? 2 : 4 },
 };
 let ql = QL.high,
   qName = 'high',
@@ -351,8 +352,8 @@ function setQuality(n) {
     post.a.samples = ms;
     post.a.dispose();
   }
-  grass[0].geometry.instanceCount = ql.gr;
-  grass[1].geometry.instanceCount = (ql.gr / 7) | 0;
+  grassN(grass[0], ql.gr);
+  grassN(grass[1], (ql.gr / 7) | 0);
   resize();
 }
 function resize() {
@@ -1460,6 +1461,8 @@ function talkTo(k) {
     });
   const rd = ids.find((i) => who(Qs[i]) == k && ready(i));
   if (rd) return say(d.n, Qs[rd].b, () => reward(rd));
+  if (yuSleep(k)) return say(d.n, yuSleep(k)[2]);
+  if (k == 'yumeru' && end8()) return yumeTalk();
   if (k == 'ulu7' && end7()) return uluTalk();
   if (d.gate && ruinOn() && !ids.some((i) => Qs[i].npc == k && canTake(i))) return gateTalk(k);
   const ac = ids.find((i) => Qs[i].npc == k && st(i) == 1);
@@ -1746,7 +1749,7 @@ function stepPlayer(dt, t) {
       Snd.play('dbl');
       puff(p, 14, P.mt?.d.n ? ['#ffb14a', '#ff6a5a', '#fff0b8'] : ['#8be8ff', '#fff'], { s: 2.4, vy: 0.5, y: 0.2 });
     }
-    v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * (bio == 'moon' ? 0.36 : zeroG() ? 0.11 : 1) * dt;
+    v.y -= (v.y > 0 && !hold ? 34 : 25) * (fxOn('star') ? 0.62 : 1) * (bio == 'moon' ? 0.36 : zeroG() ? 0.11 : 1) * yGrav() * dt;
     if (S.abil.glide && !P.mt && hold && v.y < 0 && !P.ground && P.air > 0.2) {
       P.glide = true;
       v.y = Math.max(v.y, fxOn('glide') ? -1 : -1.7);
@@ -1800,7 +1803,7 @@ function stepPlayer(dt, t) {
           const dx = nx - c.x,
             dz = nz - c.z,
             d = hyp(dx, dz),
-            R = c.r + 0.38;
+            R = c.r + (RL ? Math.min(1.5, RL.vr * 0.75) : 0.38);
           if (
             d < R &&
             p.y < c.top &&
@@ -1944,7 +1947,7 @@ function stepNpcs(dt, t) {
       n.mk.visible = false;
       continue;
     }
-    const w = d < 9 ? Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z) : n.yaw;
+    const w = d < 9 && !yuSleep(k) ? Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z) : n.yaw;
     g.rotation.y += (((w - g.rotation.y + Math.PI * 3) % TAU) - Math.PI) * Math.min(1, dt * 5);
     n.hop = Math.max(0, (n.hop || 0) - dt * 1.6);
     g.children[0].position.y = Math.abs(Math.sin(n.hop * 9)) * 0.35 * (n.hop > 0 ? 1 : 0);
@@ -1952,9 +1955,12 @@ function stepNpcs(dt, t) {
     g.children[0].scale.set(1 - b, 1 + b, 1 - b);
     g.children[0].rotation.z = Math.sin(t * 1.1 + n.o) * 0.035;
     const rd = Object.keys(Qs).some((i) => (who(Qs[i]) == k && ready(i)) || (Qs[i].deliver == k && st(i) == 1 && !count(i))),
-      nw = Object.keys(Qs).some((i) => Qs[i].npc == k && canTake(i));
-    n.mk.visible = rd || nw;
-    n.mk.material = rd ? MK.q : MK.n;
+      nw = Object.keys(Qs).some((i) => Qs[i].npc == k && canTake(i)),
+      zz = yuSleep(k);
+    if (zz) (g.children[0].rotation.z = 0.24 + Math.sin(t * 1.2) * 0.04), (g.children[0].rotation.x = 0.1);
+    else g.children[0].rotation.x = 0;
+    n.mk.visible = (rd || nw || !!zz) && !G.yuEat;
+    n.mk.material = rd ? MK.q : nw && !zz ? MK.n : zz ? MK.z : MK.n;
     n.mk.position.set(
       g.position.x,
       g.position.y + 2.75 * (NPCS[k].look.sc > 1.5 ? 1.5 : 1) + Math.sin(t * 3) * 0.1,
@@ -2039,7 +2045,7 @@ function stepCam(dt, snap) {
                 : bs && !shoot
                   ? Math.max(11, Cam.dist)
                   : P.mt
-                    ? Math.max(P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
+                    ? Math.max(RL ? 8.5 + RL.vr * 3.4 : P.mt.f == 'kujira' ? 12.5 : 10, Cam.dist)
                     : two
                       ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
                       : Cam.dist;
@@ -2048,7 +2054,7 @@ function stepCam(dt, snap) {
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
   _v.set(
     p.x,
-    p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? 2.3 : P.ride?.bal ? 4.6 : 1.35),
+    p.y + (sh || !G.playing ? 0.85 : P.fish?.st == 'land' ? 0.95 + P.fish.h * 0.5 : P.mt ? (RL ? 1.4 + RL.vr * 1.2 : 2.3) : P.ride?.bal ? 4.6 : 1.35),
     p.z,
   );
   const hv = showHouse();
@@ -2193,6 +2199,7 @@ function stepLight(dt) {
   f.density = U.fogD.value = fd;
   sky.visible = !un && !P.ride?.aq;
   scene.background = un || P.ride?.aq ? f.color : null;
+  yMood();
   U.rainbow.value = lerp(U.rainbow.value, st('stones') == 2 ? 1 : 0, 0.02);
   const L = _v.copy(U.sunDir.value);
   if (y < -0.1) L.negate();
@@ -2452,7 +2459,7 @@ function drawPanel() {
     };
   } else {
     const o = (k, n) => `<button data-q="${k}" aria-pressed="${S.set.q == k}">${n}</button>`;
-    b.innerHTML = `<h2>せってい</h2><div class="row"><label for="vol">おとの大きさ</label><input id="vol" type="range" min="0" max="1" step=".05" value="${S.set.vol}"></div><div class="row"><label for="bgmv">音楽の大きさ</label><input id="bgmv" type="range" min="0" max="1" step=".05" value="${S.set.bgm}"></div><div class="row"><label for="sens">カメラの速さ</label><input id="sens" type="range" min=".4" max="2" step=".1" value="${S.set.sens}"></div><p>グラフィック</p><div class="slots">${o('auto', 'おまかせ') + o('high', 'きれい') + o('mid', 'ふつう') + o('low', 'かるい')}</div><h2>そうさ</h2><div class="keys">${(touch
+    b.innerHTML = `<h2>せってい</h2><div class="row"><label for="vol">おとの大きさ</label><input id="vol" type="range" min="0" max="1" step=".05" value="${S.set.vol}"></div><div class="row"><label for="bgmv">音楽の大きさ</label><input id="bgmv" type="range" min="0" max="1" step=".05" value="${S.set.bgm}"></div><div class="row"><label for="sens">カメラの速さ</label><input id="sens" type="range" min=".4" max="2" step=".1" value="${S.set.sens}"></div><p>グラフィック</p><div class="slots">${o('auto', 'おまかせ') + o('high', 'きれい（60回）') + o('mid', 'ふつう（45回）') + o('low', 'かるい（30回）')}</div><p>数字は、1秒に 絵を えがく回数です。少ないほど、電池が 長もちします。おまかせは「きれい」から はじめて、重いときは 下げ、軽くなったら 上げます（いまは「${{ high: 'きれい', mid: 'ふつう', low: 'かるい' }[qName]}」）。</p><h2>そうさ</h2><div class="keys">${(touch
       ? [
           ['左がわ', 'さわった所がスティックになって移動'],
           ['右がわ', 'なぞってカメラをまわす'],
@@ -2605,8 +2612,8 @@ function warp(i) {
   toast(w.n);
 }
 function autoQ() {
-  setQuality(S.set.q == 'auto' ? (MOBILE ? 'mid' : 'high') : S.set.q);
-  Object.assign(perf, { n: 0, t: 0, skip: 1.5, from: null, cap: false });
+  setQuality(S.set.q == 'auto' ? 'high' : S.set.q);
+  perfNew();
 }
 // アイテムの見本を1つずつ描く
 let thumbQ = [];
@@ -2971,7 +2978,7 @@ function bindKeys() {
         if (c == 'Escape' || c == 'KeyP') closePhoto();
         return;
       }
-      if (ag) return void (K[c] = 1);
+      if (ag || Yume.on) return void (K[c] = 1);
       if (tidy && !placing && ['Escape', 'Delete', 'Backspace', 'KeyX', 'KeyZ', 'KeyC', 'KeyR'].includes(c)) {
         e.preventDefault();
         ({ Escape: endTidy, Delete: putAway, Backspace: putAway, KeyX: putAway, KeyZ: undoTidy, KeyC: tintFurn, KeyR: moveFurn })[
@@ -3234,35 +3241,51 @@ function light() {
 }
 
 // ---- ループ ----
-const perf = { n: 0, t: 0, skip: 1.5, from: null, fps: 0, cap: false },
-  ORDER = ['high', 'mid', 'low'];
-// 4秒ごとの速さを見て画質を下げる。省電力モードのiPadのように30コマで頭打ちの端末では、
-// 下げても速くならないので、1段ためしてもとにもどす
-function judge(raw) {
+const perf = {},
+  ORDER = ['high', 'mid', 'low'],
+  perfNew = () => Object.assign(perf, { n: 0, t: 0, skip: 1.5, from: null, fps: 0, cap: false, up: null, ok: 0, wait: 30 });
+perfNew();
+// おまかせ: 4秒ごとの速さを見て、画質を下げたり 上げたりする。
+// ・重いとき: 1段下げる。省電力モードのiPadのように 30コマで頭打ちの端末では、下げても速くならないので もとにもどす
+// ・軽いとき: しばらく安定していたら、回数の上限を 60 にして よゆうを たしかめ（probe）、1段上げて ためす（try）。
+//   だめなら もどして、つぎに ためすまでの時間を のばす
+function judge(raw, goal) {
   if (perf.skip > 0) return void (perf.skip -= raw);
   perf.n++;
   perf.t += raw;
   if (perf.t < 4) return;
   const fps = perf.n / perf.t,
-    from = perf.from,
-    lower = ORDER[ORDER.indexOf(qName) + 1],
+    { from, up } = perf,
+    at = ORDER.indexOf(qName),
+    lower = ORDER[at + 1],
+    upper = ORDER[at - 1],
     change = (n) => {
       setQuality(n);
       perf.skip = 1.5;
-    };
+    },
+    later = () => ((perf.wait = Math.min(480, perf.wait * 2)), (perf.ok = 0));
   perf.n = perf.t = 0;
-  perf.from = null;
-  if (from && fps < perf.fps * 1.15 && perf.fps > 26) {
-    perf.cap = true;
-    change(from);
-  } else if (lower && (fps < 26 || (fps < 40 && !perf.cap))) {
+  perf.from = perf.up = null;
+  if (from) {
+    if (fps < perf.fps * 1.15 && perf.fps > 26) (perf.cap = true), change(from);
+    else if (lower && fps < 26) (perf.from = qName), (perf.fps = fps), change(lower);
+    perf.ok = 0;
+  } else if (up == 'probe') {
+    if (fps > 55) (perf.up = 'try'), change(upper);
+    else later();
+  } else if (up == 'try' && fps < goal * 0.85) later(), change(lower);
+  else if (up == 'try') (perf.wait = 30), (perf.ok = 0);
+  else if (lower && (fps < 26 || (fps < goal * 0.65 && !perf.cap))) {
     perf.from = qName;
     perf.fps = fps;
+    perf.ok = 0;
     change(lower);
+  } else if (upper) {
+    perf.ok = fps > goal * 0.95 ? perf.ok + 4 : 0;
+    if (perf.ok >= perf.wait) (perf.up = 'probe'), (perf.skip = 0.5);
   }
 }
 let last = 0,
-  restT = 0,
   tick = 0,
   sv = 0;
 // 「しらべる」を おす。すばやく 2回おしても、おなじことが 2回おきないように
@@ -3273,6 +3296,7 @@ function useNear() {
 }
 function step(dt, draw = true) {
   if (ag) return stepAsobi(dt); // ミニゲームのあいだ、世界は止めておく
+  if (Yume.on) return stepYume(dt, draw);
   const fz = frozen();
   G.dt = dt;
   if (!fz) U.time.value += dt;
@@ -3336,26 +3360,26 @@ function step(dt, draw = true) {
     save();
   }
   if (draw) {
-    post.render(scene, cam, ql.bloom);
+    renderWorld();
   }
 }
+let nextT = 0,
+  drawN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (G.manual) return;
-  const raw = (now - last) / 1000;
-  last = now;
   if (resized) {
     resized = false;
-    if (canvas.clientWidth != VW || canvas.clientHeight != VH) resize();
+    if (canvas.clientWidth != VW || canvas.clientHeight != VH) resize(), (drawN = 0);
   }
-  const dt = clamp(raw, 0.001, 0.05);
-  // ほかの画面を さわっているあいだは、描く回数をへらして パソコンを休ませる
-  const rest = !MOBILE && !document.hasFocus();
-  restT = rest ? restT + raw : 9;
-  const draw = restT > 0.06;
-  if (draw) restT = 0;
-  step(dt, draw);
-  if (S.set.q == 'auto' && G.playing && !panel && !rest && raw < 0.5) judge(raw);
+  if (now < nextT - 4) return; // つぎの コマまで 休む
+  const w = pace(now),
+    raw = (now - last) / 1000;
+  nextT = Math.max(nextT + 1000 / w.f, now);
+  last = now;
+  step(clamp(raw, 0.001, 0.05), drawN <= 0);
+  drawN = drawN <= 0 ? w.d - 1 : Math.min(drawN - 1, w.d - 1);
+  if (S.set.q == 'auto' && w.ok && raw < 0.5) judge(raw, w.f);
 }
 G.applySave = () => {
   for (const id in live) {
@@ -3446,6 +3470,7 @@ async function boot() {
   } catch (e) {}
   MK.n = markTex('!', '#ff6f91');
   MK.q = markTex('？', '#f0a020');
+  MK.z = markTex('Z', '#8a78d8');
   buildRes();
   for (const k in NPCS) {
     const n = NPCS[k],

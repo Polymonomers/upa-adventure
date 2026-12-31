@@ -47,6 +47,11 @@ function stepPads(dt) {
       Cam.yaw -= ax(2) * dt * 2.4;
       Cam.pitch = clamp(Cam.pitch + ax(3) * dt * 1.6, -0.55, 1.3);
     }
+    if (Yume.on && !panel && !talk.on) {
+      if (hit(0) || hit(1)) Yume.jump(i);
+      q.b = b;
+      continue;
+    }
     if (hit(0) || hit(1)) {
       if (!G.playing) $('#start').click();
       else if (!$('#get').hidden) $('#get .btn').click();

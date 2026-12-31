@@ -508,6 +508,56 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 #asobi { position: fixed; inset: 0; z-index: 9; background: #0b4f5c; touch-action: none; }
 #asc { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 #asq { position: absolute; right: calc(14px + var(--sr)); top: calc(12px + var(--st)); min-height: 44px; padding: 0 18px; border-radius: 22px; background: #fffdf6dd; color: var(--deep); font-weight: 900; }
+/* ゆめびらき */
+#yb { position: absolute; left: 50%; top: calc(12px + var(--st)); transform: translateX(-50%); width: min(330px, 44vw); text-align: center; pointer-events: none; }
+#yb[hidden] { display: none; }
+#ybm { display: flex; height: 15px; border-radius: 9px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 3px 0 #0b4f5c33; }
+#ybm i { display: block; transition: flex .3s; }
+#ybt { margin: 7px auto 0; width: max-content; max-width: 100%; font-size: 14px; font-weight: 700; line-height: 1.4; background: #5a3f7ad9; color: #fff; border-radius: 14px; padding: 4px 13px; }
+#ybn { display: block; min-height: 22px; margin-top: 4px; font-size: 16px; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #6a4fb0; paint-order: stroke fill; }
+#ybl { display: block; height: 9px; border-radius: 6px; background: #0004; overflow: hidden; }
+#ybl[hidden] { display: none; }
+#ybl i { display: block; height: 100%; background: #ffd84a; }
+#ybz { pointer-events: auto; min-height: 44px; padding: 0 16px; margin-bottom: 6px; border-radius: 22px; background: #fffdf6dd; color: #54389a; font-weight: 900; font-size: 14px; }
+#yby { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); font-family: "Mochiy Pop One", sans-serif; font-size: clamp(28px, 6vw, 54px); color: #fff; -webkit-text-stroke: 9px #6a4fb0; paint-order: stroke fill; white-space: nowrap; opacity: 0; pointer-events: none; }
+#yby.pop { animation: ysay 1.5s ease-out; }
+@media (max-width: 900px) { #yb { width: 220px; } }
+@media (max-width: 600px) { #yb { left: 14px; transform: none; top: calc(150px + var(--st)); width: 48vw; text-align: left; } #ybt { font-size: 12px; margin-left: 0; } #ybz { font-size: 12px; padding: 0 12px; } }
+/* ゆめの ころころ */
+body.yume #hud, body.yume #toast, body.yume .dbgb { visibility: hidden !important; }
+body.yume #hud * { visibility: hidden !important; }
+#yume { position: fixed; inset: 0; z-index: 8; touch-action: none; user-select: none; -webkit-user-select: none; }
+#y-pd { position: absolute; inset: 0; touch-action: none; }
+#y-hud { position: absolute; inset: 0; pointer-events: none; padding: calc(14px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + env(safe-area-inset-left)); }
+#y-sz { display: inline-block; padding: 9px 18px 11px; min-width: 180px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 #0b4f5c33; }
+#y-sz small { font-weight: 700; font-size: 13px; }
+#y-sz b { display: block; font-size: 28px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#y-nx { margin-top: 8px; font-size: 14px; font-weight: 700; background: #5a3f7acc; color: #fff; border-radius: 14px; padding: 5px 13px; width: max-content; max-width: 62vw; }
+#y-nm { margin-top: 7px; font-size: 16px; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #6a4fb0; paint-order: stroke fill; min-height: 24px; padding-left: 6px; max-width: 74vw; }
+#y-sh { position: absolute; top: calc(14px + var(--st)); right: calc(112px + var(--sr)); padding: 13px 14px; display: flex; gap: 5px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 #0b4f5c33; }
+#y-sh i { width: 17px; height: 14px; border-radius: 9px; background: #e6d9ea; }
+#y-sh i.on { background: #7a5cc8; box-shadow: inset 0 -4px 0 #f08aa8; }
+#y-hm { position: absolute; top: calc(12px + var(--st)); right: calc(14px + var(--sr)); min-height: 44px; padding: 0 18px; border-radius: 22px; background: #fffdf6dd; color: var(--deep); font-weight: 900; pointer-events: auto; }
+#y-say { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); font-family: "Mochiy Pop One", sans-serif; font-size: clamp(30px, 6.4vw, 58px); color: #fff; -webkit-text-stroke: 9px #6a4fb0; paint-order: stroke fill; white-space: nowrap; opacity: 0; }
+#y-say.pop { animation: ysay 1.5s ease-out; }
+@keyframes ysay { 0% { opacity: 0; transform: translateX(-50%) scale(.5); } 15% { opacity: 1; transform: translateX(-50%) scale(1.12); } 25%, 75% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) translateY(-26px); } }
+#y-st, #y-s2 { position: absolute; width: 124px; height: 124px; border-radius: 50%; background: #6a4fb055; border: 3px solid #fffc; left: calc(26px + env(safe-area-inset-left)); bottom: calc(26px + var(--sb)); }
+#y-s2 { left: auto; right: calc(170px + var(--sr)); background: #2f9a8a55; }
+#y-st i, #y-s2 i { position: absolute; left: 35px; top: 35px; width: 48px; height: 48px; border-radius: 50%; background: #fff; }
+.yb { position: absolute; pointer-events: auto; border-radius: 50%; color: #fff; font-weight: 900; box-shadow: 0 5px 0 #0003; touch-action: none; }
+#y-bj { width: 104px; height: 104px; right: calc(26px + var(--sr)); bottom: calc(28px + var(--sb)); background: #ee6f95; font-size: 18px; }
+#y-bd { width: 78px; height: 78px; right: calc(142px + var(--sr)); bottom: calc(24px + var(--sb)); background: #6a4fb0; font-size: 15px; }
+#y-b2 { width: 96px; height: 96px; right: calc(26px + var(--sr)); bottom: calc(28px + var(--sb)); background: #2f9a8a; font-size: 17px; }
+#yume.two #y-bj { right: auto; left: calc(170px + env(safe-area-inset-left)); width: 96px; height: 96px; }
+#yume.two #y-bd { right: auto; left: calc(180px + env(safe-area-inset-left)); bottom: calc(136px + var(--sb)); width: 70px; height: 70px; }
+#y-rs { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: #3a2a6055; }
+#y-rs[hidden] { display: none; }
+#y-rs > div { background: var(--paper); border-radius: 26px; padding: 24px 28px; text-align: center; max-width: 480px; }
+#y-rs h1 { color: #6a4fb0; font-size: 38px; }
+#y-rs b { display: block; font-size: 34px; }
+#y-rs .btn { margin: 6px 4px 0; }
+#y-ag, #y-kp { background: #6a4fb0; }
+@media (max-width: 480px) { #y-sh i { width: 10px; height: 10px; } #y-sh { gap: 3px; padding: 15px 9px; right: calc(98px + var(--sr)); } #y-sz { min-width: 0; padding: 8px 12px; } #y-sz small { font-size: 11px; } #y-sz b { font-size: 20px; } #yume.two #y-bj, #yume.two #y-bd { left: 26px; bottom: calc(166px + var(--sb)); } #yume.two #y-bd { bottom: calc(272px + var(--sb)); } #y-s2 { right: 26px; } #y-b2 { bottom: calc(166px + var(--sb)); } }
 /* すいぞくかん */
 #aqh { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #aqn { position: absolute; left: 50%; top: calc(20px + var(--st)); transform: translateX(-50%); text-align: center; color: #fff; font-weight: 900; font-size: 26px; -webkit-text-stroke: 5px var(--deep); paint-order: stroke fill; white-space: nowrap; }
@@ -555,8 +605,10 @@ body.ride7 #menu { display: none !important; }
 #lub[hidden], #hud.busy #lub, #hud.bal #lub, .duo.touch #lub { display: none !important; }
 .touch #lub { left: auto; right: calc(16px + var(--sr)); bottom: calc(268px + var(--sb)); transform: none; min-height: 46px; }
 .touch #lub kbd { display: none; }
-@media (min-width: 700px) and (min-height: 700px) { .touch #lub { right: calc(32px + var(--sr)); bottom: calc(338px + var(--sb)); } }
-@media (max-height: 500px) { .touch #lub { bottom: calc(92px + var(--sb)); right: calc(212px + var(--sr)); } }
+/* 横に広い画面では、右上の メニューに かさならないよう、ジャンプの 左へ */
+@media (min-width: 700px) { .touch #lub { right: calc(290px + var(--sr)); bottom: calc(96px + var(--sb)); } }
+@media (max-height: 500px) { .touch #lub { bottom: calc(92px + var(--sb)); right: calc(290px + var(--sr)); } }
+@media (min-width: 700px) and (min-height: 501px) and (max-height: 699px) { .touch #prompt { right: calc(290px + var(--sr)); bottom: calc(24px + var(--sb)); } }
 .q.lu { display: flex; gap: 12px; align-items: center; }
 .q.lu.done { display: block; }
 .q.lu > canvas { width: 76px; height: 76px; flex: none; }

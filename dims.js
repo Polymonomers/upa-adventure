@@ -1293,4 +1293,6 @@ function stepDims(dt, t) {
   stepRitou(dt, t);
   stepLure(dt, t);
   stepOya(dt);
+  stepYumeru(dt, t);
+  stepDream(dt, t);
 }

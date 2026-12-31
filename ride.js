@@ -62,6 +62,7 @@ const CEIL = 250; // 飛べる高さ
 const flyTop = () => (dimOf(P.pos.x) == 'ruin' ? 40 : dimOf(P.pos.x) && dimOf(P.pos.x) != 'old' ? 90 : P.mt?.d.n ? 420 : CEIL);
 const friends = () => Object.keys(MOUNTS).filter((k) => S.book[k]);
 function mythModel(k, s) {
+  if (k == 'x_yume') return rollModel();
   const f = MYTH[k][5],
     q = new T.Group(),
     mat = M_('#ffffff', {
@@ -97,13 +98,15 @@ function mountUp(k) {
     ? 'おうちの中では 乗れないよ'
     : P.swim && P.pos.y < -1.3 && !MOUNTS[k].deep
       ? '水の中には 来られないみたい。水面で よんでみよう'
-      : bs
-        ? 'ぬしのそばは こわいみたい'
-        : ta || race
-          ? 'タイムアタックやレースは、自分の足で！'
-          : P.fish || P.ride || placing || tidy || shoot || talk.on
-            ? 'いまは 乗れないよ'
-            : '';
+      : MOUNTS[k].roll && dimOf(P.pos.x)
+        ? 'ユメルが ころがれるのは、いまの 島の上だけみたい'
+        : bs
+          ? 'ぬしのそばは こわいみたい'
+          : ta || race
+            ? 'タイムアタックやレースは、自分の足で！'
+            : P.fish || P.ride || placing || tidy || shoot || talk.on
+              ? 'いまは 乗れないよ'
+              : '';
   if (no) return toast(no);
   mountOff(1);
   if (panel) closePanel();
@@ -127,6 +130,7 @@ function mountOff(quiet) {
   if (!m) return;
   S.past.hold = 0; // おりたら、時は うごきだす
   if (m.era) fade(0);
+  if (m.d.roll) rollOff();
   P.mt = null;
   if (m.dig) (P.vel.y = 8), (P.ground = false), dirtPuff(P.pos, 24, 4);
   if (hole) endHole(1);
@@ -178,6 +182,7 @@ function stepMount(dt, t) {
   const m = P.mt;
   if (!m) return;
   if (P.room || P.ride || P.fish || bs || ta || race || dressing()) return mountOff();
+  if (m.d.roll) return stepRoll(m, dt, t);
   const p = P.pos,
     v = hyp(P.vel.x, P.vel.z),
     air = !P.ground,
@@ -291,4 +296,9 @@ function seat(o, k = 0) {
     s = z - k * 0.75;
   o.position.set(q.x + Math.sin(P.yaw) * s, q.y + y + k * 0.05, q.z + Math.cos(P.yaw) * s);
   o.rotation.y = P.yaw;
+  if (m.d.roll && P2.on) {
+    // 毛玉の上では、ならんで すわる
+    const w = k ? 0.55 : -0.55;
+    o.position.set(q.x + Math.cos(P.yaw) * w, q.y + y - 0.12, q.z - Math.sin(P.yaw) * w);
+  }
 }

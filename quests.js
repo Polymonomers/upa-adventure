@@ -349,6 +349,12 @@ const WAYS = [
   ['しろがね山頂', 70, -318],
 ];
 function objModel(k) {
+  if (k == 'yuwata') {
+    const g = new T.Group(),
+      X = Moko();
+    g.add(new T.Mesh(X.cloud({ n: 6, R: 0.42, amp: 0.2, seg: 20 }), X.matF));
+    return g;
+  }
   const P = {
     petal: () =>
       [0, 1, 2, 3, 4].map((i) =>

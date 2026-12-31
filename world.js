@@ -407,6 +407,7 @@ const U = {
   data: { value: null },
   off: { value: new T.Vector2() }, // むかしの島にいるときの ずれ
   colMap: { value: null },
+  yd: { value: V3() }, // ひらいている 夢の [x, z, 半径]
 };
 const GLSL_NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -428,6 +429,7 @@ const bindU = (s) => {
   s.uniforms.uCol = U.colMap;
   s.uniforms.uGlow = U.glow;
   s.uniforms.uOff = U.off;
+  s.uniforms.uYd = U.yd;
 };
 const SOFT_NORMAL = `float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;`;
 
@@ -482,13 +484,34 @@ function makeTerrain(scene) {
   const g = new T.Group(),
     Q = 50,
     S = N / Q;
+  // 地面の 三角形: こまかい・半分・5分の1。遠い区画ほど あらくする
+  const edgeV = (e, i, n) => [i, (n - 1) * n + i, i * n, i * n + n - 1][e],
+    lodIx = [1, 2, 5].map((s) => {
+      const n = Q + 1,
+        ix = [];
+      for (let j = 0; j < Q; j += s)
+        for (let i = 0; i < Q; i += s) {
+          const v = j * n + i;
+          ix.push(v, v + n * s, v + s, v + s, v + n * s, v + n * s + s);
+        }
+      for (let e = 0; e < 4; e++)
+        for (let i = 0; i < Q; i += s) {
+          const a = edgeV(e, i, n),
+            b = edgeV(e, i + s, n),
+            a2 = n * n + e * n + i,
+            b2 = a2 + s;
+          e == 1 || e == 2 ? ix.push(a, a2, b, b, a2, b2) : ix.push(a, b, a2, b, b2, a2);
+        }
+      return new T.Uint16BufferAttribute(ix, 1);
+    });
   for (let b = 0; b < S; b++)
     for (let a = 0; a < S; a++) {
+      // さいごの 4辺ぶんは、あらい地面との すきまを ふさぐ すそ
       const n = Q + 1,
-        p = new Float32Array(n * n * 3),
-        q = new Float32Array(n * n * 3),
-        c = new Float32Array(n * n * 3),
-        ix = [];
+        nv = n * n + 4 * n,
+        p = new Float32Array(nv * 3),
+        q = new Float32Array(nv * 3),
+        c = new Float32Array(nv * 3);
       for (let j = 0; j < n; j++)
         for (let i = 0; i < n; i++) {
           const I = a * Q + i,
@@ -502,20 +525,30 @@ function makeTerrain(scene) {
             q[o + e] = nor[k * 3 + e];
             c[o + e] = COL[k * 3 + e];
           }
-          if (i < Q && j < Q) {
-            const v = j * n + i;
-            ix.push(v, v + n, v + 1, v + 1, v + n, v + n + 1);
-          }
+        }
+      for (let e = 0; e < 4; e++)
+        for (let i = 0; i < n; i++) {
+          const v = edgeV(e, i, n) * 3,
+            o = (n * n + e * n + i) * 3;
+          for (const A of [p, q, c]) for (let z = 0; z < 3; z++) A[o + z] = A[v + z];
+          p[o + 1] -= 3;
         }
       const G = new T.BufferGeometry();
       G.setAttribute('position', new T.BufferAttribute(p, 3));
       G.setAttribute('normal', new T.BufferAttribute(q, 3));
       G.setAttribute('color', new T.BufferAttribute(c, 3));
-      G.setIndex(ix);
+      G.setIndex(lodIx[0]);
+      const lod = [G];
+      for (const k of [1, 2]) {
+        const g2 = new T.BufferGeometry();
+        for (const s in G.attributes) g2.setAttribute(s, G.attributes[s]);
+        g2.setIndex(lodIx[k]);
+        lod.push(g2);
+      }
       const me = new T.Mesh(G, mat);
       me.receiveShadow = true;
       me.matrixAutoUpdate = false;
-      me.userData = { x: (a + 0.5) * Q * CELL - HALF, z: (b + 0.5) * Q * CELL - HALF };
+      me.userData = { x: (a + 0.5) * Q * CELL - HALF, z: (b + 0.5) * Q * CELL - HALF, lod };
       g.add(me);
     }
   scene.add(g);
@@ -620,12 +653,12 @@ function makeGrass(scene, count, R) {
     mat.onBeforeCompile = (s) => {
       bindU(s);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 inst;varying vec3 vC;' + GLSL_DATA + GLSL_SEASON)
+        .replace('#include <common>', '#include <common>\nattribute vec4 inst;uniform vec3 uYd;varying vec3 vC;' + GLSL_DATA + GLSL_SEASON)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);')
         .replace(
           '#include <begin_vertex>',
           `vec2 o=mod(inst.xy-uHero.xz,${2 * R}.)-${R}.;vec2 wp=uHero.xz+o;vec4 dd=dataAt(wp);float keep=${flower ? 'step(inst.z*.9+.08,dd.b*(1.-uSeason.z*.9))' : 'smoothstep(.25,.75,dd.g-inst.z*.3)'};
-        float dist=length(o);float sc=keep*smoothstep(${R}.,${(R * 0.72) | 0}.,dist)*(${flower ? '.75+inst.w*.6' : '.65+inst.w*.8'});float an=inst.w*47.;vec3 p=position;p.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*p.xz;p*=sc;
+        if(uYd.z>.1)keep*=smoothstep(uYd.z-1.5,uYd.z+1.,length(wp-uYd.xy));float dist=length(o);float sc=keep*smoothstep(${R}.,${(R * 0.72) | 0}.,dist)*(${flower ? '.75+inst.w*.6' : '.65+inst.w*.8'});float an=inst.w*47.;vec3 p=position;p.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*p.xz;p*=sc;
         float hy=p.y;float w=sin(uTime*1.7+wp.x*.22+wp.y*.17)*.5+sin(uTime*3.1+wp.x*.7)*.2;p.xz+=vec2(.45,.25)*w*hy*hy${flower ? '*.6' : ''};
         vec2 away=o/max(dist,.01);float push=smoothstep(1.3,.2,dist)*step(abs(uHero.y-hAt(wp)),1.5);p.xz+=away*push*hy*1.1;p.y*=1.-push*.6;
         vec3 transformed=vec3(wp.x+p.x,hAt(wp)+p.y-.03+(sc<.02?-5.:0.),wp.y+p.z);vec3 base=pow(texture2D(uCol,((wp-uOff+${HALF}.)/${CELL}+.5)/${M}.).rgb,vec3(2.));if(wp.x-uOff.x<450.||wp.y>-330.)base=seasonal(base,1.);
@@ -696,13 +729,34 @@ function makeGrass(scene, count, R) {
     F.push(0, 0.47, 0, Math.cos(a) * 0.04, 0.445, Math.sin(a) * 0.04, Math.cos(b) * 0.04, 0.445, Math.sin(b) * 0.04);
     FC.push(1.2, 0.8, 0.3, 1.2, 0.8, 0.3, 1.2, 0.8, 0.3);
   }
-  const ms = [new T.Mesh(inst(tri(P), count, 5), mk(0, false)), new T.Mesh(inst(tri(F, FC), (count / 7) | 0, 9), mk(0, true))];
-  for (const m of ms) {
-    m.frustumCulled = false;
-    m.receiveShadow = true;
-    scene.add(m);
-  }
-  return ms;
+  // 区画ごとに 分けて、カメラに うつる分だけ 描く（karui.js の cullGrass）
+  const cells = (geo, mat, n, q) => {
+    const G = new T.Group(),
+      a = geo.attributes.inst.array,
+      w = (R * 2) / q,
+      L = range(q * q).map(() => []);
+    for (let i = 0; i < n; i++) L[Math.min(q - 1, (a[i * 4] / w) | 0) + q * Math.min(q - 1, (a[i * 4 + 1] / w) | 0)].push(i);
+    L.forEach((l, i) => {
+      const g = new T.InstancedBufferGeometry(),
+        b = new Float32Array(l.length * 4);
+      for (const k in geo.attributes) if (k != 'inst') g.setAttribute(k, geo.attributes[k]);
+      l.forEach((e, j) => b.set(a.subarray(e * 4, e * 4 + 4), j * 4));
+      g.setAttribute('inst', new T.InstancedBufferAttribute(b, 4));
+      g.instanceCount = l.length;
+      const m = new T.Mesh(g, mat);
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.userData = { x: ((i % q) + 0.5) * w, z: (((i / q) | 0) + 0.5) * w, n: l.length };
+      G.add(m);
+    });
+    G.userData = { R, w, n };
+    scene.add(G);
+    return G;
+  };
+  return [
+    cells(inst(tri(P), count, 5), mk(0, false), count, 6),
+    cells(inst(tri(F, FC), (count / 7) | 0, 9), mk(0, true), (count / 7) | 0, 3),
+  ];
 }
 
 // ---- 部品を1つのジオメトリにまとめる ----
@@ -1255,7 +1309,7 @@ function plant(scene) {
     im.receiveShadow = true;
     im.computeBoundingSphere();
     scene.add(im);
-    sectors.push({ im, full: g.g, lite: g.lite, x: (+a + 0.5) * SEC - HALF, z: (+b + 0.5) * SEC - HALF, far: g.far });
+    sectors.push({ t, im, full: g.g, lite: g.lite, x: (+a + 0.5) * SEC - HALF, z: (+b + 0.5) * SEC - HALF, far: g.far });
   }
 }
 // にじの島と、海底の都のまわりに植える
@@ -1299,7 +1353,11 @@ function plantIsle(put, r) {
   }
 } // 区画ごとに、遠すぎる草木はかくし、遠めの木は軽い形にする
 function cullSectors(p, k) {
-  for (const c of terrainG.children) c.visible = hyp(c.userData.x - p.x, c.userData.z - p.z) < 860;
+  for (const c of terrainG.children) {
+    const d = hyp(c.userData.x - p.x, c.userData.z - p.z);
+    c.visible = d < 860;
+    c.geometry = c.userData.lod[d < 230 ? 0 : d < 430 ? 1 : 2];
+  }
   for (const s of sectors) {
     const d = hyp(s.x - p.x, s.z - p.z);
     s.im.visible = d < s.far * k + SEC * 0.7;
