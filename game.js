@@ -3630,6 +3630,7 @@ async function boot() {
     Cam.pitch = 0.26;
     canvas.focus({ preventScroll: true });
     bookGift();
+    champ();
     hud();
     if (!Object.keys(S.q).length) {
       const how = touch ? '左がわにさわると移動、右がわをなぞるとカメラ' : 'WASDで移動、ドラッグでカメラ、Spaceでジャンプ';

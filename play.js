@@ -1315,6 +1315,10 @@ function stepTA(dt, t) {
     endTA();
   }
 }
+// 全コースで金なら メダル（金のタイムは コースごとにちがう）
+function champ() {
+  if (Object.keys(TAS).every((q) => S.best[q] != null && S.best[q] <= TAS[q][1])) giveItem('medal');
+}
 function goalTA() {
   const { k, t } = ta,
     [n, g, s, b] = TAS[k],
@@ -1336,7 +1340,7 @@ function goalTA() {
     btn: 'やったね',
     done: () => {
       if (r == 3) giveItem('goggle');
-      if (Object.keys(TAS).every((q) => rank(S.best[q]) == 3)) giveItem('medal');
+      champ();
       hud();
     },
   });
