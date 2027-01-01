@@ -61,8 +61,9 @@ const MOUNTS = {
 const CEIL = 250; // 飛べる高さ
 const flyTop = () => (dimOf(P.pos.x) == 'ruin' ? 40 : dimOf(P.pos.x) && dimOf(P.pos.x) != 'old' ? 90 : P.mt?.d.n ? 420 : CEIL);
 const friends = () => Object.keys(MOUNTS).filter((k) => S.book[k]);
-function mythModel(k, s) {
-  if (k == 'x_yume') return rollModel();
+// ride: うぱが 乗る ぶん（かざりや、雲の王国の 庭に いる子は なし）
+function mythModel(k, s, ride) {
+  if (k == 'x_yume') return rollModel(ride);
   if (k == 'x_oro') return oroMount();
   if (isDen(k)) return denMount(k);
   const f = MYTH[k][5],
@@ -112,7 +113,7 @@ function mountUp(k) {
   if (no) return toast(no);
   mountOff(1);
   if (panel) closePanel();
-  const m = mythModel(k, MOUNTS[k].s);
+  const m = mythModel(k, MOUNTS[k].s, 1);
   P.mt = { k, d: MOUNTS[k], ...m };
   S.mt = k;
   scene.add(m.q);

@@ -171,7 +171,7 @@ const YN = 240,
   _yk = new T.Quaternion(),
   _ym = new T.Matrix4(),
   _ye = new T.Euler();
-function rollModel() {
+function rollModel(ride) {
   yumeInit();
   const X = Moko(),
     q = new T.Group(),
@@ -182,6 +182,11 @@ function rollModel() {
   wool.castShadow = true;
   roll.add(wool);
   q.add(roll, h.me);
+  // 見せるだけの ときは、くっつける しくみや 上の 表示を 動かさない
+  if (!ride) {
+    for (const c of [roll, h.me]) c.position.y += YB * 0.95; // 地面に うまらないように
+    return { q, w: [], f: 'yume', por: null, hands: null };
+  }
   RL = {
     q,
     roll,
@@ -532,6 +537,7 @@ function rollOff() {
       k++, puff(V3(e.x, e.y + 0.3, e.z), 3, ['#fff', '#e2d0fb'], { s: 1.2, vy: 1.4 });
   }
   RL = null;
+  $('#yby')?.classList.remove('pop');
   for (const y of yT?.values() || []) for (const v of y.v) for (const m of [v.w, v.l]) (m.count = 0), (m.visible = false);
   yHud(0);
 }
