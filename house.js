@@ -7,7 +7,7 @@ const LV = [
   ['おやしき', 12, 9.5, 1.32, 2000],
   ['大宮殿', 14, 11, 1.45, 5000],
 ];
-const HCAP = (h) => 120 + h.lv * 40 + Object.keys(h.rm).length * 30; // 置ける数
+const HCAP = (h) => (h.tt ? 80 : 0) + 120 + h.lv * 40 + Object.keys(h.rm).length * 30; // 置ける数
 const WCOL = [
   ['クリーム', '#fff0d8', '#fffaf0'],
   ['しろ', '#eef2f6', '#ffffff'],
@@ -434,7 +434,7 @@ function stepHouse(dt) {
   if (!indoor()) stepMovers(U.time.value); // 温室では、自分の おうちの 観覧車や 気球を かくす
   if (P.room || !homeOpen() || (smokeT -= dt) > 0) return;
   smokeT = 0.45;
-  HOMES.forEach((H, n) => {
+  HOMES.slice(0, 2).forEach((H, n) => {
     const h = S.homes[n],
       k = LV[h.lv][3];
     if (h.out.x.smoke && hyp(P.pos.x - H.x, P.pos.z - H.z) < 70)

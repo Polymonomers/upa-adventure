@@ -329,6 +329,7 @@ function stepDuo(dt, t) {
     nz = q.z + clamp(nz - q.z, 0.5 - HD, HD - 0.5);
     if (P.fl == 2) ([nx, nz] = midPush(nx - q.x, nz - q.z)), (nx += q.x), (nz += q.z);
     [nx, nz] = stairPush(p.x, p.z, nx, nz);
+    if (q.tt) ([nx, nz] = ttPush(nx - q.x, nz - q.z)), (nx += q.x), (nz += q.z);
   }
   [nx, nz] = p2push(nx, nz, p.y);
   const g1 = ground(nx, nz, p.y),

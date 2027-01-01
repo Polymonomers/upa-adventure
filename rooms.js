@@ -24,7 +24,7 @@ function bedMsg() {
       b ? 5200 : 1200,
     );
 }
-const roomDim = (h, k) => (k == 3 ? BED : [LV[h.lv][1], LV[h.lv][2]]);
+const roomDim = (h, k) => (h.tt ? [9, 7] : k == 3 ? BED : [LV[h.lv][1], LV[h.lv][2]]);
 // ---- 2かいの しきり ---- まんなか（x = 0）の かべで 左右に分かれ、通りぬける 穴が あいている
 const MIDW = 0.16; // かべの 半分の あつさ
 const midGap = (d) => clamp(d * 0.2, 1.1, 2.1); // 穴の 半分の はば
@@ -355,6 +355,7 @@ function exitDoor() {
 }
 // 部屋どうしの行き来: [行き先, x, z, 形]
 function roomLinks(h, k) {
+  if (h.tt) return [];
   const U = [HW - 1.7, 1.2 - HD],
     L = {
       1: [
@@ -492,7 +493,8 @@ function roomExtras() {
         return g.translate(x, 0, z);
       }),
     );
-  if (k == 1) on[3].push(...exitDoor().map((g) => g.rotateY(Math.PI).translate(0, 0, HD)));
+  if (h.tt) ttBuild(on, L);
+  else if (k == 1) on[3].push(...exitDoor().map((g) => g.rotateY(Math.PI).translate(0, 0, HD)));
   if (k == 2) midWall();
   if (k == 5) {
     for (const [w, x, z, ry] of SIDES) {
@@ -580,6 +582,7 @@ function goFloor(k) {
 }
 function cleanRooms(t, h, obj, okDeco, num) {
   t.rm = {};
+  if (t.tt) return; // オジジの おうちは 1部屋だけ
   for (const k of [2, 3, 4, 5, 6]) {
     const r = obj(obj(h.rm)[k]);
     if (!obj(h.rm)[k]) continue;

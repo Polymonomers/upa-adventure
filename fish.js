@@ -57,6 +57,19 @@ const LEG = {
     'fancy',
     'にじの島の海に、大むかしから',
   ],
+  l_kame: [
+    '玄武ウオ',
+    'kame',
+    '',
+    '',
+    '',
+    5,
+    [90, 150],
+    '#3f5a6a',
+    '#8fd0c4',
+    'genbu',
+    'オジジの おうちの 水べに、300年 住んでいる',
+  ],
 };
 Object.assign(FISH, LEG);
 const isLeg = (k) => k.startsWith('l_');
@@ -95,6 +108,7 @@ function buildRod() {
   scene.add(bob, line, shade);
 }
 const waterAhead = () => {
+  if (P.room) return inTT() ? ttWater() : null; // オジジの おうちの 水べ
   if (P.biome == 'cloud') return pondAhead();
   for (const d of [3.2, 5, 7]) {
     const x = P.pos.x + Math.sin(P.yaw) * d,
@@ -104,23 +118,25 @@ const waterAhead = () => {
   return null;
 };
 const fishPlaces = (x, z, y) =>
-  dimOf(x)
-    ? dimOf(x) == 'isle'
-      ? ['sea', 'beach', 'south']
-      : dimOf(x) == 'old'
-        ? ['past', 'mukasi'].concat(P.biome == 'mspr' ? [] : 'msea')
-        : [{ past: 'past', star: 'star', star0: 'star0' }[dimOf(x)] || 'ruin']
-    : y
-      ? ['cloud']
-      : nearIsle(x, z, 320)
-        ? ['south', P.biome]
-        : hyp(x, z) < 170
-          ? ['lake']
-          : z > 60 && Math.abs(x - riverX(z)) < 26 && hyp(x, z) < 500
-            ? ['river']
-            : hyp(x + 270, z - 290) < 185
-              ? ['marsh']
-              : ['sea', 'beach'];
+  inTT()
+    ? ['kame']
+    : dimOf(x)
+      ? dimOf(x) == 'isle'
+        ? ['sea', 'beach', 'south']
+        : dimOf(x) == 'old'
+          ? ['past', 'mukasi'].concat(P.biome == 'mspr' ? [] : 'msea')
+          : [{ past: 'past', star: 'star', star0: 'star0' }[dimOf(x)] || 'ruin']
+      : y
+        ? ['cloud']
+        : nearIsle(x, z, 320)
+          ? ['south', P.biome]
+          : hyp(x, z) < 170
+            ? ['lake']
+            : z > 60 && Math.abs(x - riverX(z)) < 26 && hyp(x, z) < 500
+              ? ['river']
+              : hyp(x + 270, z - 290) < 185
+                ? ['marsh']
+                : ['sea', 'beach'];
 const okWhen = (time, wea, sea) =>
   (!time || (U.night.value > 0.5 ? time == 'n' : time == 'd')) &&
   (!wea || (wea == 'r') == wet()) &&
@@ -222,8 +238,9 @@ function castRod(e, pick, u, gi) {
   if (!w) return;
   mountOff(1);
   const pl = fishPlaces(...w),
-    lu = pick ? null : lureDraw(pl),
-    h = hookOf(lu?.k || pick || drawLots(pl), lu ? lu.u : u, lu ? lu.gi : gi),
+    small = inTT(), // 部屋の中: ふつうの エサで、大きさも ほどほど
+    lu = pick || small ? null : lureDraw(pl),
+    h = hookOf(lu?.k || pick || drawLots(pl), lu ? lu.u : u, lu ? lu.gi : small ? 0 : gi),
     n = (Math.random() * (h.leg ? 3.4 : 2.6)) | 0, // つつくだけで、まだかかっていない回数
     t0 = 1.6 + Math.random() * 1.6;
   P.fish = {
@@ -231,7 +248,8 @@ function castRod(e, pick, u, gi) {
     lim: h.lim + (lu?.big ? 12 : 0),
     ...(h.k == 'u_last' ? ULT : {}),
     ult: h.k == 'u_last',
-    lu: !pick && S.lure.on && luLeft(S.lure.on) && lu?.k != 'u_king' ? S.lure.on : '',
+    ...(small ? { sm: 1, wl: Math.min(h.wl, 1.7) } : {}),
+    lu: !pick && !small && S.lure.on && luLeft(S.lure.on) && lu?.k != 'u_king' ? S.lure.on : '',
     mul: lu?.mul,
     pull: lu?.pull,
     hint: lu?.hint,
@@ -255,7 +273,7 @@ function castRod(e, pick, u, gi) {
     mt: 2.2 + Math.random() * 1.5,
   };
   shade.geometry.dispose();
-  shade.geometry = sized(h.k, h.wl);
+  shade.geometry = sized(h.k, P.fish.wl);
   shade.scale.set(1, 0.02, 1);
   shade.material.opacity = 0;
   rod.visible = bob.visible = line.visible = shade.visible = true;
@@ -365,7 +383,7 @@ function stepFish(dt, t) {
   if (f.st == 'wait') {
     // かげが、うきのまわりをまわりながら近づく
     const near = clamp(f.t / (f.nib[0] ?? f.hit)),
-      r = lerp(3.4, 0.45 + f.wl * 0.5, near * near) + Math.sin(t * 1.7) * 0.15;
+      r = lerp(f.sm ? 1.25 : 3.4, 0.45 + f.wl * 0.5, near * near) + Math.sin(t * 1.7) * 0.15;
     f.a += dt * lerp(1.1, 0.45, f.w);
     sx = f.x + Math.cos(f.a) * r;
     sz = f.z + Math.sin(f.a) * r;

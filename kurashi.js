@@ -889,6 +889,7 @@ function stepVisit(dt, t) {
     kvT = 0;
     return;
   }
+  if (inTT()) return;
   const H = HOMES[P.room - 1];
   if (!kvis) {
     if (here() != 1 || panel || talk.on || S.ks.vs == townDay() || placing) return;

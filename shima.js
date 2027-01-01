@@ -268,11 +268,12 @@ function ojStep(dt, t) {
     x0 = o.x,
     z0 = o.z,
     a0 = o.yaw,
-    on = ojOn(),
-    on2 = P2.on && ojOn(P2.pos);
+    inn = inTT(), // 小屋の 中に いるあいだも、旅は つづく
+    on = inn || ojOn(),
+    on2 = !inn && P2.on && ojOn(P2.pos);
   o.o.anim(t);
   const d = hyp(P.pos.x - o.x, P.pos.z - o.z);
-  if (d > 150 || P.room || dimOf(P.pos.x)) return ojFree();
+  if (!inn && (d > 150 || P.room || dimOf(P.pos.x))) return ojFree();
   // 進む
   let want = 0,
     ta = o.yaw;
@@ -319,7 +320,7 @@ function ojStep(dt, t) {
   else o.sp *= 0.8;
   o.g.position.set(o.x, 0, o.z);
   o.g.rotation.y = o.yaw;
-  if (o.sp > 3) {
+  if (o.sp > 3 && !inn) {
     o.tt += dt;
     if (Math.random() < dt * 16) {
       const s = Math.random() < 0.5 ? -1 : 1,
@@ -339,7 +340,7 @@ function ojStep(dt, t) {
       p.z = o.z - x * s + z * c;
       p.y += dy;
     };
-  if (on) {
+  if (on && !inn) {
     move(P.pos);
     P.yaw += da;
     Cam.yaw += da;
@@ -364,7 +365,8 @@ function ojStep(dt, t) {
   if (!on && o.go && !o.wt) (o.wt = 1), toast('「おっと、おちたかの。まっておるから、もどっておいで」');
   if (on) o.wt = 0;
   if (ojPl) ojPutStep();
-  ojEvents(dt, t, on);
+  if (inn) ttStep(dt, t);
+  ojEvents(dt, t, on && !inn);
 }
 // ---- 旅の 出来事 ----
 function ojEnd() {
@@ -746,7 +748,7 @@ MORE.oji = (b) => {
     const L = Object.keys(FURN).filter(
       (k) => FURN[k][3] && !FURN[k].mine && own(k) > 0 && (FURN[k][2] || 1) <= 1.15 && !isPlot(k) && !FURN[k].wall,
     );
-    h += `<p>もっている 家具を、すきな 場所と むきで おけます（いま ${d.it.length} / 12）。おいた 家具は、そばへ行くと 動かせます。家に おいた 分とは べつに 使えます。</p>${
+    h += `<p>もっている 家具を、すきな 場所と むきで おけます（いま ${d.it.length} / 12）。おいた 家具は、そばへ行くと 動かせます。家に おいた 分とは べつに 使えます。小屋の 中は、きのこの 小屋に 入って「もようがえ」で。</p>${
       oj && ojOn() ? '' : '<p>※ せなかに おりているときに おけます。</p>'
     }<div class="grid">${L.map((k) => {
       const n = own(k) - d.it.filter((f) => f[0] == k).length;
@@ -804,7 +806,7 @@ MORE.oji = (b) => {
 // 近くで できること
 function ojNear(c) {
   const p = P.pos;
-  if (!oj) return;
+  if (!oj || P.room) return;
   const on = ojOn(),
     d = hyp(p.x - oj.x, p.z - oj.z);
   if (!on) {
@@ -824,7 +826,9 @@ function ojNear(c) {
   if (ojPl) return;
   const [lx, lz] = ojIn(oj, p.x, p.z),
     k = OJK(),
-    e = hyp(lx - OJG[0], lz - OJG[1]) * k;
+    e = hyp(lx - OJG[0], lz - OJG[1]) * k,
+    dh = (hyp(lx - OJH[0][0], lz - OJH[0][1]) - OJH[0][2]) * k;
+  if (dh < 1.7) c(dh * 0.5, 'オジジの おうちに 入る', ttEnter);
   if (e < 1.35)
     c(
       e * 0.6,

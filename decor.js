@@ -1787,7 +1787,27 @@ function buildRoom() {
   roomM.clear();
   walls.length = mids.length = 0;
   // 下り階段の ところは、床に 穴を あける
-  const fs = new T.Shape([new T.Vector2(-HW, -HD), new T.Vector2(HW, -HD), new T.Vector2(HW, HD), new T.Vector2(-HW, HD)]);
+  const fs = new T.Shape(
+    (inTT()
+      ? // オジジの おうち: かどを 切って、水べの ところを あける
+        [
+          [-HW, -HD],
+          [HW, -HD],
+          [HW, HD],
+          [-HW, HD],
+          ...range(25).map((i) => {
+            const a = (0.5 - i / 24) * Math.PI;
+            return [TTP.x + Math.cos(a) * TTP.a, -TTP.z - Math.sin(a) * -TTP.b];
+          }),
+        ]
+      : [
+          [-HW, -HD],
+          [HW, -HD],
+          [HW, HD],
+          [-HW, HD],
+        ]
+    ).map(([x, y]) => new T.Vector2(x, y)),
+  );
   for (const [, a, b, f] of P.room ? stairs() : [])
     if (f == 'hatch') {
       const y0 = Math.max(-HD + 0.02, -b - 1.24),
@@ -1848,7 +1868,7 @@ function buildRoom() {
       mesh(box(2.2, 0.07, 0.06), fr, [0, 0, 0.05]),
     );
     // 広い壁には、窓を2つならべる
-    const px_ = w > 12 || (z > 0 && (P.fl || 1) == 1) ? [-w / 4, w / 4] : [0];
+    const px_ = inTT() && x < 0 ? [] : w > 12 || (z > 0 && (P.fl || 1) == 1) ? [-w / 4, w / 4] : [0];
     for (const px of px_)
       for (const [g_, o] of [
         [wa, a],
@@ -2205,6 +2225,8 @@ function stepPlace(dt) {
       p.a = ry;
       p.up = p.y;
       if (P.fl == 1 && p.w == 4 && Math.abs(x) < 1.9 + e) p.ok = false; // 出入り口の ドア
+      if (inTT()) wx ? (z = clamp(z, e + TTC - HD, HD - TTC - e)) : (x = clamp(x, e + TTC - HW, HW - TTC - e));
+      if (!ttFree(F, { x, z, w: p.w })) p.ok = false;
     }
   } else if (F.hx) {
     // 大きな家具: 四角で はかる。おうちの中だけ
@@ -2221,6 +2243,7 @@ function stepPlace(dt) {
       p.fit &&
       (P.fl != 2 || isFlat(p.k) || midFree(F, at)) &&
       (P.fl != 1 || (free(0, HD - 1, 0.9) && free(0, HD - 2, 0.7))) &&
+      ttFree(F, at) &&
       linkPts(S.homes[p.h], here()).every(([a, b, q]) => free(a, b, q));
   } else {
     // 部屋や庭の外へは出ない
@@ -2232,6 +2255,7 @@ function stepPlace(dt) {
       p.ok =
         !(P.fl == 1 && Math.abs(x) < 1.2 && z > HD - 2 && F[2]) &&
         (P.fl != 2 || isFlat(p.k) || midFree(F, { x, z })) &&
+        ttFree(F, { x, z }) &&
         linkPts(S.homes[p.h], here()).every(([a, b, q]) => hyp(x - a, z - b) > (F[2] ? q - 0.1 + F[2] : 0.9));
     } else {
       const d = hyp(x, z) || 1,
@@ -2446,6 +2470,9 @@ function homePanel(b) {
   const cnt = h.items.length,
     tabs = KINDS,
     tab2 = { prize: 'たからもの', put: 'おいたもの', wallf: 'かべ・ゆか・まど', house: '増改築' };
+  // オジジの おうちは、増改築は なし
+  if (n == 2) delete tab2.house;
+  if (n == 2 && hTab == 'house') hTab = 'chair';
   let body = '';
   if (KINDS[hTab] || hTab == 'prize') body = kindPanel(hTab, h);
   else if (hTab == 'wallf') {
@@ -2457,7 +2484,7 @@ function homePanel(b) {
           return `<button class="it" data-w="${k}" data-f="${f}" aria-pressed="${cur == k}" ${o || S.pearls >= s[1] ? '' : 'disabled'}><canvas data-sw="${k}" data-f="${f}" width="160" height="160"></canvas>${esc(s[0])}${o ? '' : `<em><i class="pl"></i>${s[1]}</em>`}</button>`;
         })
         .join('')}</div>`;
-    body = `<p><b>${RMS[here() || 1][0]}</b> の かべとゆかです。1回買うと、どの部屋でも 何度でも使えます。クラフト屋さんで、自分でかくこともできます。</p><h2>かべがみ</h2>${g(WALLS, 0, styleRoom(h).wall)}<h2>ゆか</h2>${g(FLOORS, 1, styleRoom(h).floor)}<h2>まど</h2><div class="grid">${WINS.map((t, i) => `<button class="it" data-win="${i}" aria-pressed="${styleRoom(h).win == i}"><canvas data-wt="${i}" width="160" height="160"></canvas>${t}</button>`).join('')}</div>`;
+    body = `<p><b>${n == 2 ? hOf(2) : RMS[here() || 1][0]}</b> の かべとゆかです。1回買うと、どの部屋でも 何度でも使えます。クラフト屋さんで、自分でかくこともできます。</p><h2>かべがみ</h2>${g(WALLS, 0, styleRoom(h).wall)}<h2>ゆか</h2>${g(FLOORS, 1, styleRoom(h).floor)}<h2>まど</h2><div class="grid">${WINS.map((t, i) => `<button class="it" data-win="${i}" aria-pressed="${styleRoom(h).win == i}"><canvas data-wt="${i}" width="160" height="160"></canvas>${t}</button>`).join('')}</div>`;
   } else if (hTab == 'house')
     body = `<div class="row"><label for="hname">表札</label><input id="hname" type="text" maxlength="${HNAME}" placeholder="れい：うぱのおうち（${HNAME}文字まで）" value="${esc(h.name)}" autocomplete="off"></div><p>入れた名前が、表札・地図・ワープに そのまま出ます。</p>${housePanel(h)}`;
   else {
@@ -2466,7 +2493,7 @@ function homePanel(b) {
       .map((f, i) => [f, i, ((f.i || 0) == here() ? 0 : 99) + hyp(HOMES[n].x + f.x - P.pos.x, HOMES[n].z + f.z - P.pos.z)])
       .sort((a, c) => a[2] - c[2]);
     body = L.length
-      ? `<p>うぱの近くにあるものから ならんでいます。</p>${L.map(([f, i]) => `<div class="q row pt"><canvas data-u="${f.k}" width="160" height="160"></canvas><span>${esc(FURN[f.k][0])}<small>${f.i ? RMS[f.i][0] : 'にわ'}${f.v ? '・' + TINTS[f.v] : ''}</small></span><span class="bs">${(f.i || 0) == here() ? `<button class="mini" data-mv="${i}">うごかす</button>` : ''}<button class="mini" data-del="${i}">しまう</button></span></div>`).join('')}<button class="btn sub" id="alldel">ぜんぶ しまう</button>`
+      ? `<p>うぱの近くにあるものから ならんでいます。</p>${L.map(([f, i]) => `<div class="q row pt"><canvas data-u="${f.k}" width="160" height="160"></canvas><span>${esc(FURN[f.k][0])}<small>${n == 2 ? 'へや' : f.i ? RMS[f.i][0] : 'にわ'}${f.v ? '・' + TINTS[f.v] : ''}</small></span><span class="bs">${(f.i || 0) == here() ? `<button class="mini" data-mv="${i}">うごかす</button>` : ''}<button class="mini" data-del="${i}">しまう</button></span></div>`).join('')}<button class="btn sub" id="alldel">ぜんぶ しまう</button>`
       : '<p>まだ なにも置いていません。</p>';
   }
   b.innerHTML = `<h2>${esc(hOf(n))}の もようがえ</h2><div class="row"><span>しんじゅ <b>${S.pearls}</b></span><span>おいたもの ${cnt} / ${HCAP(h)}</span></div>${cnt ? '<button class="btn" id="tidyb">部屋を見ながら うごかす・かたづける</button>' : ''}${[
@@ -2481,7 +2508,7 @@ function homePanel(b) {
     )
     .join(
       '',
-    )}${body}${KINDS[hTab] ? '<p>買うと、2けんのおうちに1つずつ とどきます。「おく」の数は、このおうちの残りです。</p>' : ''}`;
+    )}${body}${KINDS[hTab] ? '<p>買うと、どの おうちにも 1つずつ とどきます。「おく」の数は、このおうちの残りです。</p>' : ''}`;
   const on = (q, f) => b.querySelectorAll(q).forEach((e) => (e.onclick = () => f(e.dataset, e))),
     done = () => {
       settle(n);

@@ -1695,7 +1695,7 @@ function stepLure(dt, t) {
     $('#prompt').after(e);
   }
   if (tick % 6 == 1) {
-    const s = !!near && near.t == 'つりをする' && !panel && !P.fish;
+    const s = !!near && near.t == 'つりをする' && !P.room && !panel && !P.fish;
     if ($('#lub').hidden == s) ($('#lub').hidden = !s), s && luBtn();
   }
   stepLureM();

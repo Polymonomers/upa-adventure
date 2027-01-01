@@ -52,7 +52,7 @@ const DEN = {
     say: [
       '「ぴるる！ すてき！ ぜんぶ おなじに うたえたね！」',
       '「わたしの うた、いつも とちゅうで おわっちゃうの。つづきを うたってくれる人を、ずっと さがしてたんだ」',
-      '「いっしょなら、うたが 道になるよ。おんぷに のって、空まで いこう！」',
+      '「いっしょに うたったら、きっと みんなも あつまってくるよ。島じゅうで、大合奏しよう！」',
     ],
   },
   x_oji: {
@@ -122,7 +122,7 @@ Object.assign(MOUNTS, {
     at: [1.62, -0.42],
     cd: 10.5,
     b: 'うつし身',
-    d: '見つけた 生きものの すがたに なる。とり・魚・どうぶつ・虫（ボタンか 1〜4キー。おすたびに ちがう子に なる）',
+    d: '見つけた 生きものの すがたに なる。「へんしん」（Cキー）を おすたびに、ちがう子に なる。「もとに もどる」（2キー）で 蝶に もどる',
   },
   x_elm: {
     sp: 17,
@@ -156,7 +156,7 @@ Object.assign(MOUNTS, {
     cd: 21,
     cy: 4,
     b: '旅する島',
-    d: '「せなかを歩く」（Cキー）で 島に おりて、行き先を えらぶと 歩いているあいだも 進む。家具、はたけ、おきゃくさんも',
+    d: '「せなかを歩く」（Cキー）で 島に おりて、行き先を えらぶと 歩いているあいだも 進む。小屋の 中にも 入れて、もようがえも できる',
   },
 });
 // ---- 形 ----
@@ -267,6 +267,7 @@ function cleanDen(o, f, num, obj) {
     });
   const pl = obj(d.pl);
   if (has(CROPS, pl.k)) f.den.pl = { k: pl.k, t: num(pl.t, 0, 9999, 0) };
+  if (d.in) f.den.in = 1;
   if (typeof d.gs == 'string') f.den.gs = d.gs.slice(0, 24);
 }
 
@@ -508,10 +509,8 @@ const DNB = {
     ['にじ', '#ffb0d0'],
   ],
   mir: [
-    ['とり', '#7fd0ff'],
-    ['魚', '#6fa8ff'],
-    ['どうぶつ', '#ffc0d8'],
-    ['虫', '#a8e08a'],
+    ['へんしん', '#c9b0ff'],
+    ['もとに もどる', '#ffffff'],
   ],
   cla: [
     ['つかむ', '#ffb3a6'],
@@ -556,8 +555,8 @@ function mokDo(m, i) {
   }
   if (i < 3) {
     if (dimOf(p.x)) return toast('ここでは、空を かえられないみたい');
-    if (i == 1) (G.wx = weather() == 2 && !G.dsnow ? 0 : 2), (G.dsnow = 0);
-    else (G.dsnow = G.dsnow ? 0 : 1), (G.wx = G.dsnow ? 1 : 0);
+    if (i == 1) (G.drain = weather() == 2 && G.drain ? 0 : 1), (G.wx = G.drain ? 2 : 0), (G.dsnow = 0);
+    else (G.drain = 0), (G.dsnow = G.dsnow ? 0 : 1), (G.wx = G.dsnow ? 1 : 0);
     oroSky = 300;
     toast(
       G.dsnow
@@ -615,32 +614,32 @@ const MIRA = {
 const mirKind = (k) =>
   MIRA[CRIT[k][5]] ||
   (/シカ|ジカ|キツネ|フェネック|タイガー|オコジョ|カピバラ/.test(CRIT[k][0]) ? [{ sp: 29, j: 1.9 }, 'あしが はやい'] : null);
-const mirOk = (F, k) => (F.not ? !F.not.test(CRIT[k][5]) : F.f.test(CRIT[k][5]));
 const MIRF = [
   { n: 'とり', f: /^(bird|bat|toucan|ptera|duck|swan)$/, h: 1.5, d: { fly: 1, air: 25, sp: 15, j: 1.2 } },
   { n: '魚', fish: 1, h: 1.35, d: { fly: 0, deep: 28, w: 26, sp: 9, j: 1.2 } },
   {
     n: 'どうぶつ',
-    not: /^(bird|bat|toucan|ptera|duck|swan|bug|beetle|glow|fly|snail|dolphin|jelly|horse|octo|crab)$/,
+    not: 1,
     h: 1.6,
     d: { fly: 0, j: 1.7, n: 2, sp: 21 },
   },
   { n: '虫', f: /^(bug|beetle|glow|fly|snail)$/, h: 1.25, d: { fly: 0, tiny: 1, sp: 13, j: 1.5, cd: 5 } },
+  { n: '海の 生きもの', sea: 1, h: 1.4, d: { fly: 0, deep: 28, w: 27, sp: 9, j: 1.3 } },
 ];
 let mirG = []; // 草の中の きらめき
-function mirPick(i, last) {
-  const F = MIRF[i],
-    pick = (L) => ((L = L.length > 1 ? L.filter((k) => k != last) : L), L[(Math.random() * L.length) | 0]); // おなじ子が つづかないように
-  if (F.fish) {
-    const L = Object.keys(FISH).filter((k) => S.book[k] && !isLeg(k) && !LUFISH[k]);
-    return pick(L);
-  }
-  // 近くに いる 生きものを まず うつす
-  const c = critM
-    .filter((c) => mirOk(F, c.k) && S.book[c.k] && c.k != last)
-    .sort((a, b) => a.m.position.distanceTo(P.pos) - b.m.position.distanceTo(P.pos))[0];
-  if (c && c.m.position.distanceTo(P.pos) < 18) return c.k;
-  return pick(Object.keys(CRIT).filter((k) => S.book[k] && mirOk(F, k)));
+// 見つけた 生きもの ぜんぶから、でたらめに 1ぴき → [すがたの 種類, 生きもの]。おなじ子は つづかない
+function mirPick(last) {
+  const L = [[], [], [], [], []];
+  for (const k in CRIT)
+    if (S.book[k] && k != last)
+      L[/^(dolphin|jelly|octo)$/.test(CRIT[k][5]) ? 4 : MIRF[0].f.test(CRIT[k][5]) ? 0 : MIRF[3].f.test(CRIT[k][5]) ? 3 : 2].push(
+        k,
+      );
+  for (const k in FISH) if (S.book[k] && k != last && !isLeg(k) && !LUFISH[k]) L[1].push(k);
+  // 魚は 種類が 多いので、まず なかまを えらぶ
+  const G_ = [0, 1, 2, 2, 3, 4].filter((i) => L[i].length),
+    i = G_[(Math.random() * G_.length) | 0];
+  return i == null ? null : [i, L[i][(Math.random() * L[i].length) | 0]];
 }
 function denForm(m, i) {
   if (m.sm) {
@@ -657,9 +656,11 @@ function denForm(m, i) {
   m.den.g.visible = true;
   hero.g.scale.setScalar(1);
   if (i == null) return;
+  const q = mirPick(m.fk);
+  if (!q) return toast('生きものを 見つけて ずかんに のせると、そのすがたに なれるよ');
+  i = q[0];
   const F = MIRF[i],
-    k = mirPick(i, m.fk);
-  if (!k) return toast(`${F.n}の すがたは、${F.fish ? '魚を つって' : 'そのなかまを 見つけて'} ずかんに のせると なれるよ`);
+    k = q[1];
   const g = merge(F.fish ? fishGeo(k) : critGeo(k));
   g.computeBoundingBox();
   const b = g.boundingBox.clone(),
@@ -671,7 +672,14 @@ function denForm(m, i) {
   m.den.g.visible = false;
   m.fm = i + 1;
   m.fk = k;
-  const kd = F.not ? mirKind(k) : null;
+  const kd = F.not
+    ? mirKind(k)
+    : [
+        null,
+        ['そらを とべる', '水の中を すいすい 泳げる', '', '小さくなって、草の中の きらめきが 見える', '水の中を すいすい 泳げる'][
+          i
+        ],
+      ];
   m.d = { ...MOUNTS.x_mir, ...F.d, ...kd?.[0], at: [(b.max.y - b.min.y) * s * (F.fish ? 0.78 : F.d.fly ? 0.76 : 0.62), -0.1] };
   if (F.d.tiny) {
     m.in.scale.setScalar(0.36);
@@ -857,7 +865,7 @@ const denName = () => {
   if (d == 'rai') return 'いなずま\n渡り';
   if (d == 'cla') return m.deep || (canDive() && !m.hs?.length) ? '' : m.hs?.length >= 8 ? 'なげる' : 'つかむ';
   if (d == 'mok') return DNB.mok[S.den.s][0];
-  if (d == 'mir') return m.d.deep && (canDive() || m.deep) ? '' : m.fm ? 'もどる' : 'うつし身';
+  if (d == 'mir') return m.d.deep && (canDive() || m.deep) ? '' : 'へんしん';
   if (d == 'elm') return 'みのり';
   if (d == 'kan') return gas ? 'おわる' : 'うたう';
   return 'せなかを\n歩く';
@@ -869,14 +877,14 @@ function denSkill() {
   if (d == 'rai') raiGo(m);
   if (d == 'cla' && !m.deep && !(canDive() && !m.hs?.length)) (m.pr = 1), (m.hc = 0);
   if (d == 'mok') mokDo(m, S.den.s);
-  if (d == 'mir' && !(m.d.deep && (canDive() || m.deep))) denForm(m, m.fm ? null : S.den.s);
+  if (d == 'mir' && !(m.d.deep && (canDive() || m.deep))) denForm(m, 0);
   if (d == 'elm') elmTree(m);
   if (d == 'kan') gasStart();
   if (d == 'oji') ojWalk();
   denHud();
 }
 // いま 出す ボタンの くみ
-const denKey = () => P.mt?.d.den || (oj ? (ojPl ? 'ojp' : ojOn() ? (oj.go ? 'ojs' : 'ojw') : '') : '');
+const denKey = () => P.mt?.d.den || (oj ? (ojPl ? 'ojp' : P.room ? '' : ojOn() ? (oj.go ? 'ojs' : 'ojw') : '') : '');
 function denBtn(i) {
   const m = P.mt,
     d = denKey();
@@ -886,7 +894,12 @@ function denBtn(i) {
   if (d == 'oji') return i == 0 ? ojWalk() : ((ojTb = i == 1 ? 'go' : ojTb == 'go' ? 'hatake' : ojTb), openPanel('oji'));
   S.den.s = i;
   if (d == 'mok') mokDo(m, i);
-  if (d == 'mir') denForm(m, i);
+  if (d == 'mir') {
+    if (i && !m.fm) return toast('いまは、もとの すがただよ');
+    denForm(m, i ? null : 0);
+    if (i)
+      puff(dnV(P.pos.x, P.pos.y + 1, P.pos.z), 30, ['#e6dcff', '#fff'], { s: 3, vy: 3 }), dnSay('もとの すがたに もどった！');
+  }
   denHud();
 }
 function denHud() {
@@ -905,8 +918,7 @@ function denHud() {
     e.firstChild.innerHTML = (L || []).map(([n, c], i) => `<button data-n="${i}" style="--c:${c}">${n}</button>`).join('');
     for (const b of e.querySelectorAll('[data-n]')) b.onclick = () => (b.blur(), denBtn(+b.dataset.n));
   }
-  for (const b of e.querySelectorAll('[data-n]'))
-    b.classList.toggle('on', d == 'mir' ? P.mt.fm == +b.dataset.n + 1 : d == 'mok' && S.den.s == +b.dataset.n);
+  for (const b of e.querySelectorAll('[data-n]')) b.classList.toggle('on', d == 'mok' && S.den.s == +b.dataset.n);
 }
 function stepDenMount(dt, t) {
   const m = P.mt;
@@ -948,6 +960,6 @@ function stepDen(dt, t) {
     if (!e) denHud();
     $('#dnt').textContent = DNX.txt;
   }
-  if (oroSky <= 0 && G.dsnow) G.dsnow = 0;
+  if (oroSky <= 0) G.dsnow = G.drain = 0;
   G.dfog = lerp(G.dfog || 0, DNX?.k == 'x_oji' && DNX.st == 'wild' ? 0.006 : 0, Math.min(1, dt * 0.6));
 }

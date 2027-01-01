@@ -165,7 +165,7 @@ function save(big) {
   S.t = Date.now();
   if (P.room) {
     const h = HOMES[P.room - 1];
-    S.pos = [h.x, height(h.x, h.z), h.z + 4.9];
+    S.pos = h.tt ? [oj?.x ?? 0, 0, oj?.z ?? 560] : [h.x, height(h.x, h.z), h.z + 4.9];
   } else if (P.ride) S.pos = [P.ride.from.x, P.ride.from.y, P.ride.from.z];
   else S.pos = [P.pos.x, P.pos.y, P.pos.z];
   try {
@@ -1798,6 +1798,7 @@ function stepPlayer(dt, t) {
     nz = h.z + clamp(nz - h.z, 0.5 - HD, HD - 0.5);
     if (P.fl == 2) ([nx, nz] = midPush(nx - h.x, nz - h.z)), (nx += h.x), (nz += h.z);
     [nx, nz] = stairPush(p.x, p.z, nx, nz);
+    if (h.tt) ([nx, nz] = ttPush(nx - h.x, nz - h.z)), (nx += h.x), (nz += h.z);
   } else if (dimOf(p.x) == 'maze') [nx, nz] = mazeWall(p, nx, nz);
   else if (dimOf(p.x) == 'old') {
     const d = hyp(nx - OX, nz);
@@ -2072,7 +2073,7 @@ function stepCam(dt, snap) {
                     ? Math.max(RL ? 8.5 + RL.vr * 3.4 : P.mt.d.cd || (P.mt.f == 'kujira' || P.mt.oro ? 12.5 : 10), Cam.dist)
                     : two
                       ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
-                      : oj?.on
+                      : oj?.on && !P.room
                         ? Math.max(12.5, Cam.dist) // オジジの せなか: 島が 見わたせる 高さから
                         : Cam.dist;
   if (dimOf(p.x) == 'maze') (want = VW < VH ? 19 : 14.5), (Cam.pitch = Math.max(Cam.pitch, 0.95)); // 水路は、上から見る
@@ -2762,7 +2763,7 @@ function icons(g, X, s) {
     dot(p.x, p.z, n ? '#f0a020' : '#0b4f5c', s, n ? '!' : '');
   }
   dot(G.boardAt.x, G.boardAt.z, '#8a5a3c', s * 0.8);
-  if (homeOpen()) for (const [i, h] of HOMES.entries()) dot(h.x, h.z, ROOFS[S.homes[i].roof][1], s);
+  if (homeOpen()) for (const [i, h] of HOMES.slice(0, 2).entries()) dot(h.x, h.z, ROOFS[S.homes[i].roof][1], s);
   for (const k in TAS) if (k != 'isle' || seaOpen()) dot(TAS[k].at.x, TAS[k].at.z, '#2aa7d8', s * 0.7);
   for (const id of active())
     live[id]?.objs.forEach((o, i) => {
@@ -3362,7 +3363,9 @@ function step(dt, draw = true) {
     p.hidden = !near;
     if (near) p.lastChild.textContent = near.t;
     if (!panel) drawMini();
-    $('#place').textContent = (frozen() ? '⏸ ' : '') + (P.room ? RMS[here()][0] : isOn() && ISP ? ISP.n : BIOME_NAME[P.biome]);
+    $('#place').textContent =
+      (frozen() ? '⏸ ' : '') +
+      (P.room ? (inTT() ? 'オジジの おうち' : RMS[here()][0]) : isOn() && ISP ? ISP.n : BIOME_NAME[P.biome]);
     $('#heat').style.opacity = P.hot ? 1 : 0;
     {
       const k = skillName();
