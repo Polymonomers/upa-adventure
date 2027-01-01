@@ -888,6 +888,7 @@ function stepDen(dt, t) {
   gasCd = Math.max(0, gasCd - dt);
   stepDenMount(dt, t);
   stepMeet(dt, t);
+  awStep(dt, t);
   dnSayT = Math.max(0, dnSayT - dt);
   const e = $('#dnt');
   if (e && !dnSayT && !DNX?.txt && e.textContent) e.textContent = '';

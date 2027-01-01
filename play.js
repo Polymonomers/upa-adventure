@@ -56,6 +56,7 @@ const freshMore = () => ({
   ...freshYu(),
   ...freshOro(),
   ...freshDen(),
+  ...freshAw(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -164,6 +165,7 @@ function cleanMore(o, f, num, obj) {
   cleanYu(o, f, num, obj);
   cleanOro(o, f, num, obj);
   cleanDen(o, f, num, obj);
+  cleanAw(o, f, num, obj);
   f.sg = {
     n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),

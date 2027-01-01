@@ -3055,6 +3055,7 @@ function bindKeys() {
       }
       if (c == 'KeyP') return openPhoto();
       if (c == 'KeyR') return mountKey();
+      if (c == 'KeyV' && P.mt) return awGo();
       if (c == 'KeyT' && (onUro() || G.fly7)) return toggleHold(), void (K[c] = 1);
       if (e.repeat && /^Digit/.test(c)) return; // おしっぱなしで 出つづけないように
       if (P.mt?.d.oro && !panel && /^Digit[1-9]$/.test(c)) return c == 'Digit9' ? oroAll() : oroFire(+c[5] - 1);
@@ -3183,6 +3184,7 @@ function tap(x, y) {
     if (!talk.choice) talk.next?.();
     return;
   }
+  if (aw && awTap(x, y)) return;
   if (npBubs.length && npTap(x, y)) return;
   _v.set(P.pos.x, P.pos.y + 0.85, P.pos.z).project(cam);
   if (hyp((_v.x * 0.5 + 0.5) * VW - x, (-_v.y * 0.5 + 0.5) * VH - y) > Math.max(56, VH * 0.11)) return;

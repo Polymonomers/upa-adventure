@@ -63,6 +63,7 @@ function stepPads(dt) {
     }
     if (!i && P.fish) P.pull = !!b[0];
     if (hit(3) && !talk.on && G.playing) i ? (P2.dance = P2.dance > 0 ? 0 : 5) : mountKey();
+    if (hit(8) && G.playing && !talk.on && !panel) awGo();
     if (hit(9) && G.playing && !i) panel ? closePanel() : openPanel('map');
     q.b = b;
   }
@@ -205,7 +206,7 @@ function stepDuo(dt, t) {
     P2.yaw = P.yaw;
     v.copy(P.vel);
     end({ speed: 0, dance: P2.dance > 0 });
-    seat(h.g, 1);
+    if (!awSeat2(h.g)) seat(h.g, 1);
     return;
   }
   if (P2.room != (P.room || 0)) p2snap();
