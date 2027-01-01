@@ -433,13 +433,13 @@ function raiGo(m) {
   const t = m.tg;
   if (!t || m.bl) return;
   m.bl = { a: P.pos.clone(), b: dnV(t.x, t.y + 0.1, t.z), t: 0, L: clamp(hyp(t.x - P.pos.x, t.z - P.pos.z) / 190, 0.12, 0.34) };
-  m.ch = m.ct > 0 ? Math.min(6, (m.ch || 0) + 1) : 1;
+  m.ch = m.ct > 0 ? (m.ch || 0) + 1 : 1;
   m.ct = 3;
   if (t.c) dnPerch(t.x, t.z, t.y, Math.max(1.5, t.c.r * 0.8), 20, null, t.c);
   P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z);
   dnBolt(P.pos.clone().setY(P.pos.y + 1), m.bl.b.clone().setY(t.y + 1), 0.45, 0.13);
   puff(dnV(P.pos.x, P.pos.y + 1, P.pos.z), 24, ['#ffe25a', '#fff', '#8f9af0'], { s: 5, vy: 3 });
-  Snd.note(1500 + m.ch * 120, 0, 0.14, 0.09, 'sawtooth', 300);
+  Snd.note(1500 + Math.min(6, m.ch) * 120, 0, 0.14, 0.09, 'sawtooth', 300);
   Snd.note(80, 0, 0.35, 0.14, 'triangle', 40);
   dnSay(m.ch > 1 ? m.ch + 'れんぞく！' : 'ぴかっ！');
   // とおり道の しんじゅを ひろう
