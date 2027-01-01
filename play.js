@@ -1094,8 +1094,8 @@ function ambKind() {
   if (dimOf(P.pos.x) == 'star') return 'city';
   if (dimOf(P.pos.x) == 'star0') return 'night';
   if (dimOf(P.pos.x)) return P.pos.x > 0 ? 'marsh' : 'night';
-  if (b == 'city' && cam.position.y < 0) return 'city';
-  if (cam.position.y < 0) return 'under';
+  if (b == 'city' && camWet()) return 'city';
+  if (camWet()) return 'under';
   if (G.dsnow) return 'snow'; // モクモの 雪
   if (G.drain && wet()) return 'rain'; // モクモの 雨は、冬でも 雨
   const warm = b == 'volcano' || b == 'desert' || b == 'jungle';
@@ -1121,7 +1121,7 @@ function stepWeather(dt, snap) {
   v.x = lerp(v.x, s == 1 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
   v.y = lerp(v.y, s == 2 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
   v.z = lerp(v.z, s == 3 ? 1 : 0, k * 2 > 1 ? 1 : k * 2);
-  if (cam.position.y > 0) {
+  if (!camWet()) {
     _c.copy(GREY).lerp(GREYN, U.night.value);
     U.hor.value.lerp(_c, c * 0.62);
     U.zen.value.lerp(_c, c * 0.58);
@@ -1814,6 +1814,7 @@ function moreNear(c, D) {
     c(hyp(p[0] - P.pos.x, p[2] - P.pos.z) < 11 ? 0 : 9, 'うたって しずめる', sing);
   }
   wtNear(c);
+  swNear(c);
   if (P.room) {
     const H = HOMES[P.room - 1];
     if (here() == 1) c(D(H.x, roomY, H.z + HD - 0.6), inTT() ? 'オジジの せなかへ 出る' : 'そとへ出る', () => enterRoom(0));

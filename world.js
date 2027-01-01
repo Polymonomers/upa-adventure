@@ -407,8 +407,20 @@ const U = {
   data: { value: null },
   off: { value: new T.Vector2() }, // むかしの島にいるときの ずれ
   colMap: { value: null },
+  cut: { value: new T.Vector4() }, // オロチの 剣で われた 海（線分と 半径）
+  cutR: { value: 0 },
   yd: { value: V3() }, // ひらいている 夢の [x, z, 半径]
 };
+const SWC = { ax: 0, az: 0, bx: 0, bz: 0, r: 0 };
+// われた 海の 道の 中か
+function swIn(x, z, pad = 0) {
+  if (!SWC.r) return false;
+  const ux = SWC.bx - SWC.ax,
+    uz = SWC.bz - SWC.az,
+    k = Math.max(0, Math.min(1, ((x - SWC.ax) * ux + (z - SWC.az) * uz) / (ux * ux + uz * uz || 1)));
+  return Math.hypot(x - SWC.ax - ux * k, z - SWC.az - uz * k) < SWC.r + pad;
+}
+const camWet = () => cam.position.y < 0 && !swIn(cam.position.x, cam.position.z);
 const GLSL_NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -636,11 +648,13 @@ function makeWater(scene) {
         night: U.night,
         fd: U.fogD,
         rip: { value: 0 },
+        cut: U.cut,
+        cutR: U.cutR,
       },
       vertexShader: `varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-      fragmentShader: `varying vec3 w;uniform vec3 sun,sc,zen,hor;uniform float night,fd,rip;${GLSL_DATA}${GLSL_NOISE}
+      fragmentShader: `varying vec3 w;uniform vec3 sun,sc,zen,hor;uniform float night,fd,rip,cutR;uniform vec4 cut;${GLSL_DATA}${GLSL_NOISE}
     float wv(vec2 p){float t=uTime;return vn(p*.22+t*.22)*1.2+vn(p*.55-t*vec2(.35,.2))*.55+vn(p*1.5+t*vec2(.5,-.6))*.2;}
-    void main(){vec3 V=cameraPosition-w;float D=length(V);V/=D;float dep=max(abs(w.x-uOff.x),abs(w.z))<${HALF - 2}.?-dataAt(w.xz).r:20.;
+    void main(){if(cutR>0.){vec2 ab=cut.zw-cut.xy,q=w.xz-cut.xy;if(length(q-ab*clamp(dot(q,ab)/max(dot(ab,ab),.001),0.,1.))<cutR)discard;}vec3 V=cameraPosition-w;float D=length(V);V/=D;float dep=max(abs(w.x-uOff.x),abs(w.z))<${HALF - 2}.?-dataAt(w.xz).r:20.;
     float e=.35;float a=wv(w.xz),k=.32/(1.+D*.012);float r=length(w.xz-uHero.xz);float rg=rip*sin(r*5.-uTime*8.)*exp(-r*.75)*.25*smoothstep(.2,1.5,r);
     vec3 n=normalize(vec3((a-wv(w.xz+vec2(e,0.)))*k+rg,.35,(a-wv(w.xz+vec2(0.,e)))*k+rg));
     bool below=cameraPosition.y<w.y;vec3 day=mix(vec3(.18,.78,.74),vec3(.015,.24,.42),1.-exp(-max(dep,0.)*.17));vec3 c=mix(day,day*vec3(.12,.2,.42),night);

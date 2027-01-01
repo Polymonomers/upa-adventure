@@ -109,6 +109,7 @@ function buildRod() {
 }
 const waterAhead = () => {
   if (P.room) return inTT() ? ttWater() : null; // オジジの おうちの 水べ
+  if (swIn(P.pos.x, P.pos.z)) return null; // われた 海の 底
   if (P.biome == 'cloud') return pondAhead();
   for (const d of [3.2, 5, 7]) {
     const x = P.pos.x + Math.sin(P.yaw) * d,

@@ -1683,7 +1683,7 @@ function stepPlayer(dt, t) {
   mountSkill(!busy && !!(K.KeyC || K.ControlLeft || In.dive || GP[0].dive));
   const g0 = footing(p.x, p.z, p.y),
     wasSwim = P.swim;
-  P.swim = g0 < -0.85 && p.y < -0.35;
+  P.swim = g0 < -0.85 && p.y < -0.35 && !swIn(p.x, p.z);
   const hold = !busy && (K.Space || In.held || GP[0].a);
   let sp = P.swim ? (dash ? 11.5 : 7) : P.glide ? 12.5 : dash ? 14.5 : 7.8;
   P.surf = !!(P.swim && !P.mt && dash && S.abil.surf && p.y > -1.1 && !K.KeyC && !In.dive);
@@ -1815,6 +1815,7 @@ function stepPlayer(dt, t) {
     nz *= 610 / ed;
   }
   if (wt) [nx, nz] = wtPush(p, nx, nz);
+  if (cutS) [nx, nz] = swPush(p, nx, nz);
   const hx = Math.floor(nx / 8) + 200,
     hz = Math.floor(nz / 8) + 200;
   if (!P.mt?.dig && !P.mt?.d.tiny && !P.mt?.wl && !P.mt?.nc)
@@ -2127,6 +2128,11 @@ function stepCam(dt, snap) {
       y = Cam.at.y + dy * q,
       h = height(Cam.at.x + dx * q, Cam.at.z + dz * q);
     if (dimOf(p.x) == 'maze') break;
+    // われた 海の 道の 中では、水の かべの 手前まで
+    if (cutS && y < 0.4 && swIn(p.x, p.z) && !swIn(Cam.at.x + dx * q, Cam.at.z + dz * q, -0.5) && h < -0.6) {
+      D = Math.max(1.8, q - D / 8);
+      break;
+    }
     if (wt && q > 1.2 && wtCam(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
       D = Math.max(1.8, q - D / 8);
       break;
@@ -2146,7 +2152,8 @@ function stepCam(dt, snap) {
   if (cam.position.y < h) cam.position.y = h;
   if (openAir()) cam.position.y = Math.max(cam.position.y, skyRoom(P.room - 1, P.fl) + 0.35);
   const deep = P.swim && P.pos.y < -1.4;
-  if (!deep && cam.position.y < 0.35 && height(cam.position.x, cam.position.z) < 0.3) cam.position.y = 0.35;
+  if (!deep && !swIn(cam.position.x, cam.position.z) && cam.position.y < 0.35 && height(cam.position.x, cam.position.z) < 0.3)
+    cam.position.y = 0.35;
   if (deep && cam.position.y > -0.3) cam.position.y = Math.min(cam.position.y, -0.3);
   if (P.ride?.mu) {
     const p = cam.position;
@@ -2212,7 +2219,7 @@ function stepLight(dt) {
   sun.intensity = lerp(1.15, 3.1, day) * (0.35 + 0.65 * Math.abs(sstep(0.0, 0.12, Math.abs(y + 0.1)))) + dusk * 0.8;
   hemi.intensity = lerp(1.7, 1.75, day) + dusk * 0.5;
   akLight(U.glow.value);
-  const un = cam.position.y < 0 && height(cam.position.x, cam.position.z) < 0 ? 1 : 0;
+  const un = camWet() && height(cam.position.x, cam.position.z) < 0 ? 1 : 0;
   post.fin.uniforms.un.value = lerp(post.fin.uniforms.un.value, un && P.biome == 'city' ? 0.22 : un, 0.25);
   const f = scene.fog;
   f.color.copy(U.hor.value);

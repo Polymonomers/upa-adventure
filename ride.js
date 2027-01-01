@@ -155,7 +155,7 @@ function mountKey() {
   mountUp(L.includes(S.mt) ? S.mt : L[0]);
 }
 // 乗っているときは、水の上も歩ける
-const footing = (x, z, y) => (P.mt && !P.mt.deep ? Math.max(ground(x, z, y), -0.05) : ground(x, z, y));
+const footing = (x, z, y) => (P.mt && !P.mt.deep && y > -1.2 && !swIn(x, z) ? Math.max(ground(x, z, y), -0.05) : ground(x, z, y));
 // クジラは海の中にもぐれる
 const canDive = () => S.abil.dive && (P.swim || (P.mt?.d.deep && P.pos.y < 3 && ground(P.pos.x, P.pos.z, P.pos.y) < -2));
 function mountDive(on) {
@@ -184,7 +184,7 @@ function gallop(dt, mag) {
   if (m.d.air && !P.ground) return m.d.air;
   return m.d.top ? lerp(m.d.sp, m.d.top, m.run) : m.d.sp;
 }
-const overWater = () => ground(P.pos.x, P.pos.z, P.pos.y) < -0.5;
+const overWater = () => !swIn(P.pos.x, P.pos.z) && ground(P.pos.x, P.pos.z, P.pos.y) < -0.5;
 function stepMount(dt, t) {
   const m = P.mt;
   if (!m) return;

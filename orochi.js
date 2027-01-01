@@ -7,7 +7,13 @@ const ORO = [
   { n: 'つむじ風', k: '風', c: '#9be36a', p: ['#e6ffd0', '#fff', '#b8f08a'], d: 'しばらく 風にのって うかぶ' },
   { n: 'いなずま', k: '雷', c: '#ffd22e', p: ['#ffe96a', '#fff', '#ffc02e'], d: 'おちた所から 素材が とび出す' },
   { n: '花の香り', k: '花', c: '#ff86bc', p: ['#ff9ccb', '#ffe0ee', '#ffd84d'], d: '花がさいて、生きものが よってくる' },
-  { n: '雨雲', k: '雨', c: '#7f8be8', p: ['#9fb0ff', '#dfe6ff', '#6a78c8'], d: '雨をふらせる、はれにする' },
+  {
+    n: 'くさなぎ',
+    k: '剣',
+    c: '#86a8f0',
+    p: ['#cfe6ff', '#fff', '#86a8f0'],
+    d: '海を わって、底に 道をつくる。陸では とんでいく 斬撃',
+  },
   { n: '月の光', k: '月', c: '#c49aff', p: ['#e0c8ff', '#fff6c0', '#fff'], d: '夜にする、朝にする' },
 ];
 const freshOro = () => ({ oro: { b: 0, s: 0 } }); // b: みたした たる（ビット）、s: えらんでいる首
@@ -367,8 +373,8 @@ const oroDrop = (m) => {
     if (o.isInstancedMesh) o.dispose();
   });
 };
-// ほかの世界では、空の 2つは つかえないので 6つで そろう
-const oroFull = (m) => (m.lit | (dimOf(P.pos.x) ? 192 : 0)) == 255;
+// ほかの世界では、月は つかえないので 7つで そろう
+const oroFull = (m) => (m.lit | (dimOf(P.pos.x) ? 128 : 0)) == 255;
 function oroFire(i) {
   const m = P.mt;
   if (!m?.d.oro || talk.on) return;
@@ -377,7 +383,7 @@ function oroFire(i) {
     p = P.pos,
     dim = dimOf(p.x);
   if (m.all > 0) return;
-  if (i > 5 && (dim || frozen())) return toast('ここでは、空を かえられないみたい');
+  if (i == 7 && (dim || frozen())) return toast('ここでは、空を かえられないみたい');
   m.fr[i] = 1;
   const full = oroFull(m);
   m.lit |= 1 << i;
@@ -428,14 +434,7 @@ function oroFire(i) {
     },
     () => oroBolts(4),
     () => oroFlowers(),
-    () => {
-      const r = weather() == 2;
-      G.wx = r ? 0 : 2;
-      oroSky = 300; // しばらくしたら、いつもの天気に もどる
-      toast(r ? '雨雲が さって、空が はれた！' : '雨雲を よんだ！ 雨の日だけの 生きものや 魚に 会えるよ');
-      puff(V3(p.x, p.y + 9, p.z), 60, o.p, { s: 7, vy: 1, g: r ? -1 : 6, r: 4, sz: 0.4, l: 1.6 });
-      Snd.play('bell');
-    },
+    () => oroSword(),
     () => {
       const nt = oroMoon ? oroMoon.b != 1.1 : U.night.value > 0.5;
       oroMoon = { a: S.time, b: nt ? 1.1 : S.time > 0.68 ? 1.68 : 0.68, t: 0 };
@@ -1163,6 +1162,7 @@ ITEMS.orotsuru = {
 };
 
 function stepOro(dt, t) {
+  swStep(dt, t);
   oroSayT = Math.max(0, oroSayT - dt);
   for (let i = oroFx.length - 1; i >= 0; i--) {
     const e = oroFx[i];

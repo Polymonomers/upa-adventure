@@ -254,7 +254,7 @@ function stepDuo(dt, t) {
     g0 = ground(p.x, p.z, p.y),
     was = P2.swim;
   I.jump -= dt;
-  P2.swim = g0 < -0.85 && p.y < -0.35;
+  P2.swim = g0 < -0.85 && p.y < -0.35 && !swIn(p.x, p.z);
   let sp = P2.swim ? (dash ? 11.5 : 7) * (fxOn('swim') ? 1.45 : 1) : P2.glide ? 12.5 : dash ? 14.5 : 7.8;
   const surf = P2.swim && dash && S.abil.surf && p.y > -1.1 && !I.dive && !g_.dive;
   if (surf) sp = 22;
@@ -332,6 +332,7 @@ function stepDuo(dt, t) {
     if (q.tt) ([nx, nz] = ttPush(nx - q.x, nz - q.z)), (nx += q.x), (nz += q.z);
   }
   if (wt) [nx, nz] = wtPush(p, nx, nz);
+  if (cutS) [nx, nz] = swPush(p, nx, nz);
   [nx, nz] = p2push(nx, nz, p.y);
   const g1 = ground(nx, nz, p.y),
     run = hyp(nx - p.x, nz - p.z);
