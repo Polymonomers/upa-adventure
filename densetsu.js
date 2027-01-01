@@ -183,7 +183,7 @@ function denEnv() {
   m.material.dispose();
   return dnEnv;
 }
-const denMake = (k) => Kata()[DEN[k].mk](k == 'x_mir' ? denEnv() : undefined);
+const denMake = (k) => (k == 'x_par' ? mkParuru(denEnv()) : Kata()[DEN[k].mk](k == 'x_mir' ? denEnv() : undefined));
 // 動く体（1体につき 1つだけ。会うときも 乗るときも 同じもの）
 const denModel = (k) => (dnM[k] ||= denMake(k));
 // うごかない 1まいの形（図鑑・置物・リュックの絵）
@@ -240,6 +240,7 @@ function denOff(m) {
   if (gas) gasEnd();
   dnAim && (dnAim.visible = false);
   if (m.k == 'x_cla') claOff(m);
+  if (m.k == 'x_par') parOff(m);
   m.in.remove(m.den.g);
   hero.g.scale.setScalar(1);
   denHud();
@@ -795,6 +796,7 @@ const denName = () => {
   if (d == 'mir') return m.d.deep && (canDive() || m.deep) ? '' : 'へんしん';
   if (d == 'elm') return wt && hyp(P.pos.x - wt.x, P.pos.z - wt.z) < 42 ? 'てっぺん\nへ' : '世界樹';
   if (d == 'kan') return gas ? 'おわる' : 'うたう';
+  if (d == 'par') return '泡を\nふく';
   return 'せなかを\n歩く';
 };
 function denSkill() {
@@ -807,6 +809,7 @@ function denSkill() {
   if (d == 'mir' && !(m.d.deep && (canDive() || m.deep))) denForm(m, 0);
   if (d == 'elm') wtCall(m);
   if (d == 'kan') gasStart();
+  if (d == 'par' && !m.pr) (m.pr = 1), (m.hc = 0), (m.bg = 0);
   if (d == 'oji') ojWalk();
   denHud();
 }
@@ -818,6 +821,7 @@ function denBtn(i) {
   if (!DNB[d]?.[i] || talk.on || panel) return;
   if (/^oj[wsp]$/.test(d)) return ojBtn(d, i);
   if (d == 'elm') return elmBtn(i), denHud();
+  if (d == 'par') return parPress(m, i);
   if (d == 'cla') return m.deep ? undefined : i ? claToss(m) : claTake(m);
   if (d == 'oji') return i == 0 ? ojWalk() : ((ojTb = i == 1 ? 'go' : ojTb == 'go' ? 'hatake' : ojTb), openPanel('oji'));
   S.den.s = i;
@@ -855,8 +859,8 @@ function stepDenMount(dt, t) {
   m.den.anim(t);
   // 会うときと ちがい、足もとを 地面に あわせる
   const f = { rai: -0.22, mok: -0.35, mir: -0.35 }[MOUNTS[m.k].den] || 0;
-  m.den.g.position.y += f;
-  ({ rai: raiStep, cla: claStep, mir: mirStep, elm: elmStep, kan: gasStep })[MOUNTS[m.k].den]?.(m, dt, t);
+  m.den.g.position.y = m.k == 'x_par' ? (m.deep ? -0.4 : overWater() ? -0.45 : 0) : m.den.g.position.y + f;
+  ({ rai: raiStep, cla: claStep, mir: mirStep, elm: elmStep, kan: gasStep, par: parStep })[MOUNTS[m.k].den]?.(m, dt, t);
   if (m.k == 'x_mok' && P.vel.y < -6) P.vel.y = -6; // 雲なので ふわっと おりる
   m.q.position.set(P.pos.x, P.pos.y + (m.d.fly && !m.sm ? 0.1 : 0), P.pos.z);
   if (m.k == 'x_cla') {
@@ -877,6 +881,7 @@ const denSpeed = (m) => (m.d.den == 'cla' && !m.deep && P.ground && slopeAt(P.po
 function stepDen(dt, t) {
   dnPerches(dt);
   stepElF(dt);
+  npStep(dt, t);
   wtStep(dt, t);
   ojStep(dt, t);
   clBacks(dt);

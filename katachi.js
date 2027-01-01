@@ -1916,5 +1916,25 @@ function kataKit() {
     };
   }
 
-  return { mkRai, mkClara, mkMokumo, mkMira, mkErumu, mkKanade, mkOjiji, bb, tb, bl, obj, matV, boltG, grpAt, flat };
+  return {
+    mkRai,
+    mkClara,
+    mkMokumo,
+    mkMira,
+    mkErumu,
+    mkKanade,
+    mkOjiji,
+    bb,
+    tb,
+    bl,
+    obj,
+    matV,
+    boltG,
+    grpAt,
+    flat,
+    front,
+    eyesAt,
+    cheeks,
+    line,
+  };
 }

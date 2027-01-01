@@ -3183,6 +3183,7 @@ function tap(x, y) {
     if (!talk.choice) talk.next?.();
     return;
   }
+  if (npBubs.length && npTap(x, y)) return;
   _v.set(P.pos.x, P.pos.y + 0.85, P.pos.z).project(cam);
   if (hyp((_v.x * 0.5 + 0.5) * VW - x, (-_v.y * 0.5 + 0.5) * VH - y) > Math.max(56, VH * 0.11)) return;
   P.dance = P.dance > 0 ? 0 : 5;
