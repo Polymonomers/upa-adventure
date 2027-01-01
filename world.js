@@ -419,10 +419,31 @@ vec4 dataAt(vec2 w){return texture2D(uData,((w-uOff+${HALF}.)/${CELL}+.5)/${M}.)
 float hAt(vec2 w){vec2 g=clamp((w-uOff+${HALF}.)/${CELL},0.,${N}.-.001);ivec2 i=ivec2(g);vec2 f=g-vec2(i);float a=texelFetch(uData,i,0).r,b=texelFetch(uData,i+ivec2(1,0),0).r,c=texelFetch(uData,i+ivec2(0,1),0).r,d=texelFetch(uData,i+ivec2(1,1),0).r;
 return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}`;
 // 季節の色。g: 草や葉の量
-const GLSL_SEASON = `uniform vec3 uSeason;vec3 seasonal(vec3 c,float g){float l=dot(c,vec3(.3,.6,.1));float pk=smoothstep(.0,.12,c.r-c.g);
-c=mix(c,mix(c*vec3(.84,1.03,.74),vec3(.36,.66,.2)*(.12+l*1.25),pk),uSeason.x*g);c=mix(c,mix(vec3(1.5,.72,.2),vec3(1.5,.42,.2),pk)*(.05+l*.95),uSeason.y*g*.68);return mix(c,vec3(.93,.97,1.06)*(.66+l*.7),uSeason.z*g*.86);}`;
+// エルムが ぬった 季節の 地図。rgb: 夏・秋・冬、a: ぬった 強さ（島の まわり 1920m ぶん）
+const SEN = 256,
+  SEC_ = 1920,
+  SEP = new Uint8Array(SEN * SEN * 4);
+{
+  const t = new T.DataTexture(SEP, SEN, SEN);
+  t.magFilter = t.minFilter = T.LinearFilter;
+  t.needsUpdate = true;
+  U.seaMap = { value: t };
+}
+// その場所に ぬられた 季節（ぬられていなければ null）
+const seasonAt = (x, z) => {
+  const i = Math.floor((x / SEC_ + 0.5) * SEN),
+    j = Math.floor((z / SEC_ + 0.5) * SEN);
+  if (i < 0 || j < 0 || i >= SEN || j >= SEN) return null;
+  const o = (j * SEN + i) * 4;
+  if (SEP[o + 3] < 128) return null;
+  const m = Math.max(SEP[o], SEP[o + 1], SEP[o + 2]);
+  return m < 100 ? 0 : m == SEP[o] ? 1 : m == SEP[o + 1] ? 2 : 3;
+};
+const GLSL_SEASON = `uniform vec3 uSeason;uniform sampler2D uSeaMap;vec3 seaAt(vec2 p){vec4 m=texture2D(uSeaMap,p/${SEC_}.+.5);return uSeason*(1.-m.a)+m.rgb;}vec3 seasonal(vec3 c,float g,vec3 uS){float l=dot(c,vec3(.3,.6,.1));float pk=smoothstep(.0,.12,c.r-c.g);
+c=mix(c,mix(c*vec3(.84,1.03,.74),vec3(.36,.66,.2)*(.12+l*1.25),pk),uS.x*g);c=mix(c,mix(vec3(1.5,.72,.2),vec3(1.5,.42,.2),pk)*(.05+l*.95),uS.y*g*.68);return mix(c,vec3(.93,.97,1.06)*(.66+l*.7),uS.z*g*.86);}`;
 const bindU = (s) => {
   s.uniforms.uSeason = U.season;
+  s.uniforms.uSeaMap = U.seaMap;
   s.uniforms.uTime = U.time;
   s.uniforms.uHero = U.hero;
   s.uniforms.uData = U.data;
@@ -476,7 +497,7 @@ function makeTerrain(scene) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-    if(vW.y>0.&&(vW.x-uOff.x<450.||vW.z>-330.))diffuseColor.rgb=seasonal(diffuseColor.rgb,clamp(dataAt(vW.xz).g*1.5,uSeason.z*.45,1.));
+    if(vW.y>0.&&(vW.x-uOff.x<450.||vW.z>-330.)){vec3 uS=seaAt(vW.xz);diffuseColor.rgb=seasonal(diffuseColor.rgb,clamp(dataAt(vW.xz).g*1.5,uS.z*.45,1.),uS);}
     float n1=vn(vW.xz*1.7),n2=vn(vW.xz*.35);diffuseColor.rgb*=.86+.16*n1+.14*n2;
     if(vW.y<0.){float c=caus(vW.xz*.45,uTime);diffuseColor.rgb*=1.+c*.9*smoothstep(0.,-1.2,vW.y)*max(smoothstep(-22.,-4.,vW.y),.26*(1.-smoothstep(110.,190.,distance(vW.xz,vec2(-640.,-560.)))));}diffuseColor.rgb*=1.-.28*smoothstep(.55,.0,abs(vW.y-.12));`,
       );
@@ -653,15 +674,18 @@ function makeGrass(scene, count, R) {
     mat.onBeforeCompile = (s) => {
       bindU(s);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 inst;uniform vec3 uYd;varying vec3 vC;' + GLSL_DATA + GLSL_SEASON)
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute vec4 inst;uniform vec3 uYd;varying vec3 vC;' + GLSL_DATA + GLSL_SEASON,
+        )
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);')
         .replace(
           '#include <begin_vertex>',
-          `vec2 o=mod(inst.xy-uHero.xz,${2 * R}.)-${R}.;vec2 wp=uHero.xz+o;vec4 dd=dataAt(wp);float keep=${flower ? 'step(inst.z*.9+.08,dd.b*(1.-uSeason.z*.9))' : 'smoothstep(.25,.75,dd.g-inst.z*.3)'};
+          `vec2 o=mod(inst.xy-uHero.xz,${2 * R}.)-${R}.;vec2 wp=uHero.xz+o;vec4 dd=dataAt(wp);vec3 uS=seaAt(wp);float keep=${flower ? 'step(inst.z*.9+.08,dd.b*(1.-uS.z*.9))' : 'smoothstep(.25,.75,dd.g-inst.z*.3)'};
         if(uYd.z>.1)keep*=smoothstep(uYd.z-1.5,uYd.z+1.,length(wp-uYd.xy));float dist=length(o);float sc=keep*smoothstep(${R}.,${(R * 0.72) | 0}.,dist)*(${flower ? '.75+inst.w*.6' : '.65+inst.w*.8'});float an=inst.w*47.;vec3 p=position;p.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*p.xz;p*=sc;
         float hy=p.y;float w=sin(uTime*1.7+wp.x*.22+wp.y*.17)*.5+sin(uTime*3.1+wp.x*.7)*.2;p.xz+=vec2(.45,.25)*w*hy*hy${flower ? '*.6' : ''};
         vec2 away=o/max(dist,.01);float push=smoothstep(1.3,.2,dist)*step(abs(uHero.y-hAt(wp)),1.5);p.xz+=away*push*hy*1.1;p.y*=1.-push*.6;
-        vec3 transformed=vec3(wp.x+p.x,hAt(wp)+p.y-.03+(sc<.02?-5.:0.),wp.y+p.z);vec3 base=pow(texture2D(uCol,((wp-uOff+${HALF}.)/${CELL}+.5)/${M}.).rgb,vec3(2.));if(wp.x-uOff.x<450.||wp.y>-330.)base=seasonal(base,1.);
+        vec3 transformed=vec3(wp.x+p.x,hAt(wp)+p.y-.03+(sc<.02?-5.:0.),wp.y+p.z);vec3 base=pow(texture2D(uCol,((wp-uOff+${HALF}.)/${CELL}+.5)/${M}.).rgb,vec3(2.));if(wp.x-uOff.x<450.||wp.y>-330.)base=seasonal(base,1.,uS);
         vC=${flower ? `position.y>.3?(inst.w<.3?vec3(1.,.5,.68):inst.w<.55?vec3(1.,.86,.3):inst.w<.8?vec3(1.,.98,.95):vec3(.62,.55,1.))*color:base*.9` : 'base*mix(.7,1.16,position.y/.62)+vec3(.05,.04,.01)*inst.z*position.y'};`,
         );
       s.fragmentShader = s.fragmentShader
@@ -893,21 +917,27 @@ function makeMats() {
     m.onBeforeCompile = (s) => {
       bindU(s);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;varying float vMain;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uTime;varying float vMain;varying vec3 vSe;' + GLSL_SEASON,
+        )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
     vMain=1.;
     #ifdef USE_INSTANCING
+    vSe=seaAt(instanceMatrix[3].xz);
     if(instanceMatrix[3].x>450.&&instanceMatrix[3].z<-330.)vMain=0.;
     {float k=max(position.y-1.,0.)*.03;float q=instanceMatrix[3].x*.13+instanceMatrix[3].z*.09;transformed.x+=k*sin(uTime*1.3+q);transformed.z+=k*.7*sin(uTime*1.7+q);if(uv.x>.06){transformed+=.05*sin(uTime*2.6+position*3.+q);}}
+    #else
+    vSe=seaAt(modelMatrix[3].xz);
     #endif`,
         );
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vMain;' + GLSL_SEASON)
+        .replace('#include <common>', '#include <common>\nvarying float vMain;varying vec3 vSe;' + GLSL_SEASON)
         .replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\nif(vMapUv.x>.035&&vMain>.5){vec3 sc=seasonal(diffuseColor.rgb,1.);diffuseColor.rgb=mix(diffuseColor.rgb,sc,mix(uSeason.z*.7,1.,lf));}',
+          '#include <color_fragment>\nif(vMapUv.x>.035&&vMain>.5){vec3 sc=seasonal(diffuseColor.rgb,1.,vSe);diffuseColor.rgb=mix(diffuseColor.rgb,sc,mix(vSe.z*.7,1.,lf));}',
         )
         .replace('#include <normal_fragment_begin>', SOFT_NORMAL)
         .replace(

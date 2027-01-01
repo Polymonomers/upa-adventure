@@ -1114,7 +1114,7 @@ const ROOMBG = C('#8fc7c4'),
 function stepWeather(dt, snap) {
   const k = snap ? 1 : 1 - Math.exp(-dt * 0.5),
     w = weather(),
-    s = dimOf(P.pos.x) == 'old' && S.season == null ? 0 : season(),
+    s = dimOf(P.pos.x) == 'old' && S.season == null ? 0 : seasonG(),
     v = U.season.value;
   U.cloud.value = lerp(U.cloud.value, w == 2 ? 1 : w == 1 ? 0.6 : 0, k);
   const c = indoor() ? 0 : Math.max(0, U.cloud.value);
@@ -1813,6 +1813,7 @@ function moreNear(c, D) {
     const p = live[bs.id].pts[0];
     c(hyp(p[0] - P.pos.x, p[2] - P.pos.z) < 11 ? 0 : 9, 'うたって しずめる', sing);
   }
+  wtNear(c);
   if (P.room) {
     const H = HOMES[P.room - 1];
     if (here() == 1) c(D(H.x, roomY, H.z + HD - 0.6), inTT() ? 'オジジの せなかへ 出る' : 'そとへ出る', () => enterRoom(0));
@@ -1912,6 +1913,7 @@ function seasonBox() {
         n,
         () => {
           S.season = i;
+          seClear();
           Snd.play('bell');
           toast(n + 'が やってきた！');
           hud();
@@ -1922,6 +1924,7 @@ function seasonBox() {
         'こよみに合わせる',
         () => {
           S.season = null;
+          seClear();
           Snd.play('ui');
           hud();
           save(1);

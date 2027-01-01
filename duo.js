@@ -331,6 +331,7 @@ function stepDuo(dt, t) {
     [nx, nz] = stairPush(p.x, p.z, nx, nz);
     if (q.tt) ([nx, nz] = ttPush(nx - q.x, nz - q.z)), (nx += q.x), (nz += q.z);
   }
+  if (wt) [nx, nz] = wtPush(p, nx, nz);
   [nx, nz] = p2push(nx, nz, p.y);
   const g1 = ground(nx, nz, p.y),
     run = hyp(nx - p.x, nz - p.z);

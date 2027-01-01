@@ -1,14 +1,14 @@
 'use strict';
 // でんせつの生きもの「ヤマタノオロチ」: 8つの首が それぞれ動く形、ほたる湿地での 出会い、8つの いぶき
 const ORO = [
-  { n: 'ほのお', k: '火', c: '#ff6a3c', p: ['#ff6a3c', '#ffb13c', '#fff0b0'], cd: 1.6, d: '火をふいて、いっきに前へ' },
-  { n: 'ふんすい', k: '水', c: '#3f9df0', p: ['#4aa8ff', '#bdf3ff', '#fff'], cd: 2, d: '水のはしらで、空高く' },
-  { n: 'こおり道', k: '氷', c: '#8fe4ff', p: ['#bfefff', '#fff', '#8fdcff'], cd: 2.5, d: '前に こおりの道。海も 谷も わたれる' },
-  { n: 'つむじ風', k: '風', c: '#9be36a', p: ['#e6ffd0', '#fff', '#b8f08a'], cd: 6, d: 'しばらく 風にのって うかぶ' },
-  { n: 'いなずま', k: '雷', c: '#ffd22e', p: ['#ffe96a', '#fff', '#ffc02e'], cd: 12, d: 'おちた所から 素材が とび出す' },
-  { n: '花の香り', k: '花', c: '#ff86bc', p: ['#ff9ccb', '#ffe0ee', '#ffd84d'], cd: 12, d: '花がさいて、生きものが よってくる' },
-  { n: '雨雲', k: '雨', c: '#7f8be8', p: ['#9fb0ff', '#dfe6ff', '#6a78c8'], cd: 4, d: '雨をふらせる、はれにする' },
-  { n: '月の光', k: '月', c: '#c49aff', p: ['#e0c8ff', '#fff6c0', '#fff'], cd: 4, d: '夜にする、朝にする' },
+  { n: 'ほのお', k: '火', c: '#ff6a3c', p: ['#ff6a3c', '#ffb13c', '#fff0b0'], d: '火をふいて、いっきに前へ' },
+  { n: 'ふんすい', k: '水', c: '#3f9df0', p: ['#4aa8ff', '#bdf3ff', '#fff'], d: '水のはしらで、空高く' },
+  { n: 'こおり道', k: '氷', c: '#8fe4ff', p: ['#bfefff', '#fff', '#8fdcff'], d: '前に こおりの道。海も 谷も わたれる' },
+  { n: 'つむじ風', k: '風', c: '#9be36a', p: ['#e6ffd0', '#fff', '#b8f08a'], d: 'しばらく 風にのって うかぶ' },
+  { n: 'いなずま', k: '雷', c: '#ffd22e', p: ['#ffe96a', '#fff', '#ffc02e'], d: 'おちた所から 素材が とび出す' },
+  { n: '花の香り', k: '花', c: '#ff86bc', p: ['#ff9ccb', '#ffe0ee', '#ffd84d'], d: '花がさいて、生きものが よってくる' },
+  { n: '雨雲', k: '雨', c: '#7f8be8', p: ['#9fb0ff', '#dfe6ff', '#6a78c8'], d: '雨をふらせる、はれにする' },
+  { n: '月の光', k: '月', c: '#c49aff', p: ['#e0c8ff', '#fff6c0', '#fff'], d: '夜にする、朝にする' },
 ];
 const freshOro = () => ({ oro: { b: 0, s: 0 } }); // b: みたした たる（ビット）、s: えらんでいる首
 function cleanOro(o, f, num, obj) {
@@ -328,7 +328,7 @@ MOUNTS.x_oro = {
 };
 function oroMount() {
   const m = oroModel();
-  return { q: m.g, w: [], f: 'oro', oro: m, lit: 0, cd: ORO.map(() => 0), fr: ORO.map(() => 0) };
+  return { q: m.g, w: [], f: 'oro', oro: m, lit: 0, fr: ORO.map(() => 0) };
 }
 
 // ---- 8つの いぶき ----
@@ -377,9 +377,7 @@ function oroFire(i) {
     p = P.pos,
     dim = dimOf(p.x);
   if (m.all > 0) return;
-  if (m.cd[i] > 0) return oroHud();
   if (i > 5 && (dim || frozen())) return toast('ここでは、空を かえられないみたい');
-  m.cd[i] = o.cd;
   m.fr[i] = 1;
   const full = oroFull(m);
   m.lit |= 1 << i;
@@ -439,7 +437,7 @@ function oroFire(i) {
       Snd.play('bell');
     },
     () => {
-      const nt = U.night.value > 0.5;
+      const nt = oroMoon ? oroMoon.b != 1.1 : U.night.value > 0.5;
       oroMoon = { a: S.time, b: nt ? 1.1 : S.time > 0.68 ? 1.68 : 0.68, t: 0 };
       toast(nt ? '朝を よんだ！' : '月を よんだ！ 夜だけの 生きものに 会えるよ');
       Snd.play('bell');
@@ -602,6 +600,10 @@ function oroFlowers() {
     m.frustumCulled = false;
     at.forEach((_, i) => m.setColorAt(i, C(['#ff9ccb', '#ffd3e6', '#ffb0a0', '#e3c0ff', '#fff'][i % 5])));
     let done = 0;
+    // つづけて つかったときは、古い花から しまう（3つまで）
+    m.hana = 1;
+    const old = oroFx.filter((e) => e.m.hana);
+    if (old.length > 2) old[0].t = Math.max(old[0].t, old[0].L);
     oroAdd(m, 26, (o, e) => {
       if (e > 2 && e < 24.5 && done++) return;
       at.forEach(([x, y, z, a, s, d], i) => {
@@ -614,7 +616,7 @@ function oroFlowers() {
   puff(V3(p.x, p.y + 1, p.z), 60, ORO[5].p, { s: 7, vy: 4, g: 1, sz: 0.28, l: 1.8 });
   [659, 784, 988, 1175].forEach((f, i) => Snd.note(f, (Snd.x?.currentTime || 0) + i * 0.08, 0.5, 0.07));
   const n0 = critM.length;
-  for (let i = 0; i < 4; i++) (critT = 0), stepCrit(0, U.time.value);
+  for (let i = 0; i < 4 && critM.length < 16; i++) (critT = 0), stepCrit(0, U.time.value);
   const L = critM.slice(n0),
     nw = L.find((c) => !S.book[c.k]);
   toast(
@@ -680,7 +682,7 @@ function oroHud() {
     e.innerHTML =
       ORO.map(
         (o, i) =>
-          `<button data-o="${i}" style="--c:${o.c}" aria-label="${o.n}" title="${o.n}：${o.d}（${i + 1}）">${o.k}<i></i></button>`,
+          `<button data-o="${i}" style="--c:${o.c}" aria-label="${o.n}" title="${o.n}：${o.d}（${i + 1}）">${o.k}</button>`,
       ).join('') + '<button id="oroa">いっせい いぶき！</button><p id="orot"></p>';
     $('#hud').append(e);
     for (const b of e.querySelectorAll('[data-o]')) b.onclick = () => (b.blur(), oroFire(+b.dataset.o));
@@ -694,7 +696,6 @@ function oroHud() {
     const i = +b.dataset.o;
     b.classList.toggle('on', !!m && S.oro.s == i);
     b.classList.toggle('lit', m ? !!(m.lit & (1 << i)) : !!oroS.ok[i]);
-    b.lastChild.style.height = m ? (m.cd[i] / ORO[i].cd) * 100 + '%' : 0;
   }
   if (!m) $('#orot').textContent = `なでた 首 ${oroS.ok.filter(Boolean).length} / 8`;
 }
@@ -749,7 +750,6 @@ function stepOroMount(dt, t) {
   const run = clamp(hyp(v.x, v.z) / 20),
     q = m.tg || (m.tg = {});
   o.H.forEach((h, i) => {
-    m.cd[i] = Math.max(0, m.cd[i] - dt);
     m.fr[i] = Math.max(0, m.fr[i] - dt * 1.3);
     oroRest(i, q);
     const f = m.fr[i],

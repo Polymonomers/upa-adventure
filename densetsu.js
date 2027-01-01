@@ -133,8 +133,8 @@ Object.assign(MOUNTS, {
     at: [1.94, -0.25],
     cd: 11.5,
     cy: 2.6,
-    b: '花と 実り',
-    d: '歩いたあとに 花が さく。「みのり」（Cキー）で、のぼれる 木と、季節の 実りを くれる',
+    b: '季節のひづめと 世界樹',
+    d: '走った所から 季節が かわる（下の ボタンか 1〜4キー）。「世界樹」（Cキー）で、雲まで とどく 大樹が 生える',
   },
   x_kan: {
     sp: 15,
@@ -268,6 +268,16 @@ function cleanDen(o, f, num, obj) {
   const pl = obj(d.pl);
   if (has(CROPS, pl.k)) f.den.pl = { k: pl.k, t: num(pl.t, 0, 9999, 0) };
   if (d.in) f.den.in = 1;
+  const w = obj(d.wt);
+  if (Number.isFinite(w.x) && Number.isFinite(w.z))
+    f.den.wt = {
+      x: num(w.x, -600, 600, 0),
+      z: num(w.z, -600, 600, 0),
+      a: num(w.a, -7, 7, 0),
+      n: Math.round(num(w.n, 1, 99, 1)),
+      d: num(w.d, 0, 1e6, 0),
+      h: num(w.h, 0, 1e6, 0),
+    };
   if (typeof d.gs == 'string') f.den.gs = d.gs.slice(0, 24);
 }
 
@@ -727,13 +737,13 @@ function mirStep(m, dt, t) {
     m.sm.position.y = m.d.fly && !P.ground ? Math.sin(t * 6) * 0.1 : 0;
   }
 }
-// エルム: 花の足あとと、みのり
+// エルム: 花の足あと（季節のひづめと 世界樹は sekaiju.js）
 let elF = null;
 const ELN = 130,
   EM4 = new T.Matrix4(),
   EQ = new T.Quaternion(),
   EE = new T.Euler();
-function elFlower(x, z, y, s = 1) {
+function elFlower(x, z, y, s = 1, c = null) {
   if (!elF) {
     const m = new T.InstancedMesh(
       merge([
@@ -756,6 +766,7 @@ function elFlower(x, z, y, s = 1) {
     scene.add(m);
     elF = { m, i: 0, L: [] };
   }
+  if (c) elF.m.setColorAt((elF.i + 1) % ELN, C(c)), (elF.m.instanceColor.needsUpdate = true);
   elF.L.push({ i: (elF.i = (elF.i + 1) % ELN), x, y, z, s: s * (0.75 + Math.random() * 0.5), a: Math.random() * TAU, t: 0 });
 }
 function stepElF(dt) {
@@ -774,90 +785,6 @@ function stepElF(dt) {
   }
   if (elF.L.length > ELN - 4) elF.L.splice(0, elF.L.length - ELN + 4);
 }
-const ELC = [
-  ['#f58fb8', '#ffe3ef', 'ichigo'],
-  ['#3f8f45', '#a8dd6a', 'tomato'],
-  ['#d2552c', '#ffc04a', 'kabocha'],
-  ['#b8d2ee', '#ffffff', 'ninjin'],
-];
-function elmTree(m) {
-  if (m.cdn > 0) return toast('いま 力を ためているよ。もう すこし まってね');
-  const p = P.pos,
-    x = p.x + Math.sin(P.yaw) * 4,
-    z = p.z + Math.cos(P.yaw) * 4,
-    y = critY(x, z);
-  if (y < 0.2 || Math.abs(y - p.y) > 4) return toast('ここには 木が はえないみたい。土の あるところで');
-  m.cdn = 18;
-  const se = season(),
-    [c1, c2, cr] = ELC[se],
-    { bb, tb } = Kata(),
-    g = new T.Mesh(
-      merge([
-        tb(
-          [
-            [0, -0.2, 0],
-            [0.12, 0.9, 0],
-            [-0.05, 1.8, 0.05],
-            [0.02, 2.7, 0],
-          ],
-          [0.32, 0.22, 0.17, 0.12],
-          '#7d5638',
-          '#a87a50',
-          12,
-          18,
-        ),
-        bb(
-          [
-            [0, 2.9, 0, 1.0],
-            [0.95, 2.75, 0.1, 0.72],
-            [-0.95, 2.75, 0, 0.74],
-            [0.15, 2.8, 0.9, 0.7],
-            [-0.15, 2.8, -0.9, 0.7],
-          ],
-          c1,
-          c2,
-          { k: 0.09, c: [0, 2.85, 0] },
-        ),
-      ]),
-      M_('#ffffff', { v: 1, r: 0.9 }),
-    );
-  g.castShadow = true;
-  g.position.set(x, y, z);
-  const e = dnPerch(x, z, y + 3.75, 1.7, 100, g);
-  e.p.y = y;
-  e.f = (q, dt) => {
-    q.g = Math.min(1, (q.g || 0) + dt * 0.9);
-    const k = q.g * q.g * (3 - 2 * q.g) * clamp(q.t / 0.8) + 0.001;
-    g.scale.set(k, k, k);
-    q.p.y = y + 3.75 * k;
-    // 木の上に のせたまま のびる
-    if (q.g < 1 && hyp(P.pos.x - x, P.pos.z - z) < 1.7 && P.pos.y > y + 3 * k - 1) P.pos.y = Math.max(P.pos.y, q.p.y);
-  };
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.4,
-      d = 1 + Math.sqrt(i) * 0.7;
-    elFlower(x + Math.cos(a) * d, z + Math.sin(a) * d, critY(x + Math.cos(a) * d, z + Math.sin(a) * d));
-  }
-  S.bag[cr] = Math.min(99, have(cr) + 3);
-  if (S.make) for (let i = 0; i < 2; i++) dropMat(p, 3 + Math.random() * 3, 1, i ? 'hana' : 'ki');
-  toast(`${CROPS[cr][0]}が 3つ みのった！ 木の上にも のれるよ`);
-  puff(dnV(x, y + 1.5, z), 50, [c1, c2, '#fff'], { s: 4, vy: 5, g: 3, l: 1.6 });
-  [392, 494, 587, 784].forEach((f, i) => Snd.note(f, (Snd.x?.currentTime || 0) + i * 0.1, 0.6, 0.09));
-  save(1);
-}
-function elmStep(m, dt) {
-  m.cdn = Math.max(0, (m.cdn || 0) - dt);
-  m.den.se = season();
-  if (!P.ground || overWater()) return;
-  m.wk = (m.wk || 0) + hyp(P.vel.x, P.vel.z) * dt;
-  if (m.wk < 1.5) return;
-  m.wk = 0;
-  for (const s of [-1, 1]) {
-    const x = P.pos.x + Math.cos(P.yaw) * s * 0.45 + (Math.random() - 0.5) * 0.5,
-      z = P.pos.z - Math.sin(P.yaw) * s * 0.45 + (Math.random() - 0.5) * 0.5;
-    elFlower(x, z, Math.max(critY(x, z), P.pos.y - 0.5), 0.9);
-  }
-}
 // ---- ボタン ----
 const denName = () => {
   const m = P.mt,
@@ -866,7 +793,7 @@ const denName = () => {
   if (d == 'cla') return m.deep || (canDive() && !m.hs?.length) ? '' : m.hs?.length >= 8 ? 'なげる' : 'つかむ';
   if (d == 'mok') return DNB.mok[S.den.s][0];
   if (d == 'mir') return m.d.deep && (canDive() || m.deep) ? '' : 'へんしん';
-  if (d == 'elm') return 'みのり';
+  if (d == 'elm') return wt && hyp(P.pos.x - wt.x, P.pos.z - wt.z) < 42 ? 'てっぺん\nへ' : '世界樹';
   if (d == 'kan') return gas ? 'おわる' : 'うたう';
   return 'せなかを\n歩く';
 };
@@ -878,7 +805,7 @@ function denSkill() {
   if (d == 'cla' && !m.deep && !(canDive() && !m.hs?.length)) (m.pr = 1), (m.hc = 0);
   if (d == 'mok') mokDo(m, S.den.s);
   if (d == 'mir' && !(m.d.deep && (canDive() || m.deep))) denForm(m, 0);
-  if (d == 'elm') elmTree(m);
+  if (d == 'elm') wtCall(m);
   if (d == 'kan') gasStart();
   if (d == 'oji') ojWalk();
   denHud();
@@ -890,6 +817,7 @@ function denBtn(i) {
     d = denKey();
   if (!DNB[d]?.[i] || talk.on || panel) return;
   if (/^oj[wsp]$/.test(d)) return ojBtn(d, i);
+  if (d == 'elm') return elmBtn(i), denHud();
   if (d == 'cla') return m.deep ? undefined : i ? claToss(m) : claTake(m);
   if (d == 'oji') return i == 0 ? ojWalk() : ((ojTb = i == 1 ? 'go' : ojTb == 'go' ? 'hatake' : ojTb), openPanel('oji'));
   S.den.s = i;
@@ -918,7 +846,8 @@ function denHud() {
     e.firstChild.innerHTML = (L || []).map(([n, c], i) => `<button data-n="${i}" style="--c:${c}">${n}</button>`).join('');
     for (const b of e.querySelectorAll('[data-n]')) b.onclick = () => (b.blur(), denBtn(+b.dataset.n));
   }
-  for (const b of e.querySelectorAll('[data-n]')) b.classList.toggle('on', d == 'mok' && S.den.s == +b.dataset.n);
+  for (const b of e.querySelectorAll('[data-n]'))
+    b.classList.toggle('on', d == 'elm' ? P.mt.ss == +b.dataset.n : d == 'mok' && S.den.s == +b.dataset.n);
 }
 function stepDenMount(dt, t) {
   const m = P.mt;
@@ -948,6 +877,7 @@ const denSpeed = (m) => (m.d.den == 'cla' && !m.deep && P.ground && slopeAt(P.po
 function stepDen(dt, t) {
   dnPerches(dt);
   stepElF(dt);
+  wtStep(dt, t);
   ojStep(dt, t);
   clBacks(dt);
   gasCd = Math.max(0, gasCd - dt);

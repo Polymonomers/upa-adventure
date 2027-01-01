@@ -1814,6 +1814,7 @@ function stepPlayer(dt, t) {
     nx *= 610 / ed;
     nz *= 610 / ed;
   }
+  if (wt) [nx, nz] = wtPush(p, nx, nz);
   const hx = Math.floor(nx / 8) + 200,
     hz = Math.floor(nz / 8) + 200;
   if (!P.mt?.dig && !P.mt?.d.tiny && !P.mt?.wl && !P.mt?.nc)
@@ -2069,13 +2070,15 @@ function stepCam(dt, snap) {
                 ? Math.max(5.2, P.fish.len * (VW < VH ? 2.6 : 1.7) + 3.2)
                 : bs && !shoot
                   ? Math.max(11, Cam.dist)
-                  : P.mt
-                    ? Math.max(RL ? 8.5 + RL.vr * 3.4 : P.mt.d.cd || (P.mt.f == 'kujira' || P.mt.oro ? 12.5 : 10), Cam.dist)
-                    : two
-                      ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
-                      : oj?.on && !P.room
-                        ? Math.max(12.5, Cam.dist) // オジジの せなか: 島が 見わたせる 高さから
-                        : Cam.dist;
+                  : wtF?.k == 'grow' || (wt && wtH() > WT - 2)
+                    ? Math.max(wtF ? 21 : 15, Cam.dist)
+                    : P.mt
+                      ? Math.max(RL ? 8.5 + RL.vr * 3.4 : P.mt.d.cd || (P.mt.f == 'kujira' || P.mt.oro ? 12.5 : 10), Cam.dist)
+                      : two
+                        ? clamp(6.5 + duoSep() * (VW < VH ? 1.35 : 0.95), Cam.dist, 34)
+                        : oj?.on && !P.room
+                          ? Math.max(12.5, Cam.dist) // オジジの せなか: 島が 見わたせる 高さから
+                          : Cam.dist;
   if (dimOf(p.x) == 'maze') (want = VW < VH ? 19 : 14.5), (Cam.pitch = Math.max(Cam.pitch, 0.95)); // 水路は、上から見る
   if (showHouse()) want = (VH > VW ? 21 : 17) * houseView();
   Cam.d = lerp(Cam.d, want, 1 - Math.exp(-dt * 5));
@@ -2124,6 +2127,10 @@ function stepCam(dt, snap) {
       y = Cam.at.y + dy * q,
       h = height(Cam.at.x + dx * q, Cam.at.z + dz * q);
     if (dimOf(p.x) == 'maze') break;
+    if (wt && q > 1.2 && wtCam(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
+      D = Math.max(1.8, q - D / 8);
+      break;
+    }
     if (y < h + 0.25 || inHouse(Cam.at.x + dx * q, y, Cam.at.z + dz * q)) {
       D = Math.max(1.6, q - D / 8);
       break;
@@ -2763,6 +2770,7 @@ function icons(g, X, s) {
     dot(p.x, p.z, n ? '#f0a020' : '#0b4f5c', s, n ? '!' : '');
   }
   dot(G.boardAt.x, G.boardAt.z, '#8a5a3c', s * 0.8);
+  if (wt) dot(wt.x, wt.z, '#3f9f4a', s * 1.3);
   if (homeOpen()) for (const [i, h] of HOMES.slice(0, 2).entries()) dot(h.x, h.z, ROOFS[S.homes[i].roof][1], s);
   for (const k in TAS) if (k != 'isle' || seaOpen()) dot(TAS[k].at.x, TAS[k].at.z, '#2aa7d8', s * 0.7);
   for (const id of active())
@@ -3041,8 +3049,9 @@ function bindKeys() {
       if (c == 'KeyP') return openPhoto();
       if (c == 'KeyR') return mountKey();
       if (c == 'KeyT' && (onUro() || G.fly7)) return toggleHold(), void (K[c] = 1);
+      if (e.repeat && /^Digit/.test(c)) return; // おしっぱなしで 出つづけないように
       if (P.mt?.d.oro && !panel && /^Digit[1-9]$/.test(c)) return c == 'Digit9' ? oroAll() : oroFire(+c[5] - 1);
-      if (denKey() && !panel && /^Digit[1-4]$/.test(c)) return denBtn(+c[5] - 1);
+      if (denKey() && !panel && /^Digit[1-5]$/.test(c)) return denBtn(+c[5] - 1);
       if (c == 'Space') In.jump = 0.14;
       if (c == 'KeyE' && near && !panel) useNear();
       if (c == 'KeyL' && !panel && $('#lub') && !$('#lub').hidden) $('#lub').click();
