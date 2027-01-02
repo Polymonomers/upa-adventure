@@ -920,13 +920,13 @@ DNS.x_moc = (d) => {
   d.R = dnRing('#ffe27a', 1);
   d.R.material.blending = T.NormalBlending;
   d.R.material.opacity = 0.85;
-  toast('ぺったん、ぺったん……。月の上に、もう1つ 月が……？ おもちを ついている！ 輪に あわせて「はいっ！」ボタンを おそう');
+  toast('ぺったん、ぺったん……。月の上に、もう1つ 月が……？ おもちを ついている！ 輪が 黄色に なったら ジャンプボタンを おそう');
   Snd.play('bell');
 };
 DNT.x_moc = (d, dt) => {
   const o = d.o,
     w = Math.floor(d.u);
-  d.txt = `輪が 黄色に なったら「はいっ！」ボタンを おそう ${'●'.repeat(d.n)}${'○'.repeat(5 - d.n)}`;
+  d.txt = `輪が 黄色に なったら ジャンプボタン！ ${'●'.repeat(d.n)}${'○'.repeat(5 - d.n)}`;
   d.u += dt / 1.9;
   const u = d.u - Math.floor(d.u),
     e = u < 0.6 ? (u - 0.6) / 0.6 : (u - 0.6) / 0.4,
@@ -948,22 +948,33 @@ DNT.x_moc = (d, dt) => {
       o.full = 1;
       o.vy = 0;
       d.R.visible = false;
-      return dnFriend(d.x, d.z, d.y);
+      dnFriend(d.x, d.z, d.y);
+      d.ft = d.t;
+      d.txt = 'そばで ジャンプボタンを おすと、なかまに なれるよ';
     }
   }
 };
+// 合いの手を 1かい
+function mocHai() {
+  const d = DNX,
+    u = d.u - Math.floor(d.u);
+  if (d.hit) return;
+  if (u < 0.5) return Snd.play('no'), dnSay('まだ はやい！ 輪が 黄色に なってから');
+  d.hit = 1;
+  d.n++;
+  awNote(AWC[d.n] + 7, 0.16, 0.3);
+  dnSay('「いいね！」');
+}
 const mocNear = (c) => {
   const d = DNX;
-  if (d?.k != 'x_moc' || d.st != 'wild' || d.u < 0) return;
-  const e = hyp(P.pos.x - d.x, P.pos.z - d.z);
-  if (e > 11) return;
-  c(-5, 'はいっ！', () => {
-    const u = d.u - Math.floor(d.u);
-    if (d.hit) return;
-    if (u < 0.5) return Snd.play('no'), dnSay('まだ はやい！ 輪が 黄色に なってから');
-    d.hit = 1;
-    d.n++;
-    awNote(AWC[d.n] + 7, 0.16, 0.3);
-    dnSay('「いいね！」');
-  });
+  if (d?.k == 'x_moc' && d.st == 'wild' && d.u >= 0 && hyp(P.pos.x - d.x, P.pos.z - d.z) < 11) c(-5, 'はいっ！', mocHai);
 };
+// そばでは、ジャンプボタンでも 合いの手と「ふれあう」が できる。つかったら true（とびはねない）
+function mocJump() {
+  const d = DNX;
+  if (d?.k != 'x_moc') return false;
+  const e = hyp(P.pos.x - d.x, P.pos.z - d.z);
+  if (d.st == 'wild' && d.u >= 0 && e < 11) return mocHai(), true;
+  if (d.st == 'friend' && d.t > (d.ft ??= d.t) + 1.2 && e < 7) return denMeet(), true;
+  return false;
+}

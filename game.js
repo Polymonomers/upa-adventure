@@ -1713,6 +1713,7 @@ function stepPlayer(dt, t) {
     P.yaw += d * (1 - Math.exp(-dt * 11));
   } else P.turn = lerp(P.turn || 0, 0, 0.1);
   if (!P.swim) P.air = P.ground ? 0 : P.air + dt;
+  if (!busy && In.jump > 0 && mocJump()) In.jump = 0;
   const want = !busy && In.jump > 0;
   In.jump -= dt;
   P.glide = false;
