@@ -1,14 +1,14 @@
 'use strict';
-// 伝説の合わせ技: 相棒が ついてきて、2体で 1つの 技を だす。ここは しくみと 部品（技の中身は awaza.js）
-const AWK = 'uni kyubi ryu fuji kujira tsuchi nuru gaia toki yume oro rai cla mok mir elm kan oji par'.split(' '),
+// 伝説の合わせ技: 相棒が 頭に のって、2体で 1つの 技を だす。ここは しくみと 部品（技の中身は awaza.js）
+const AWK = 'uni kyubi ryu fuji kujira tsuchi nuru gaia toki yume oro rai cla mok mir elm kan oji par moc'.split(' '),
   AWN =
-    'ユニコーン きゅうび リュウ ふしちょう クジラ ツチノコ ヌル ガイア ウロボロス ユメル オロチ ライ クララ モクモ ミラ エルム カナデ オジジ パルル'.split(
+    'ユニコーン きゅうび リュウ ふしちょう クジラ ツチノコ ヌル ガイア ウロボロス ユメル オロチ ライ クララ モクモ ミラ エルム カナデ オジジ パルル モチヅキ'.split(
       ' ',
     ),
   AWKN = { i: 'いどう', t: 'たから', k: 'けしき', a: 'あそび' },
   AWT = {}; // 'uni kyubi': はじめる関数。文字を 返したら、つかえない わけ
 let aw = null, // いま 出ている 技
-  awP = null, // 相棒 { k, m: 形, x, y, z, yaw, ox, oz, hv }
+  awP = null, // 相棒 { k, m: 形, g: 頭の上の 入れもの, x, y, z, hv }
   awMsg = '',
   awMsgT = 0,
   awSee = '';
@@ -111,12 +111,12 @@ const awOffPlat = (p) => {
   const i = platforms.indexOf(p);
   if (i >= 0) platforms.splice(i, 1);
 };
-// だれかが そばに いるか（うぱ・2人目・相棒）
+// だれかが そばに いるか（うぱ・2人目）
 const awNear = (q, r = 2, h = 3.2) =>
   (aw.tap && hyp(aw.tap.x - q.x, aw.tap.z - q.z) < 1 && Math.abs(aw.tap.y - q.y) < 3) ||
   (hyp(q.x - P.pos.x, q.z - P.pos.z) < r && q.y - P.pos.y > -1.6 && q.y - P.pos.y < h) ||
-  p2near(q.x, q.y - 0.7, q.z, r) ||
-  (awP?.on && hyp(q.x - awP.x, q.z - awP.z) < r * 0.8 && Math.abs(q.y - awP.y - 0.6) < h);
+  p2near(q.x, q.y - 0.7, q.z, r);
+
 // もらう（1回の 技で、しんじゅ20・素材10まで）
 function awGive(k, n = 1) {
   if (k == 'pearl') {
@@ -643,7 +643,7 @@ const awBox = (c = '#a8623c') =>
     part(box(0.22, 0.26, 0.1), { c: '#ffe27a', p: [0, 0.6, 0.38] }),
   ]);
 
-// 171こ ぜんぶ 見つけた しるし
+// 190こ ぜんぶ 見つけた しるし
 ITEMS.awk = {
   n: '合わせ技の かんむり',
   s: 'head',
@@ -723,17 +723,17 @@ function awGo() {
     S.aw.got[k] = 1;
     S.pearls += 10;
     const n = Object.keys(S.aw.got).length;
-    toast(`はじめての 合わせ技「${D[0]}」！ しんじゅ +10（${n} / 171）`);
+    toast(`はじめての 合わせ技「${D[0]}」！ しんじゅ +10（${n} / 190）`);
     const g = [
       [30, 300],
       [80, 800],
       [130, 1500],
-      [171, 3000],
+      [190, 3000],
     ][S.aw.g];
     if (g && n >= g[0]) {
       S.aw.g++;
       S.pearls += g[1];
-      if (n == 171) giveItem('awk');
+      if (n == 190) giveItem('awk');
       setTimeout(() => (Snd.play('win'), toast(`合わせ技を ${g[0]}こ 見つけた！ しんじゅ +${g[1]}`)), 1800);
     }
     save(1);
@@ -770,80 +770,58 @@ function awStep(dt, t) {
   if (tick % 6 == 1) awHud();
 }
 
-// ==== 相棒 ====
+// ==== 相棒 ==== うぱの 頭に、ちょこんと 小さく のる（2人のときは 2人目の 頭に）
+const awSz = {}; // 形の 大きさ [ちぢめかた, まん中x, 下y, まん中z]
+function awFit(k, q) {
+  if (awSz[k]) return awSz[k];
+  q.updateMatrixWorld(true);
+  const b = new T.Box3();
+  q.traverseVisible((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+  });
+  const s = Math.min(1.05 / (b.max.y - b.min.y), 1.35 / (b.max.x - b.min.x), 1.5 / (b.max.z - b.min.z));
+  return (awSz[k] = [s, (b.max.x + b.min.x) / 2, b.min.y, (b.max.z + b.min.z) / 2]);
+}
 function awFollowP(dt, t) {
   const k = S.aw.p,
-    want = !!P.mt && k && S.book[k] && k != P.mt.k && !P.room && !P.ride && !P.mt.d.roll && !oj;
+    want = !!P.mt && k && S.book[k] && k != P.mt.k && !P.room && !P.ride && !oj;
   if (awP && (!want || awP.k != k)) {
-    scene.remove(awP.m.q);
+    scene.remove(awP.g);
     if (awP.m.den) awP.m.in.remove(awP.m.den.g);
     else awP.m.q.traverse((o) => o.geometry?.dispose());
     awP = null;
   }
   if (!want) return;
   if (!awP) {
-    const m = mythModel(k, MOUNTS[k].s, 0);
-    scene.add(m.q);
-    awP = { k, m, x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, ox: 0, oz: 0, hv: 0, h: 0, v: 0 };
-    awPuff(V3(P.pos.x, P.pos.y + 1, P.pos.z), 20, ['#fff', '#ffe27a']);
+    const m = mythModel(k, MOUNTS[k].s, 0),
+      g = new T.Group();
+    m.den?.anim(t);
+    awP = { k, m, g, x: P.pos.x, y: P.pos.y, z: P.pos.z, hv: 0, h: 0, f: awFit(k, m.q) };
+    g.add(m.q);
+    scene.add(g);
+    awPuff(V3(P.pos.x, P.pos.y + 3, P.pos.z), 14, ['#fff', '#ffe27a'], { s: 2 });
   }
   const a = awP,
     m = a.m,
-    D = MOUNTS[k],
-    big = k == 'x_oji' ? 9 : k == 'x_mok' ? 5.4 : 4.3;
+    [s, cx, by, cz] = a.f;
   a.on = !P.mt.dig;
-  m.q.visible = a.on;
+  a.g.visible = a.on && !shoot;
   if (!a.on) return;
-  // 2人目は、相棒を すこし 動かせる
-  if (P2.on && !talk.on && !panel) {
-    const I = P2.In,
-      g = GP[1],
-      ix = (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0) + I.x + g.x,
-      iy = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0) + I.y + g.y,
-      fx = -Math.sin(Cam.yaw),
-      fz = -Math.cos(Cam.yaw);
-    a.ox = clamp(a.ox + (fx * iy - fz * ix) * dt * 14, -11, 11);
-    a.oz = clamp(a.oz + (fz * iy + fx * ix) * dt * 14, -11, 11);
-    if (Math.abs(ix) + Math.abs(iy) < 0.1) (a.ox *= 1 - dt * 0.3), (a.oz *= 1 - dt * 0.3);
-    if (I.jump > 0 && a.h < 0.1) (a.hv = 11), (I.jump = 0), Snd.play('jump');
-  } else a.ox = a.oz = 0;
-  const wx = P.pos.x - Math.cos(P.yaw) * big - Math.sin(P.yaw) * 0.8 + a.ox,
-    wz = P.pos.z + Math.sin(P.yaw) * big - Math.cos(P.yaw) * 0.8 + a.oz,
-    e = 1 - Math.exp(-dt * 7),
-    x0 = a.x,
-    z0 = a.z;
-  if (hyp(wx - a.x, wz - a.z) > 45) (a.x = wx), (a.z = wz), (a.y = P.pos.y);
-  a.x = lerp(a.x, wx, e);
-  a.z = lerp(a.z, wz, e);
-  const gy = footing(a.x, a.z, P.pos.y + 1.2),
-    ty = P.mt.deep || Math.abs(gy - P.pos.y) > 4 || (!P.ground && P.pos.y - gy > 2) ? P.pos.y : gy;
-  a.y = lerp(a.y, ty, 1 - Math.exp(-dt * 9));
+  a.x = P.pos.x;
+  a.y = P.pos.y;
+  a.z = P.pos.z;
+  // 技を 出すと ぴょんと はねる
   a.hv -= 26 * dt;
   a.h = Math.max(0, a.h + a.hv * dt);
   if (!a.h) a.hv = Math.max(0, a.hv);
-  const v = hyp(a.x - x0, a.z - z0) / Math.max(dt, 0.001),
-    w = v > 2.5 && P2.on ? Math.atan2(a.x - x0, a.z - z0) : P.yaw;
-  a.v = lerp(a.v, v, 0.1);
-  a.yaw += Math.atan2(Math.sin(w - a.yaw), Math.cos(w - a.yaw)) * Math.min(1, dt * 7);
   a.sh = Math.max(0, (a.sh || 0) - dt);
-  m.q.rotation.set(0, a.yaw, a.sh ? Math.sin(a.sh * 16) * 0.2 : 0);
-  m.q.position.set(
-    a.x,
-    a.y +
-      a.h +
-      (D.fly || k == 'x_kujira' ? 0.15 + Math.sin(t * 2) * 0.1 : a.v > 2 && !m.den ? Math.abs(Math.sin(t * 10)) * 0.14 : 0),
-    a.z,
-  );
   flap(m, t, 5);
   if (m.den) {
-    if (k == 'x_par')
-      (m.den.run = 1),
-        (m.den.car.visible = P2.on),
-        m.den.car.scale.setScalar(0.82),
-        m.den.car.position.set(0, 1.63, -1.5),
-        (m.den.fast = clamp(a.v / 16));
+    if (k == 'x_par') m.den.car.visible = false;
     m.den.anim(t);
-    m.den.g.position.y = k == 'x_par' ? 0 : m.den.g.position.y + ({ x_rai: -0.22, x_mok: -0.35, x_mir: -0.35 }[k] || 0);
+    if (k == 'x_par' || k == 'x_moc') m.den.g.position.y = 0;
   }
   if (m.oro) {
     const q = {};
@@ -854,18 +832,20 @@ function awFollowP(dt, t) {
     });
     m.oro.draw(t);
   }
+  m.q.rotation.set(0, 0, 0);
+  m.q.position.set(-cx, -by, -cz);
+  const w = Math.sin(t * 2.6) * 0.03;
+  a.g.scale.set(s * (1 + w * 0.5), s * (1 - w), s * (1 + w * 0.5));
 }
-// 2人目は 相棒に のる。のれたら true
-function awSeat2(o) {
+// 頭の てっぺんに おく（うぱが のる 場所が きまってから）。ぼうしを かぶっているときは、その上
+function awPlace() {
   const a = awP;
-  if (!a?.on || !a.m.q.visible) return false;
-  const [y, z] = MOUNTS[a.k].at;
-  o.position.set(a.x + Math.sin(a.yaw) * z, a.m.q.position.y + y, a.z + Math.cos(a.yaw) * z);
-  o.rotation.y = a.yaw;
-  o.rotation.x = 0;
-  P2.pos.set(a.x, a.y + a.h, a.z);
-  P2.yaw = a.yaw;
-  return true;
+  if (!a?.on) return;
+  const h = P2.on ? P2.h : hero;
+  h.head.updateWorldMatrix(true, false);
+  a.g.position.set(0, h.eq?.head ? 0.86 : 0.56, 0).applyMatrix4(h.head.matrixWorld);
+  a.g.position.y += Math.min(1.2, a.h * 0.35);
+  a.g.rotation.set(0, h.g.rotation.y, a.sh ? Math.sin(a.sh * 16) * 0.25 : Math.sin(U.time.value * 2.6) * 0.03);
 }
 
 // ==== 画面 ====
@@ -879,12 +859,14 @@ function awHud() {
     $('#awb').onclick = () => ($('#awb').blur(), awGo());
     $('#awp').onclick = () => ($('#awp').blur(), openPanel('aw'));
   }
-  const on = !!P.mt && !P.mt.d.roll && friends().length > 1 && !oj,
+  const on = !!P.mt && friends().length > 1 && !oj,
     p = awP?.on ? awP.k : '';
   e.hidden = !on;
   if (!on) return;
   e.classList.toggle('lo', !!DNB[denKey()] || !!P.mt.d.oro);
   e.classList.toggle('lo2', !!P.mt.d.oro);
+  e.classList.toggle('rl', !!P.mt.d.roll);
+  $('#dnb')?.classList.toggle('sh', !DNB[denKey()]); // ことばが ボタンに かくれないように
   const a = p ? `相棒 ${awName(p)}` : '相棒を えらぶ',
     k = p && awKey(P.mt.k, p),
     b = p ? (S.aw.got[k] ? AWD[k][0] : '合わせ技 ？？？') + (touch ? '' : ' (V)') : '';
@@ -903,7 +885,7 @@ MORE.aw = (b) => {
   if (fr.length < 2)
     return void (b.innerHTML = '<h2>合わせ技</h2><p>でんせつの なかまが 2体に なると、いっしょに 技を 出せるよ。</p>');
   const see = fr.includes(awSee) ? awSee : me;
-  b.innerHTML = `<h2>合わせ技 <small>${n} / 171</small></h2><p>乗っている子の となりに「相棒」が ついてきます。「合わせ技」ボタン（Vキー）で、2体の 技が 出ます。つぎの 技を 出すと、前の 技は 消えます。</p><div class="grid awg">${fr
+  b.innerHTML = `<h2>合わせ技 <small>${n} / 190</small></h2><p>えらんだ「相棒」が、小さくなって うぱの 頭に のります。「合わせ技」ボタン（Vキー）で、2体の 技が 出ます。つぎの 技を 出すと、前の 技は 消えます。</p><div class="grid awg">${fr
     .map(
       (k) =>
         `<button class="it" data-p="${k}" aria-pressed="${S.aw.p == k}" ${k == P.mt?.k ? 'disabled' : ''}><canvas data-x="${k}" width="160" height="160"></canvas>${awName(k)}<small>${k == P.mt?.k ? '乗っている' : S.aw.p == k ? '相棒' : '相棒にする'}</small></button>`,

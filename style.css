@@ -551,6 +551,8 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 #aw { position: absolute; left: 50%; top: calc(10px + var(--st)); transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 2; }
 #aw.lo { top: calc(88px + var(--st)); }
 #aw.lo2 { top: calc(104px + var(--st)); }
+#aw.rl { top: calc(140px + var(--st)); }
+#dnb.sh { margin-top: 52px; }
 #aw div { display: flex; gap: 6px; justify-content: center; }
 #aw button { pointer-events: auto; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 900; white-space: nowrap; }
 #awp { background: #fffdf6e6; color: #0b4f5c; border: 3px solid #0b4f5c2e; }
@@ -563,7 +565,7 @@ body:not(.duo) #stick2, body:not(.duo) .dp, body:not(.duo) #prompt2 { display: n
 .awf button[aria-pressed=true] { background: #0b4f5c; color: #fff; }
 .awg .it small { display: block; }
 @media (max-width: 900px) { #aw.lo2 { top: calc(156px + var(--st)); } }
-@media (max-width: 600px) { #aw { left: 14px; transform: none; top: calc(196px + var(--st)); width: 56vw; text-align: left; } #aw.lo { top: calc(250px + var(--st)); } #aw.lo2 { top: calc(302px + var(--st)); } #aw div { justify-content: flex-start; flex-wrap: wrap; } #awt, #aws { font-size: 14px; } }
+@media (max-width: 600px) { #aw { left: 14px; transform: none; top: calc(196px + var(--st)); width: 56vw; text-align: left; } #aw.lo { top: calc(250px + var(--st)); } #aw.lo2 { top: calc(302px + var(--st)); } #aw.rl { top: calc(290px + var(--st)); } #dnb.sh { margin-top: 250px; } #aw div { justify-content: flex-start; flex-wrap: wrap; } #awt, #aws { font-size: 14px; } }
 @media (max-height: 500px) and (min-width: 601px) { #aw button { height: 38px; font-size: 13px; } #aw.lo:not(.lo2) { top: calc(60px + var(--st)); } }
 /* ゆめの ころころ */
 body.yume #hud, body.yume #toast, body.yume .dbgb { visibility: hidden !important; }

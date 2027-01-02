@@ -686,7 +686,7 @@ function stepMeet(dt, t) {
       G.fly7 ||
       frozen() ||
       YD ||
-      dimOf(p.x) ||
+      (dimOf(p.x) && dimOf(p.x) != 'moon') ||
       gas
     )
       return;
@@ -699,7 +699,7 @@ function stepMeet(dt, t) {
     return;
   }
   d.t += dt;
-  if (P.room || P.ride || G.mini || dimOf(p.x) || G.sky6) return denEnd();
+  if (P.room || P.ride || G.mini || (dimOf(p.x) && d.k != 'x_moc') || G.sky6) return denEnd();
   if (d.o && d.st != 'talk') d.o.anim(t);
   if (d.k == 'x_mok' && d.st == 'friend') d.C.forEach((m) => (m.visible = false));
   if (d.st == 'friend') {
@@ -741,6 +741,7 @@ function denNear(c, D) {
       });
   }
   if (!d) return;
+  mocNear(c);
   if (d.st == 'friend') {
     const e = hyp(p.x - d.x, p.z - d.z),
       r = { x_mok: 8, x_oji: 11 }[d.k] || 5.5;
@@ -830,6 +831,7 @@ function denDemo(k) {
   G.wx = k == 'x_rai' ? 2 : 0;
   S.time = k == 'x_rai' || k == 'x_par' ? 0.68 : k == 'x_oji' ? 0.03 : 0.25;
   const A = { x_cla: [WRAT[0] + 3, WRAT[1] - 9], x_mok: [PEAK.x, PEAK.z], x_mir: [30, -25], x_kan: [30, 170] }[k];
+  if (k == 'x_moc') return (S.mini.moon = 1), { a: MO(20, 56), go: () => range(12).some(() => denStart(k)) };
   let a = A;
   if (!a) {
     const ok =

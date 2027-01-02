@@ -206,7 +206,7 @@ function stepDuo(dt, t) {
     P2.yaw = P.yaw;
     v.copy(P.vel);
     end({ speed: 0, dance: P2.dance > 0 });
-    if (!awSeat2(h.g)) seat(h.g, 1);
+    seat(h.g, 1);
     return;
   }
   if (P2.room != (P.room || 0)) p2snap();

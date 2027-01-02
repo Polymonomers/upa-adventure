@@ -57,6 +57,7 @@ const freshMore = () => ({
   ...freshOro(),
   ...freshDen(),
   ...freshAw(),
+  ...freshMoc(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -166,6 +167,7 @@ function cleanMore(o, f, num, obj) {
   cleanOro(o, f, num, obj);
   cleanDen(o, f, num, obj);
   cleanAw(o, f, num, obj);
+  cleanMoc(o, f, num, obj);
   f.sg = {
     n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
@@ -1997,6 +1999,7 @@ function stepMore(dt, t) {
   stepEarth(dt, t);
   if (P.mt) seat(hero.g);
   stepDuo(dt, t);
+  awPlace();
   stepFarm(dt);
   stepTreasure(dt, t);
   stepSky(dt, t);

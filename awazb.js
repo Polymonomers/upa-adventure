@@ -1,5 +1,5 @@
 'use strict';
-// 伝説の合わせ技 171この 後半（ツチノコから）
+// 伝説の合わせ技の 後半（ツチノコから）
 const awProps = (R, n, big = 1.6) =>
     sectors
       .filter((s) => YPROP[s.t] && hyp(s.x - P.pos.x, s.z - P.pos.z) < SEC * 0.5 + R)
