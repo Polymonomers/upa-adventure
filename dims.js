@@ -26,9 +26,11 @@ const dimOf = (x) =>
               ? 'past'
               : x > 2000
                 ? 'ruin'
-                : x < -2000
-                  ? 'moon'
-                  : null;
+                : x < -5000
+                  ? 'hara'
+                  : x < -2000
+                    ? 'moon'
+                    : null;
 const ruinOn = () => (S.q.u1?.st || 0) > 0,
   moonOn = () => !!S.mini.moon;
 const ULAKE = [-88, 18],
@@ -101,6 +103,7 @@ function dimH(x, z) {
   const k = dimOf(x);
   if (k == 'old') return oldH(x, z);
   if (k == 'isle') return islH(x, z);
+  if (k == 'hara') return haraH();
   const H_ = dimGrid(k),
     n = DN + 1,
     gx = clamp((x - DIM[k].x + DHF) / DC, 0, DN - 0.001),
@@ -207,7 +210,7 @@ function drawDimMap(g, mx, mz, R, w) {
     return void (oldMap && g.drawImage(oldMap, (OX - HALF - mx + R) * s, (-HALF - mz + R) * s, M * CELL * s, M * CELL * s));
   if (k == 'isle')
     return void (isMap && g.drawImage(isMap.cv, (IX + isMap.x - mx + R) * s, (isMap.x - mz + R) * s, isMap.w * s, isMap.w * s));
-  if (k == 'maze') return; // 水路では、地図が 見えない
+  if (k == 'maze' || k == 'hara') return; // 水路では、地図が 見えない
   g.drawImage(dimImg(k), (DIM[k].x - DHF - mx + R) * s, (-DHF - mz + R) * s, 2 * DHF * s, 2 * DHF * s);
 }
 const DIMNAMES = [
@@ -476,6 +479,7 @@ let uDim = null;
 function buildDim(k) {
   if (k == 'old') return buildOld();
   if (k == 'isle') return buildIsle();
+  if (k == 'hara') return buildHara();
   const g = (DG[k] = new T.Group()),
     X = DIM[k].x,
     n = DN + 1,
@@ -1052,6 +1056,7 @@ function dimLight(dt) {
   if (!k) return;
   if (!DG[k]) buildDim(k);
   flies.visible = false;
+  if (k == 'hara') return haraLight();
   const f = scene.fog;
   if (k == 'past' || k == 'old' || k == 'isle') {
     // 青空のした。時こくは 島と同じように うつる

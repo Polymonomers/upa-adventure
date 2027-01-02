@@ -97,19 +97,22 @@ function mythModel(k, s, ride) {
 const flap = (m, t, sp) => m.w.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * Math.sin(t * sp) * 0.42));
 function mountUp(k) {
   if (!S.book[k] || !MOUNTS[k]) return;
-  const no = P.room
-    ? 'おうちの中では 乗れないよ'
-    : P.swim && P.pos.y < -1.3 && !MOUNTS[k].deep
-      ? '水の中には 来られないみたい。水面で よんでみよう'
-      : MOUNTS[k].roll && dimOf(P.pos.x)
-        ? 'ユメルが ころがれるのは、いまの 島の上だけみたい'
-        : bs
-          ? 'ぬしのそばは こわいみたい'
-          : ta || race
-            ? 'タイムアタックやレースは、自分の足で！'
-            : P.fish || P.ride || placing || tidy || shoot || talk.on
-              ? 'いまは 乗れないよ'
-              : '';
+  const no =
+    dimOf(P.pos.x) == 'hara'
+      ? 'ここは ペロンの おなかの 中だよ。外へ 出てから よぼう'
+      : P.room
+        ? 'おうちの中では 乗れないよ'
+        : P.swim && P.pos.y < -1.3 && !MOUNTS[k].deep
+          ? '水の中には 来られないみたい。水面で よんでみよう'
+          : MOUNTS[k].roll && dimOf(P.pos.x)
+            ? 'ユメルが ころがれるのは、いまの 島の上だけみたい'
+            : bs
+              ? 'ぬしのそばは こわいみたい'
+              : ta || race
+                ? 'タイムアタックやレースは、自分の足で！'
+                : P.fish || P.ride || placing || tidy || shoot || talk.on
+                  ? 'いまは 乗れないよ'
+                  : '';
   if (no) return toast(no);
   mountOff(1);
   if (panel) closePanel();

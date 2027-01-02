@@ -972,9 +972,9 @@ const mocNear = (c) => {
 // そばでは、ジャンプボタンでも 合いの手と「ふれあう」が できる。つかったら true（とびはねない）
 function mocJump() {
   const d = DNX;
-  if (d?.k != 'x_moc') return false;
+  if (d?.k != 'x_moc' && d?.k != 'x_per') return false;
   const e = hyp(P.pos.x - d.x, P.pos.z - d.z);
-  if (d.st == 'wild' && d.u >= 0 && e < 11) return mocHai(), true;
+  if (d.k == 'x_moc' && d.st == 'wild' && d.u >= 0 && e < 11) return mocHai(), true;
   if (d.st == 'friend' && d.t > (d.ft ??= d.t) + 1.2 && e < 7) return denMeet(), true;
   return false;
 }

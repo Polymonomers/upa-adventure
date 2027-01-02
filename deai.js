@@ -823,6 +823,7 @@ function denNear(c, D) {
 }
 // デバッグ: すぐに 会える 時間と 場所へ
 function denDemo(k) {
+  let a0 = null;
   delete S.book[k];
   if (P.mt) mountOff(1);
   denEnd();
@@ -831,8 +832,16 @@ function denDemo(k) {
   G.wx = k == 'x_rai' ? 2 : 0;
   S.time = k == 'x_rai' || k == 'x_par' ? 0.68 : k == 'x_oji' ? 0.03 : 0.25;
   const A = { x_cla: [WRAT[0] + 3, WRAT[1] - 9], x_mok: [PEAK.x, PEAK.z], x_mir: [30, -25], x_kan: [30, 170] }[k];
+  if (k == 'x_per')
+    for (let n = 0; n < 9000 && !a0; n++) {
+      const r = Math.sqrt(n / 9000) * 130,
+        x = -270 + Math.cos(n * 2.4) * r,
+        z = 290 + Math.sin(n * 2.4) * r;
+      if (biomeAt(x, z) == 'marsh' && dnFreeAt(x, z) && biomeAt(x + 14, z) == 'marsh' && biomeAt(x - 14, z) == 'marsh')
+        a0 = [x, z];
+    }
   if (k == 'x_moc') return (S.mini.moon = 1), { a: MO(20, 56), go: () => range(12).some(() => denStart(k)) };
-  let a = A;
+  let a = A || a0;
   if (!a) {
     const ok =
       k == 'x_oji' || k == 'x_par'

@@ -42,6 +42,7 @@ function miniNear(c, D) {
   }
   if (G.mini) return G.mini.near?.(c, D);
   if (DNX?.k == 'x_moc') denNear(c, D); // 月の モチヅキ
+  perNear(c);
   // はじめる前でも、かがみは まわせる（まわすと はじまる）
   if (mir && st('u4') == 1 && !S.mini.u4)
     mir.forEach((m) =>

@@ -1,8 +1,8 @@
 'use strict';
 // 伝説の合わせ技: 相棒が 頭に のって、2体で 1つの 技を だす。ここは しくみと 部品（技の中身は awaza.js）
-const AWK = 'uni kyubi ryu fuji kujira tsuchi nuru gaia toki yume oro rai cla mok mir elm kan oji par moc'.split(' '),
+const AWK = 'uni kyubi ryu fuji kujira tsuchi nuru gaia toki yume oro rai cla mok mir elm kan oji par moc per'.split(' '),
   AWN =
-    'ユニコーン きゅうび リュウ ふしちょう クジラ ツチノコ ヌル ガイア ウロボロス ユメル オロチ ライ クララ モクモ ミラ エルム カナデ オジジ パルル モチヅキ'.split(
+    'ユニコーン きゅうび リュウ ふしちょう クジラ ツチノコ ヌル ガイア ウロボロス ユメル オロチ ライ クララ モクモ ミラ エルム カナデ オジジ パルル モチヅキ ペロン'.split(
       ' ',
     ),
   AWKN = { i: 'いどう', t: 'たから', k: 'けしき', a: 'あそび' },
@@ -723,12 +723,13 @@ function awGo() {
     S.aw.got[k] = 1;
     S.pearls += 10;
     const n = Object.keys(S.aw.got).length;
-    toast(`はじめての 合わせ技「${D[0]}」！ しんじゅ +10（${n} / 190）`);
+    toast(`はじめての 合わせ技「${D[0]}」！ しんじゅ +10（${n} / 210）`);
     const g = [
       [30, 300],
       [80, 800],
       [130, 1500],
       [190, 3000],
+      [210, 1500],
     ][S.aw.g];
     if (g && n >= g[0]) {
       S.aw.g++;
@@ -821,7 +822,7 @@ function awFollowP(dt, t) {
   if (m.den) {
     if (k == 'x_par') m.den.car.visible = false;
     m.den.anim(t);
-    if (k == 'x_par' || k == 'x_moc') m.den.g.position.y = 0;
+    if (k == 'x_par' || k == 'x_moc' || k == 'x_per') m.den.g.position.y = 0;
   }
   if (m.oro) {
     const q = {};
@@ -885,7 +886,7 @@ MORE.aw = (b) => {
   if (fr.length < 2)
     return void (b.innerHTML = '<h2>合わせ技</h2><p>でんせつの なかまが 2体に なると、いっしょに 技を 出せるよ。</p>');
   const see = fr.includes(awSee) ? awSee : me;
-  b.innerHTML = `<h2>合わせ技 <small>${n} / 190</small></h2><p>えらんだ「相棒」が、小さくなって うぱの 頭に のります。「合わせ技」ボタン（Vキー）で、2体の 技が 出ます。つぎの 技を 出すと、前の 技は 消えます。</p><div class="grid awg">${fr
+  b.innerHTML = `<h2>合わせ技 <small>${n} / 210</small></h2><p>えらんだ「相棒」が、小さくなって うぱの 頭に のります。「合わせ技」ボタン（Vキー）で、2体の 技が 出ます。つぎの 技を 出すと、前の 技は 消えます。</p><div class="grid awg">${fr
     .map(
       (k) =>
         `<button class="it" data-p="${k}" aria-pressed="${S.aw.p == k}" ${k == P.mt?.k ? 'disabled' : ''}><canvas data-x="${k}" width="160" height="160"></canvas>${awName(k)}<small>${k == P.mt?.k ? '乗っている' : S.aw.p == k ? '相棒' : '相棒にする'}</small></button>`,

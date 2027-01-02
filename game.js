@@ -167,7 +167,7 @@ function save(big) {
     const h = HOMES[P.room - 1];
     S.pos = h.tt ? [oj?.x ?? 0, 0, oj?.z ?? 560] : [h.x, height(h.x, h.z), h.z + 4.9];
   } else if (P.ride) S.pos = [P.ride.from.x, P.ride.from.y, P.ride.from.z];
-  else S.pos = [P.pos.x, P.pos.y, P.pos.z];
+  else S.pos = dimOf(P.pos.x) == 'hara' ? [...S.per.b] : [P.pos.x, P.pos.y, P.pos.z];
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
   } catch (e) {}
@@ -1318,6 +1318,7 @@ function target() {
   const d0 = dimOf(P.pos.x);
   if (d0 != dimOf(g.p.x)) {
     const d1 = dimOf(g.p.x);
+    if (d0 == 'hara') return null;
     if (d0 == 'isle') return sailor ? { ...g, p: sailor.position, y: 2.8, ferry: '船長の ナギ' } : null;
     const f7 = ferry7(g, d0, d1);
     if (f7) return f7;
@@ -1806,8 +1807,9 @@ function stepPlayer(dt, t) {
     if (d > 600) (nx = OX + ((nx - OX) * 600) / d), (nz *= 600 / d);
   } else if (dimOf(p.x)) {
     const c = DIM[dimOf(p.x)].x,
+      R = DIM[dimOf(p.x)].r || DR,
       d = hyp(nx - c, nz);
-    if (d > DR) (nx = c + ((nx - c) * DR) / d), (nz *= DR / d);
+    if (d > R) (nx = c + ((nx - c) * R) / d), (nz *= R / d);
   } else if (seaOpen()) {
     nx = clamp(nx, -940, 940);
     nz = clamp(nz, -940, 940);
@@ -2861,7 +2863,7 @@ const mapV = () =>
       : seaOpen()
         ? (mapI ??
           (dimOf(P.pos.x)
-            ? { ruin: 5, moon: 6, past: 7, maze: 7, old: 8, star: 9, star0: 10 }[dimOf(P.pos.x)]
+            ? { ruin: 5, moon: 6, past: 7, maze: 7, hara: 7, old: 8, star: 9, star0: 10 }[dimOf(P.pos.x)]
             : zone(P.pos) == 3 && skyOn()
               ? 4
               : nearIsle(P.pos.x, P.pos.z, 330)

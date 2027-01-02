@@ -1930,6 +1930,7 @@ function kataKit() {
     obj,
     matV,
     boltG,
+    blob,
     grpAt,
     flat,
     front,
