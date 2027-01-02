@@ -66,12 +66,15 @@ const FISHG = {
     part(cone(0.26, 0.5, 4), { c: a, p: [0, 0.5, -0.12], r: [-0.4, 0, 0], s: [0.2, 1, 1] }),
     part(cone(0.24, 0.72, 4), { c: a, p: [0, 0.3, -1.25], r: [-0.7, 0, 0], s: [0.2, 1, 1] }),
     part(cone(0.18, 0.42, 4), { c: a, p: [0, -0.17, -1.2], r: [Math.PI + 0.7, 0, 0], s: [0.2, 1, 1] }),
-    ...range(46).map((i) => {
-      const u = (i % 12) / 12,
+    ...range(13).map((i) => {
+      const u = i / 13,
         w = (i * 2.4) % 2.6,
         z = 0.95 - u * 1.8,
         r = Math.sqrt(Math.max(0.05, 1 - (z / 1.1) ** 2));
-      return part(sph(0.032, 6, 4), { c: '#ffffff', p: [Math.sin(w - 1.3) * 0.43 * r, 0.05 + Math.cos(w - 1.3) * 0.33 * r, z] });
+      return part(sph(0.055, 14, 10), {
+        c: '#dcecf4',
+        p: [Math.sin(w - 1.3) * 0.395 * r, 0.02 + Math.cos(w - 1.3) * 0.315 * r, z],
+      });
     }),
   ],
   // 横にひろい頭、シュモクザメ

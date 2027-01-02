@@ -101,6 +101,7 @@ function buildAq() {
   scene.add(aqG);
 }
 function fillAq() {
+  if (P.ride) P.ride.on = null; // のっていた 魚が いなくなることも ある
   for (const f of aqF.splice(0)) for (const m of f.m) aqG.remove(m), m.geometry.dispose();
   let big = 0;
   aqPick().forEach((k, i) => {
@@ -110,7 +111,14 @@ function fillAq() {
       n = len < 1.6 ? 7 : len < 3.4 ? 3 : 1,
       f = { k, cm, len, m: [], a: i * 1.9, sp: clamp(3.4 / Math.sqrt(Math.max(1, len)), 0.9, 2.4) };
     // 小さい魚は ガラスのそばを むれで、大きい魚は 遠くと頭の上を ゆったりと
-    if (len < 3.4) Object.assign(f, { x: s * ((len < 0.8 ? 6.3 : 7.8) + (i % 3) * 0.9), y: 2 + (i % 4) * 1.1, z: ((i * 11) % 44) - 22, rx: 2.2, rz: 11 });
+    if (len < 3.4)
+      Object.assign(f, {
+        x: s * ((len < 0.8 ? 6.3 : 7.8) + (i % 3) * 0.9),
+        y: 2 + (i % 4) * 1.1,
+        z: ((i * 11) % 44) - 22,
+        rx: 2.2,
+        rz: 11,
+      });
     else if (len < 11) Object.assign(f, { x: s * (15 + len * 0.5), y: 5 + (i % 3) * 3, z: 0, rx: 6 + len * 0.4, rz: 26 });
     else
       Object.assign(f, { x: 0, y: 13 + len * 0.24 + big++ * 8, z: 0, rx: 26 + len * 0.45, rz: 34 + len * 0.3 }),
@@ -132,7 +140,7 @@ function enterAq() {
   if (!aqG) buildAq();
   fillAq();
   aqG.visible = true;
-  P.ride = { tw: stepAq, aq: 1, from: P.pos.clone(), t: 0 };
+  P.ride = { tw: stepAq, aq: 1, pool: 1, from: P.pos.clone(), t: 0 };
   P.pos.set(AQ.x, AQ.y, AQ.z + 24);
   P.vel.set(0, 0, 0);
   P.yaw = Math.PI;
@@ -143,6 +151,7 @@ function enterAq() {
   $('#hud').classList.add('bal', 'aq');
   $('#hud').hidden = false;
   $('#aqh').hidden = false;
+  aqUi();
   if (P2.on) p2snap();
   petSnap();
   stepCam(0, 1);
@@ -164,6 +173,8 @@ function leaveAq() {
   if (!P.ride?.aq) return;
   P.pos.copy(P.ride.from);
   P.ride = null;
+  aqUi();
+  hero.g.rotation.x = 0;
   P.vel.set(0, 0, 0);
   $('#hud').classList.remove('bal', 'aq');
   $('#hud').hidden = false;
@@ -183,6 +194,7 @@ function stepAq(dt, t) {
     ix = (K.KeyD || (K.ArrowRight && !P2.on) ? 1 : 0) - (K.KeyA || (K.ArrowLeft && !P2.on) ? 1 : 0) + In.x + GP[0].x;
     iy = (K.KeyW || (K.ArrowUp && !P2.on) ? 1 : 0) - (K.KeyS || (K.ArrowDown && !P2.on) ? 1 : 0) + In.y + GP[0].y;
   }
+  if (P.ride.sw) return aqSwim(dt, t, ix, iy, busy), aqFish(dt, t);
   const l = Math.max(1, hyp(ix, iy)),
     c = Math.cos(Cam.yaw),
     s = Math.sin(Cam.yaw),
@@ -208,6 +220,13 @@ function stepAq(dt, t) {
   U.hero.value.copy(P.pos);
   hero.animate(dt, { speed: v / 8.5, dance: P.dance > 0 });
   if (P.dance > 0) P.dance -= dt;
+  aqFish(dt, t);
+}
+function aqFish(dt, t) {
+  const sw = P.ride.sw,
+    hx = P.pos.x - AQ.x,
+    hy = P.pos.y - AQ.y + 0.6,
+    hz = P.pos.z - AQ.z;
   for (const f of aqF) {
     const w = (f.sp * (f.len < 3.4 ? 1 : 1.7)) / Math.max(f.rx, f.rz);
     f.m.forEach((m, j) => {
@@ -218,6 +237,16 @@ function stepAq(dt, t) {
         f.y + Math.sin(a * 2 + j) * (f.len < 3.4 ? 0.5 : 1.4) + (j ? Math.cos(j * 1.7) * 0.5 : 0),
         f.z + Math.sin(a) * (f.rz + o),
       );
+      // 小さい魚は、およぐ うぱを よけて ひろがる
+      if (sw && f.len < 3.4) {
+        const p = m.position,
+          dx = p.x - hx,
+          dy = p.y - hy,
+          dz = p.z - hz,
+          d = Math.hypot(dx, dy, dz) || 1,
+          k = clamp(1 - d / 4) * 2.6;
+        p.set(p.x + (dx / d) * k, Math.max(0.3, p.y + (dy / d) * k), p.z + (dz / d) * k);
+      }
       m.rotation.set(
         0,
         Math.atan2(-Math.sin(a) * f.rx, Math.cos(a) * f.rz) + Math.sin(t * (7 / (1 + f.len * 0.16)) + j) * 0.13,
@@ -239,6 +268,136 @@ function stepAq(dt, t) {
     $('#aqn').innerHTML = b
       ? `${esc(FISH[b.k][0])}<small>${m}${b.cm > 60 ? `・うぱの ${(b.cm / 60).toFixed(b.cm > 600 ? 0 : 1)}ばい` : ''}</small>`
       : '';
+  }
+}
+// ---- 水そうの 中を およぐ ----
+let aqV = 0, // うえ・した ボタン
+  aqN = null; // のれる 大きな 魚
+function aqUi() {
+  const r = P.ride,
+    sw = !!r?.sw;
+  $('#aqw').hidden = !r?.pool;
+  $('#aqu').hidden = $('#aqd').hidden = !sw;
+  if (!sw) $('#aqr').hidden = true;
+  $('#aqw').textContent = sw ? 'トンネルへ もどる' : '水そうで およぐ';
+  aqV = 0;
+}
+function aqDive(on) {
+  const r = P.ride;
+  if (!r?.pool) return;
+  r.sw = on ? 1 : 0;
+  r.on = null;
+  hero.g.rotation.x = 0;
+  P.vel.set(0, 0, 0);
+  if (on) {
+    // トンネルの 横の 水の 中へ
+    const s = Math.sin(P.yaw) < 0 ? -1 : 1;
+    P.pos.set(AQ.x + s * 10, AQ.y + 5, clamp(P.pos.z, AQ.z - 28, AQ.z + 28));
+    P.yaw = (s * Math.PI) / 2;
+    Cam.yaw = P.yaw + Math.PI;
+    Cam.pitch = 0.12;
+    puff(P.pos, 40, ['#ffffff', '#cdf4ff'], { s: 4, vy: 5, g: -3 });
+    toast(
+      touch
+        ? 'スティックで およぐ。「うえへ」「したへ」で ふかさを かえられるよ。大きい 魚には のれる！'
+        : 'WASDで およぐ。スペースで 上へ、Cで 下へ。大きい 魚には のれる！',
+    );
+  } else {
+    P.pos.set(AQ.x, AQ.y, clamp(P.pos.z, AQ.z - 30, AQ.z + 30));
+    P.yaw = Math.PI;
+    Cam.yaw = 0;
+    Cam.pitch = 0.05;
+  }
+  aqUi();
+  if (P2.on) p2snap();
+  petSnap();
+  stepCam(0, 1);
+}
+function aqRide() {
+  const r = P.ride;
+  if (!r?.sw) return;
+  if (r.on) (r.on = null), (P.pos.y += 1.2);
+  else if (aqN) (r.on = aqN), Snd.play('got');
+}
+// せなかの 高さ（のる ところの まん中）
+function aqBack(g, len) {
+  const p = g.attributes.position;
+  let y = 0;
+  for (let i = 0; i < p.count; i++)
+    if (Math.abs(p.getX(i)) < len * 0.07 && Math.abs(p.getZ(i) - len * 0.2) < len * 0.07) y = Math.max(y, p.getY(i));
+  return y - 0.15;
+}
+function aqSwim(dt, t, ix, iy, busy) {
+  const r = P.ride,
+    p = P.pos,
+    l = Math.max(1, hyp(ix, iy)),
+    c = Math.cos(Cam.yaw),
+    s = Math.sin(Cam.yaw),
+    fast = !busy && (K.ShiftLeft || K.ShiftRight || GP[0].dash) ? 1.6 : 1,
+    sp = 10 * fast,
+    up = busy ? 0 : aqV || (K.Space || GP[0].held ? 1 : 0) - (K.KeyC || K.ControlLeft || GP[0].dive ? 1 : 0),
+    e = 1 - Math.exp(-dt * 4);
+  if (r.on) {
+    // 大きな 魚の せなか
+    const m = r.on.m[0];
+    const w = r.on.len * 0.2; // せびれの 前
+    p.set(
+      AQ.x + m.position.x + Math.sin(m.rotation.y) * w,
+      AQ.y + m.position.y + r.on.hh,
+      AQ.z + m.position.z + Math.cos(m.rotation.y) * w,
+    );
+    P.vel.set(0, 0, 0);
+    P.yaw = m.rotation.y;
+  } else {
+    P.vel.set(
+      lerp(P.vel.x, ((c * ix - s * iy) / l) * sp, e),
+      lerp(P.vel.y, up * 7 * fast, e),
+      lerp(P.vel.z, ((-s * ix - c * iy) / l) * sp, e),
+    );
+    p.addScaledVector(P.vel, dt);
+    p.x = clamp(p.x, AQ.x - 84, AQ.x + 84);
+    p.z = clamp(p.z, AQ.z - 84, AQ.z + 84);
+    p.y = clamp(p.y, AQ.y + 0.7, AQ.y + 62);
+    // ガラスの トンネルには 入らない
+    const dx = p.x - AQ.x,
+      dy = p.y + 0.6 - AQ.y,
+      d = Math.hypot(dx, dy);
+    if (Math.abs(p.z - AQ.z) < 38.4 && d < 5.4) {
+      const k = 5.4 / (d || 1);
+      p.x = AQ.x + (d ? dx : 1) * k;
+      p.y = Math.max(AQ.y + 0.7, AQ.y + dy * k - 0.6);
+      if (Math.abs(p.x - AQ.x) < 5.2 && p.y < AQ.y + 0.8) p.x = AQ.x + (dx < 0 ? -5.4 : 5.4);
+    }
+  }
+  const v = P.vel.length();
+  if (hyp(P.vel.x, P.vel.z) > 0.6)
+    P.yaw +=
+      Math.atan2(Math.sin(Math.atan2(P.vel.x, P.vel.z) - P.yaw), Math.cos(Math.atan2(P.vel.x, P.vel.z) - P.yaw)) *
+      (1 - Math.exp(-dt * 8));
+  P.ground = P.glide = P.swim = false;
+  P.biome = 'city';
+  P.sky = 0;
+  bubble.visible = false;
+  hero.g.position.copy(p);
+  hero.g.rotation.y = P.yaw;
+  U.hero.value.copy(p);
+  if (P.dance > 0) P.dance -= dt;
+  hero.animate(dt, r.on ? { speed: 0, dance: P.dance > 0 } : { speed: v / 9, swim: true });
+  if (Math.random() < dt * (v > 4 ? 5 : 1.5))
+    puff(V3(p.x, p.y + 1.2, p.z), 2, ['#ffffff', '#d4f6ff'], { s: 0.6, vy: 2.5, g: -2, l: 1.6 });
+  if (tick % 8 == 3) {
+    aqN = null;
+    let bd = 1e9;
+    for (const f of aqF) {
+      if (f.len < 3.4) continue;
+      const m = f.m[0];
+      f.hh ??= aqBack(m.geometry, f.len);
+      const d = Math.hypot(p.x - AQ.x - m.position.x, p.y - AQ.y - m.position.y, p.z - AQ.z - m.position.z) - f.len * 0.45;
+      if (d < 4 && d < bd) (bd = d), (aqN = f);
+    }
+    const b = $('#aqr');
+    b.hidden = !(r.on || aqN);
+    b.textContent = r.on ? 'おりる' : 'せなかに のる';
   }
 }
 MORE.aq = (b) => {
@@ -264,5 +423,18 @@ MORE.aq = (b) => {
 };
 function bindAq() {
   $('#aqo').onclick = () => (Snd.play('ui'), closePanel(), leaveAq());
+  $('#aqw').onclick = () => {
+    Snd.play(P.ride?.sw ? 'ui' : 'splash');
+    aqDive(!P.ride?.sw);
+  };
+  $('#aqr').onclick = aqRide;
+  for (const [q, v] of [
+    ['#aqu', 1],
+    ['#aqd', -1],
+  ]) {
+    const e = $(q);
+    e.onpointerdown = (ev) => (ev.preventDefault(), (aqV = v));
+    e.onpointerup = e.onpointerleave = e.onpointercancel = () => (aqV = 0);
+  }
   $('#aqs').onclick = () => (Snd.play('ui'), openPanel('aq'));
 }

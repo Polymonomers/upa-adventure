@@ -2171,7 +2171,8 @@ function stepCam(dt, snap) {
   } else if (P.ride?.aq) {
     // ガラスのトンネルの中から見る
     const p = cam.position;
-    p.set(clamp(p.x, AQ.x - 3.2, AQ.x + 3.2), clamp(p.y, AQ.y + 0.5, AQ.y + 3), clamp(p.z, AQ.z - 36.5, AQ.z + 36.5));
+    if (P.ride.sw) p.set(clamp(p.x, AQ.x - 90, AQ.x + 90), clamp(p.y, AQ.y + 1, AQ.y + 68), clamp(p.z, AQ.z - 90, AQ.z + 90));
+    else p.set(clamp(p.x, AQ.x - 3.2, AQ.x + 3.2), clamp(p.y, AQ.y + 0.5, AQ.y + 3), clamp(p.z, AQ.z - 36.5, AQ.z + 36.5));
   }
   cam.lookAt(Cam.at);
   const w = VW,
@@ -3417,7 +3418,7 @@ function step(dt, draw = true) {
       );
     if (tick % 60 == 0) hud();
   }
-  if (panel) stepThumb();
+  if (panel) stepThumb(), gcStep(dt);
   stepMark();
   if ((sv += dt) > 5) {
     sv = 0;

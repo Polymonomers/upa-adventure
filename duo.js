@@ -192,12 +192,37 @@ function stepDuo(dt, t) {
       m.position.set(o.pos.x, o.pos.y + 0.07, o.pos.z);
     });
   };
+  if (P.ride?.sw && !P.ride.on) {
+    // すいぞくかんの 水そう: 2人目も じぶんで およぐ（1人目から 12まで）
+    const ix = busy ? 0 : (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0) + I.x + g_.x,
+      iy = busy ? 0 : (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0) + I.y + g_.y,
+      l = Math.max(1, hyp(ix, iy)),
+      c = Math.cos(Cam.yaw),
+      s = Math.sin(Cam.yaw),
+      e = 1 - Math.exp(-dt * 4);
+    v.set(lerp(v.x, ((c * ix - s * iy) / l) * 11, e), 0, lerp(v.z, ((-s * ix - c * iy) / l) * 11, e));
+    p.addScaledVector(v, dt);
+    let dx = p.x - P.pos.x,
+      dz = p.z - P.pos.z,
+      d = hyp(dx, dz);
+    if (d < 1.3) (dx = d > 0.1 ? (dx / d) * 1.3 : c * 1.3), (dz = d > 0.1 ? (dz / d) * 1.3 : -s * 1.3);
+    else if (d > 12) (dx *= 12 / d), (dz *= 12 / d);
+    p.x = clamp(P.pos.x + dx, AQ.x - 84, AQ.x + 84);
+    p.z = clamp(P.pos.z + dz, AQ.z - 84, AQ.z + 84);
+    p.y = lerp(p.y, P.pos.y, e);
+    // トンネルの 中には 入らない
+    if (Math.abs(p.z - AQ.z) < 38.4 && hyp(p.x - AQ.x, p.y + 0.6 - AQ.y) < 5.4)
+      p.y = AQ.y + Math.sqrt(Math.max(0, 29.2 - (p.x - AQ.x) ** 2)) - 0.6;
+    const w = hyp(v.x, v.z);
+    if (w > 0.6) P2.yaw = Math.atan2(v.x, v.z);
+    return end({ speed: w / 9, swim: true, dance: P2.dance > 0 });
+  }
   if (P.ride) {
     const bk = P.ride.bal ? 1.15 : 1.1;
     p.set(P.pos.x - Math.sin(P.yaw) * bk, P.pos.y, P.pos.z - Math.cos(P.yaw) * bk);
     P2.yaw = P.yaw;
     v.set(0, 0, 0);
-    return end({ speed: 0, dance: P.dance > 0 });
+    return end({ speed: P.ride.sw ? 0.6 : 0, swim: !!P.ride.sw, dance: P.dance > 0 });
   }
   if (P2.toss && p2Toss(dt)) return end({ speed: 0, air: P2.toss && !P2.toss.ok, dance: !!P2.toss?.ok });
   if (P.mt) {

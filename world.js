@@ -843,11 +843,13 @@ function merge(list) {
   }
   return g;
 }
-const sph = (r, a = 14, b = 10) => new T.SphereGeometry(r, a, b),
-  cyl = (a, b, h, n = 10, m = 1) => new T.CylinderGeometry(a, b, h, n, m),
-  cone = (r, h, n = 12) => new T.ConeGeometry(r, h, n),
+let LQ = 1; // かるい形を つくるときだけ 1 より小さい
+const lqn = (n) => (LQ == 1 ? n : Math.max(Math.min(n, 6), Math.round(n * LQ)));
+const sph = (r, a = 14, b = 10) => new T.SphereGeometry(r, lqn(a), lqn(b)),
+  cyl = (a, b, h, n = 10, m = 1) => new T.CylinderGeometry(a, b, h, lqn(n), m),
+  cone = (r, h, n = 12) => new T.ConeGeometry(r, h, lqn(n)),
   box = (x, y, z) => new T.BoxGeometry(x, y, z),
-  tor = (r, t, a = 8, b = 28, arc) => new T.TorusGeometry(r, t, a, b, arc);
+  tor = (r, t, a = 8, b = 28, arc) => new T.TorusGeometry(r, t, lqn(a), lqn(b), arc);
 function rockGeo(seed, r = 1) {
   const g = new T.IcosahedronGeometry(r, 2),
     p = g.attributes.position;

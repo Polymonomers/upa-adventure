@@ -1961,8 +1961,7 @@ function furnBatch(n, room, side) {
   const m = new T.Mesh(
     merge(
       L.map((f) =>
-        furnGeo(f.k, f.v)
-          .clone()
+        figShow(f, furnGeo(f.k, f.v))
           .rotateY(f.r)
           .translate(f.x, f.y || 0, f.z),
       ),
@@ -2151,6 +2150,7 @@ function endPlace(ok) {
     if (FURN[p.k].wall) f.w = p.w;
     if (p.v) f.v = p.v;
     if (p.old?.c) Object.assign(f, { c: p.old.c, t: p.old.t }, p.old.u ? { u: 1 } : {}); // はたけの苗も いっしょにうごかす
+    if (p.old?.fg) f.fg = p.old.fg; // かざった フィギュアも いっしょに
     home.items.push(f);
     Snd.play('got');
   } else if (p.old) {

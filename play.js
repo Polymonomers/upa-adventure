@@ -59,6 +59,7 @@ const freshMore = () => ({
   ...freshAw(),
   ...freshMoc(),
   ...freshPer(),
+  ...freshGc(),
 });
 function cleanMore(o, f, num, obj) {
   const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
@@ -77,6 +78,7 @@ function cleanMore(o, f, num, obj) {
     f.petEq[k] = {};
     for (const s of ['head', 'face', 'back'])
       if (typeof e[s] == 'string' && has(f.items, e[s]) && slotOf(f, e[s]) == s) f.petEq[k][s] = e[s];
+    if (typeof e.skin == 'string' && has(SKINS, e.skin)) f.petEq[k].skin = e.skin;
   }
   // 前の版のセーブは家が1けん: 買った家具は、2けん目でも同じ数だけ置けるようにする
   const old = !Array.isArray(o.homes),
@@ -132,6 +134,7 @@ function cleanMore(o, f, num, obj) {
           if (y) q.y = y;
           if (w && q.i) q.w = w;
           if (v) q.v = v;
+          if (q.k == 'figs' && Array.isArray(s.fg)) q.fg = cleanShelf(s.fg);
           return q;
         });
     t.bs = 1; // しんしつは 小部屋
@@ -170,6 +173,7 @@ function cleanMore(o, f, num, obj) {
   cleanAw(o, f, num, obj);
   cleanMoc(o, f, num, obj);
   cleanPer(o, f, num, obj);
+  cleanGc(o, f, num, obj);
   f.sg = {
     n: Math.round(num(obj(o.sg).n, 0, 1e6, 0)),
     best: Math.round(num(obj(o.sg).best, 0, 1e7, 0)),
@@ -363,6 +367,7 @@ function buildMore() {
   scene.add(turtle);
   buildHome();
   buildCraftShop();
+  buildGacha();
   buildSugoShop();
   buildPot();
   buildRod();
@@ -1179,7 +1184,7 @@ function drawPet() {
   }
   const e = S.petEq[S.pet] || {};
   for (const s of ['head', 'face', 'back']) if ((pet.eq[s] || null) != (e[s] || null)) pet.equip(s, e[s] || null);
-  if (pet.eq.skin != BABY[S.pet][1]) pet.equip('skin', BABY[S.pet][1]);
+  if (pet.eq.skin != petSkin(S.pet)) pet.equip('skin', petSkin(S.pet));
   petG.visible = true;
 }
 function petSnap() {
@@ -1240,8 +1245,8 @@ function stepPet(dt, t) {
   }
   pet.animate(dt, {
     speed: d > 0.4 && !P.ride ? sp / 9 : 0,
-    swim: sw,
-    air: p.y > g + 0.4 && !sw,
+    swim: sw || !!P.ride?.sw,
+    air: p.y > g + 0.4 && !sw && !P.ride?.sw,
     glide: !!P.glide,
     dance: P.dance > 0 && !P.pose,
     vy: PV.vy,
@@ -1568,7 +1573,8 @@ async function savePhoto(o) {
 }
 
 // ---- パネル ----
-const petSlots = { head: 'あたま', face: 'かお', back: 'せなか' };
+const petSlots = { skin: 'いろ', head: 'あたま', face: 'かお', back: 'せなか' },
+  petSkin = (k) => S.petEq[k]?.skin || BABY[k][1];
 let pslot = 'head',
   view = null;
 const hint = (d) =>
@@ -1587,7 +1593,7 @@ const MORE = {
     )
       .map(
         ([k, v]) =>
-          `<button class="it" data-b="${k}" ${S.pets[k] ? '' : 'disabled'} aria-pressed="${S.pet == k}"><canvas data-t="${v[1]}" width="160" height="160"></canvas>${S.pets[k] ? v[0] : '？？？'}${S.pets[k] ? '' : `<small>${v[2]}</small>`}</button>`,
+          `<button class="it" data-b="${k}" ${S.pets[k] ? '' : 'disabled'} aria-pressed="${S.pet == k}"><canvas data-t="${S.pets[k] ? petSkin(k) : v[1]}" width="160" height="160"></canvas>${S.pets[k] ? v[0] : '？？？'}${S.pets[k] ? '' : `<small>${v[2]}</small>`}</button>`,
       )
       .join('')}</div>${
       S.pet
@@ -1595,10 +1601,10 @@ const MORE = {
             .map(([k, v]) => `<button data-s="${k}" aria-pressed="${k == pslot}">${v}</button>`)
             .join(
               '',
-            )}</div><div class="grid"><button class="it" data-i="" aria-pressed="${!S.petEq[S.pet]?.[pslot]}"><canvas width="8" height="8"></canvas>なし</button>${Object.entries(
+            )}</div><div class="grid">${pslot == 'skin' ? `<button class="it" data-i="" aria-pressed="${!S.petEq[S.pet]?.skin}"><canvas data-t="${BABY[S.pet][1]}" width="160" height="160"></canvas>うまれつきの色</button>` : `<button class="it" data-i="" aria-pressed="${!S.petEq[S.pet]?.[pslot]}"><canvas width="8" height="8"></canvas>なし</button>`}${Object.entries(
             ITEMS,
           )
-            .filter(([k, i]) => i.s == pslot && S.items[k])
+            .filter(([k, i]) => i.s == pslot && (pslot == 'skin' ? k != BABY[S.pet][1] : S.items[k])) // 色は ぜんぶ えらべる
             .map(
               ([k, i]) =>
                 `<button class="it" data-i="${k}" aria-pressed="${S.petEq[S.pet]?.[pslot] == k}"><canvas data-t="${k}" width="160" height="160"></canvas>${esc(i.n)}</button>`,
@@ -1707,7 +1713,18 @@ function moreThumb(c) {
       L = hq
         ? houseParts({ lv: 0, rm: {}, roof: o[1], out: { s: o[0], w: o[2], d: o[3], f: 4, x: {} } })
         : y
-          ? ({ d: dishGeo, b: bloomIcon, m: matGeo, g: goodGeo, f: facGeo, n: nkIcon, l: luIcon }[y[0]] || cropIcon)(y.slice(2))
+          ? (
+              {
+                d: dishGeo,
+                b: bloomIcon,
+                m: matGeo,
+                g: goodGeo,
+                f: facGeo,
+                n: nkIcon,
+                l: luIcon,
+                z: (k) => [figGeo(k, 1).clone()],
+              }[y[0]] || cropIcon
+            )(y.slice(2))
           : x
             ? FISH[x]
               ? fishGeo(x)
@@ -1720,7 +1737,7 @@ function moreThumb(c) {
     h.g.visible = false;
     s.add(m);
     const b = g.boundingSphere,
-      d = b.radius * (FISH[x] ? 4 : 4.5);
+      d = b.radius * (FISH[x] ? 4 : y?.[0] == 'z' ? 3.7 : 4.5);
     q.position.set(b.center.x + d * (FISH[x] ? 0.98 : 0.5), b.center.y + d * 0.3, b.center.z + d * (FISH[x] ? 0.2 : 0.82));
     q.lookAt(b.center);
     r.render(s, q);
@@ -1817,6 +1834,7 @@ function moreNear(c, D) {
   kasekiNear(c, D);
   ritouNear(c, D);
   oyaNear(c, D);
+  gachaNear(c, D);
   fesNear(c, D);
   miniNear(c, D);
   if (bs && bs.carry >= bs.need) {
@@ -1852,6 +1870,7 @@ function moreNear(c, D) {
           toast('すやすや……');
         });
       if (isPlot(f.k)) c(d - 0.4, farmLabel(f), () => farmUse(f));
+      if (f.k == 'figs') c(d - 0.6, 'フィギュアの たな', () => gcShelf(f));
       if (f.k == 'nabe') c(d - 0.4, 'りょうりする', () => openPanel('cook'));
       if (f.k == 'teru')
         c(d, '天気をかえる（いま ' + WX[weather()] + '）', () => {
