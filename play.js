@@ -78,7 +78,6 @@ function cleanMore(o, f, num, obj) {
     f.petEq[k] = {};
     for (const s of ['head', 'face', 'back'])
       if (typeof e[s] == 'string' && has(f.items, e[s]) && slotOf(f, e[s]) == s) f.petEq[k][s] = e[s];
-    if (typeof e.skin == 'string' && has(SKINS, e.skin)) f.petEq[k].skin = e.skin;
   }
   // 前の版のセーブは家が1けん: 買った家具は、2けん目でも同じ数だけ置けるようにする
   const old = !Array.isArray(o.homes),
@@ -319,10 +318,14 @@ function buildMore() {
   for (const k in BABY) {
     const b = BABY[k],
       s = SKINS[b[1]],
-      sky = b[5] == 'sky',
+      sky = b[5] == 'sky' ? SKY[4] : b[5] == 'sky1' ? SKY[1] : null,
       deep = b[5] == 'deep';
-    let [x, z] = sky ? [SKY[4][0] - 4, SKY[4][2] - 9] : deep || k == 'sora' ? [b[3], b[4]] : landNear(b[3], b[4], 1.4, 120, 0.8);
-    const y = sky ? SKY[4][1] : ground(x, z, 1.3),
+    let [x, z] = sky
+      ? [sky[0] - 4, sky[2] - (b[5] == 'sky' ? 9 : 4)]
+      : deep || k == 'sora'
+        ? [b[3], b[4]]
+        : landNear(b[3], b[4], 1.4, 120, 0.8);
+    const y = sky ? sky[1] : ground(x, z, 1.3),
       m = critter({ c: s.b, y: s.y, ear: 'gill', et: s.g, fc: s.d });
     m.scale.setScalar(0.5);
     place(m, x, y, z);
@@ -1184,7 +1187,7 @@ function drawPet() {
   }
   const e = S.petEq[S.pet] || {};
   for (const s of ['head', 'face', 'back']) if ((pet.eq[s] || null) != (e[s] || null)) pet.equip(s, e[s] || null);
-  if (pet.eq.skin != petSkin(S.pet)) pet.equip('skin', petSkin(S.pet));
+  if (pet.eq.skin != BABY[S.pet][1]) pet.equip('skin', BABY[S.pet][1]);
   petG.visible = true;
 }
 function petSnap() {
@@ -1573,8 +1576,7 @@ async function savePhoto(o) {
 }
 
 // ---- パネル ----
-const petSlots = { skin: 'いろ', head: 'あたま', face: 'かお', back: 'せなか' },
-  petSkin = (k) => S.petEq[k]?.skin || BABY[k][1];
+const petSlots = { head: 'あたま', face: 'かお', back: 'せなか' };
 let pslot = 'head',
   view = null;
 const hint = (d) =>
@@ -1593,7 +1595,7 @@ const MORE = {
     )
       .map(
         ([k, v]) =>
-          `<button class="it" data-b="${k}" ${S.pets[k] ? '' : 'disabled'} aria-pressed="${S.pet == k}"><canvas data-t="${S.pets[k] ? petSkin(k) : v[1]}" width="160" height="160"></canvas>${S.pets[k] ? v[0] : '？？？'}${S.pets[k] ? '' : `<small>${v[2]}</small>`}</button>`,
+          `<button class="it" data-b="${k}" ${S.pets[k] ? '' : 'disabled'} aria-pressed="${S.pet == k}"><canvas data-t="${v[1]}" width="160" height="160"></canvas>${S.pets[k] ? v[0] : '？？？'}${S.pets[k] ? '' : `<small>${v[2]}</small>`}</button>`,
       )
       .join('')}</div>${
       S.pet
@@ -1601,10 +1603,10 @@ const MORE = {
             .map(([k, v]) => `<button data-s="${k}" aria-pressed="${k == pslot}">${v}</button>`)
             .join(
               '',
-            )}</div><div class="grid">${pslot == 'skin' ? `<button class="it" data-i="" aria-pressed="${!S.petEq[S.pet]?.skin}"><canvas data-t="${BABY[S.pet][1]}" width="160" height="160"></canvas>うまれつきの色</button>` : `<button class="it" data-i="" aria-pressed="${!S.petEq[S.pet]?.[pslot]}"><canvas width="8" height="8"></canvas>なし</button>`}${Object.entries(
+            )}</div><div class="grid"><button class="it" data-i="" aria-pressed="${!S.petEq[S.pet]?.[pslot]}"><canvas width="8" height="8"></canvas>なし</button>${Object.entries(
             ITEMS,
           )
-            .filter(([k, i]) => i.s == pslot && (pslot == 'skin' ? k != BABY[S.pet][1] : S.items[k])) // 色は ぜんぶ えらべる
+            .filter(([k, i]) => i.s == pslot && S.items[k])
             .map(
               ([k, i]) =>
                 `<button class="it" data-i="${k}" aria-pressed="${S.petEq[S.pet]?.[pslot] == k}"><canvas data-t="${k}" width="160" height="160"></canvas>${esc(i.n)}</button>`,

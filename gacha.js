@@ -17,7 +17,7 @@ function cleanGc(o, f, num, obj) {
 }
 const cleanShelf = (v) =>
   range(9).map((i) => (typeof v[i] == 'string' && Object.prototype.hasOwnProperty.call(FIG, v[i]) ? v[i] : ''));
-// ---- たりなかった 色 ---- うぱも、赤ちゃんも えらべる
+// ---- たりなかった 色 ---- うぱは お店で。赤ちゃんは、その色の子が 島のどこかに いる
 Object.assign(SKINS, {
   ichigo: { n: 'いちごみるく', b: '#f2606c', y: '#ffe9e4', g: '#4fae58', d: '#d9404f' },
   matcha: { n: 'まっちゃ', b: '#a9c86a', y: '#f6f8dc', g: '#7a5236', d: '#8fb050' },
